@@ -11,8 +11,8 @@ licences, copyright notices and component details. Run the program with
 subdirectory for notices that apply to both operating systems. When
 building from source, see licenses and the component directories below.
 
-Bonasus contributors, Greywolf Forge and ZaZpany
-Copyright (c) 2026 Bonasus contributors
+Bonasus and Greywolf Forge
+Copyright (c) 2026 Seweryn "ZaZpany" Radecki and Bonasus Contributors
 Copyright (c) 2026 ZaZpany / Greywolf Forge
 MIT. Includes the native asset, audio, scripting and media components.
 The Greywolf Forge opening clip is covered by media/greywolf-forge/LICENSE.txt.
