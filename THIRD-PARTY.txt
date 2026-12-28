@@ -19,8 +19,11 @@ The Greywolf Forge opening clip is covered by media/greywolf-forge/LICENSE.txt.
 
 Asset readers and image compression
 The BC1 and BC3 decoders adapt bcdec 0.97 by Sergii Kudlai, MIT.
-Some scene layout and reader code adapts work from OpenCiv4 by Borys
-Stelmakh and the openciv4 contributors, MIT. See bcdec.txt and OpenCiv4.txt.
+See bcdec.txt.
+Greywolf Forge used OpenCiv4 by Borys Stelmakh and the openciv4 contributors
+to verify NIF record layouts across format versions and adapted parts of
+the reader structure for its Go implementation. Bonasus does not link
+OpenCiv4. See OpenCiv4.txt (MIT).
 The BC1 encoder uses etcpak 2.0 by Bartosz Taudul and contributors,
 BSD-3-Clause. See internal/codec/bc1/upstream/LICENSE.txt and AUTHORS.txt.
 
