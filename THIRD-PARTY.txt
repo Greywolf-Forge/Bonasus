@@ -1,0 +1,47 @@
+Bonasus 0.1.1-alpha  |  Credits and third-party software
+
+Bonasus is an independent Greywolf Forge project for players who own
+Civilization IV and Beyond the Sword. Game data, mods and GameCore
+libraries are distributed separately. They remain subject to their own
+terms. Bonasus is unaffiliated with Firaxis Games or 2K.
+
+The Bonasus source licence is in LICENSE. The portable programs include
+licences, copyright notices and component details. Run the program with
+--notices Licenses to write them to a new directory. See the Bonasus
+subdirectory for notices that apply to both operating systems. When
+building from source, see licenses and the component directories below.
+
+Bonasus contributors, Greywolf Forge and ZaZpany
+Copyright (c) 2026 Bonasus contributors
+Copyright (c) 2026 ZaZpany / Greywolf Forge
+MIT. Includes the native asset, audio, scripting and media components.
+The Greywolf Forge opening clip is covered by media/greywolf-forge/LICENSE.txt.
+
+Asset readers and image compression
+The BC1 and BC3 decoders adapt bcdec 0.97 by Sergii Kudlai, MIT.
+Some scene layout and reader code adapts work from OpenCiv4 by Borys
+Stelmakh and the openciv4 contributors, MIT. See bcdec.txt and OpenCiv4.txt.
+The BC1 encoder uses etcpak 2.0 by Bartosz Taudul and contributors,
+BSD-3-Clause. See internal/codec/bc1/upstream/LICENSE.txt and AUTHORS.txt.
+
+Rendering
+Godot Engine, MIT. See Godot.txt, Godot-authors.md and Godot-COPYRIGHT.txt.
+The engine uses a custom build of the Godot shared library. The headers in
+native/core/extension belong to Godot. See also https://godotengine.org/license/
+
+Scripting, bindings and toolchain
+Parts of the Python 2.4.1 standard library are in internal/script/stdlib
+with LICENSE.Python-2.4.1. The runtime embeds CPython 3.14.8. See the Python
+Software Foundation licence in Python-3.14-LICENSE.txt. See also
+pybind11-LICENSE.txt, Boost-License.txt and Go-LICENSE.txt.
+
+Audio and video
+dr_mp3 by David Reid and contributors. See dr_libs-LICENSE.txt.
+This software uses libraries from the FFmpeg project under the LGPL
+version 2.1 or later. See FFmpeg-COPYING.LGPLv2.1 and FFmpeg-builds.txt.
+FFmpeg sources are available at https://ffmpeg.org/download.html
+
+Platform runtime
+Use --notices for the component list on Linux and the additional notices
+for MinGW-w64, GCC and MCF Gthread on Windows. The runtime and its
+components retain their own licences.

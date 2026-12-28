@@ -1,0 +1,97 @@
+Bonasus 0.1.1-alpha  |  Linux x64 and experimental Windows x64
+Greywolf Forge
+
+First launch
+
+1. You need your own installation of Civilization IV with Beyond the Sword
+   3.19. Find the folder containing Civ4BeyondSword.exe. The location
+   depends on how you installed the game.
+2. Copy Bonasus (Linux) or Bonasus.exe (Windows) into that folder. The
+   original game and Bonasus should sit side by side. Keep your existing
+   game files in place.
+3. Start Bonasus. On Linux, if the file will not start, allow it to run as
+   a program in its properties or run chmod +x Bonasus in that folder.
+4. On first launch Bonasus may offer to download GameCore, the library
+   that runs the game rules. Accept to get a compatible version from
+   Greywolf Forge. Bonasus checks the download and stores it in your
+   player profile. You can play offline once the library is installed.
+
+Libraries, sources and manual installation
+https://github.com/Greywolf-Forge/Bonasus-Gamecores
+
+For manual installation choose the package for your game or mod version
+and operating system. Place libCvGameCoreDLL.so (Linux) or X5GameCore.dll
+(Windows) in the game's or mod's Assets folder. Keep the original
+CvGameCoreDLL.dll. Changes to that DLL do not carry over automatically
+to the x64 library.
+
+Mods
+
+Install the mod first. Open Advanced → Load a Mod. A green check means
+you can play. Use the arrow to download a GameCore. A red cross means
+the catalogue has no compatible library. If the catalogue is unreachable,
+try again or use a locally installed GameCore. You can switch back to an
+older library after updating. Confirm the selected mod with OK.
+
+Profiles in this alpha
+
+  Standalone BUG 4.4                  BTS 3.19 GameCore
+  BULL 1.2 with BUG 4.4               BUG Mod 4.4
+  RFC Dawn of Civilization 1.18.4     RFC Dawn of Civilization
+  Rise of Mankind – A New Dawn        Rise of Mankind - A New Dawn
+  Realism Invictus 3.81               Realism Invictus
+  Realism Invictus 4.0                Realism
+
+For mods with their own library, the right column lists the usual folder
+name under Mods. Bonasus selects a GameCore by the original DLL's contents.
+A New Dawn r1091 and r1093 share the same DLL and GameCore. If you update
+from r1091 to r1093, you can keep using your installed GameCore.
+
+Mods that use BUG create their settings files when you first enter a game.
+Restart the game before changing BUG options you want to keep.
+
+Requirements and options
+
+Single player. Use copies of important saves. Windows x64 is experimental.
+We test the Windows package under Wine and welcome feedback from people
+running it on Windows.
+
+Linux needs X11 or XWayland, a Vulkan or OpenGL driver and PulseAudio
+or a compatible PipeWire server for sound. The temporary directory must
+allow programs to run. Some mods need user namespaces for bubblewrap.
+
+The default renderer uses Vulkan. If you have display issues, try OpenGL
+for one session. Look under Options → Bonasus for graphics settings and
+the frame rate limit.
+
+Player data
+
+The data folders keep the name BonasusX5 for existing players. To update,
+close the game and replace the Bonasus executable.
+
+Linux follows the XDG settings. The default BTS save directory is
+~/.local/share/BonasusX5/Documents/My Games/Beyond the Sword/Saves.
+Separate mod profiles live in ~/.local/share/BonasusX5/mods.
+The session log is ~/.local/state/BonasusX5/session-*/game.log.
+
+On Windows, look in Documents under BonasusX5\My Games\Beyond the Sword\Saves.
+Find logs in %LOCALAPPDATA%\BonasusX5\Logs.
+
+Getting help
+
+Open Advanced → About This Build. When reporting an issue, include the
+Bonasus version, operating system, graphics card, mod, map, turn and steps
+to reproduce it. Remove personal details from any log excerpt you share.
+
+Optional commands in the game folder
+
+  Linux                             Windows (PowerShell)
+  ./Bonasus --version               .\Bonasus.exe --version
+  ./Bonasus --check                 .\Bonasus.exe --check
+  ./Bonasus --check --mod "Realism" .\Bonasus.exe --check --mod "Realism"
+  ./Bonasus --renderer opengl       .\Bonasus.exe --renderer opengl
+  ./Bonasus --notices Licenses      .\Bonasus.exe --notices Licenses
+
+Run --check after installing the GameCore. It checks local files without
+opening the game window or downloading libraries. The last command writes
+component and licence notices to a new folder.

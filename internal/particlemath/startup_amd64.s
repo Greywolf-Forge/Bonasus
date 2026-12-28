@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+TEXT ·StartupAngles(SB),NOSPLIT,$40-8
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVL $0x40800000,32(SP)
+	FLD1
+	FLD1
+	FPATAN
+	FMULF 32(SP),F0
+	FMOVFP F0,pi+0(FP)
+	FMOVF pi+0(FP),F0
+	FADDD F0,F0
+	FMOVFP F0,twoPi+4(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET

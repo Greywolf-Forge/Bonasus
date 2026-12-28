@@ -1,0 +1,49 @@
+FFmpeg in Bonasus 0.1.1-alpha
+
+Bonasus uses FFmpeg for local video and audio playback. The shared
+libraries for game audio and video and the separate command used to play
+the Greywolf Forge introduction have different codec sets. All builds
+disable networking, GPL, nonfree and version 3 features.
+
+Upstream repository  https://git.ffmpeg.org/ffmpeg.git
+Upstream releases    https://ffmpeg.org/releases/
+Licence              GNU Lesser General Public License 2.1 or later
+
+Use separate build directories. Run configure from the indicated source
+tree with the options below, then make. Choose an installation prefix and
+linker search directory appropriate to the target toolchain.
+
+Game playback on Linux x64 and Windows x64, tag n9.0.2
+
+  --disable-everything --disable-autodetect --disable-network
+  --disable-gpl --disable-nonfree --disable-version3
+  --enable-shared --disable-static --enable-pic --disable-programs
+  --disable-doc --disable-debug --disable-x86asm --disable-avdevice
+  --disable-avfilter --enable-demuxer=bink,wav
+  --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,adpcm_ima_wav,adpcm_ms,pcm_u8,pcm_s16le
+
+Introduction on Linux x64, tag n8.1.3
+
+  --disable-autodetect --disable-network --disable-everything
+  --disable-debug --disable-doc --disable-ffprobe --disable-ffplay
+  --disable-avdevice --disable-gpl --disable-nonfree --disable-version3
+  --enable-pic --enable-protocol=pipe --enable-demuxer=mov
+  --enable-decoder=aac,h264 --enable-parser=aac,h264
+  --enable-filter=scale,aresample --enable-encoder=rawvideo,pcm_f32le
+  --enable-muxer=rawvideo,pcm_f32le
+
+Introduction on Windows x64, tag n9.0.2
+
+  --disable-everything --disable-autodetect --disable-network
+  --disable-gpl --disable-nonfree --disable-version3
+  --disable-shared --enable-static --disable-programs --enable-ffmpeg
+  --disable-doc --disable-debug --disable-x86asm --disable-avdevice
+  --enable-protocol=pipe --enable-demuxer=mov --enable-decoder=h264,aac
+  --enable-parser=h264,aac --enable-encoder=rawvideo,pcm_f32le
+  --enable-muxer=rawvideo,pcm_f32le
+  --enable-filter=scale,aformat,format,atrim,aresample,null,anull,trim
+
+Additional cross-compilation options for both Windows builds
+
+  --arch=x86_64 --target-os=mingw32 --cross-prefix=x86_64-w64-mingw32-
+  --host-cc=gcc --enable-cross-compile --extra-ldflags=-Wl,--no-insert-timestamp

@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+
+
+
+TEXT ·RotationPolar(SB),NOSPLIT,$40-16
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVL $0x3f800000,32(SP)
+	FMOVD polar+0(FP),F0
+	FCOS
+	FMOVF F0,z+8(FP)
+	FMULF z+8(FP),F0
+	BYTE $0xd8; BYTE $0x6c; BYTE $0x24; BYTE $0x20
+	FSQRT
+	FMOVFP F0,radius+12(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·RotationAzimuthCos(SB),NOSPLIT,$32-20
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	FMOVD azimuth+0(FP),F0
+	FCOS
+	FMULF radius+8(FP),F0
+	FMOVFP F0,ret+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·RotationAzimuthSin(SB),NOSPLIT,$32-20
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	FMOVD azimuth+0(FP),F0
+	FSIN
+	FMULF radius+8(FP),F0
+	FMOVFP F0,ret+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+
+TEXT ·GravityExpRegister(SB),NOSPLIT,$48-24
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	FMOVD value+0(FP),F0
+	FLDL2E
+	FMULDP F0,F1
+	FMOVD F0,F0
+	FRNDINT
+	FXCHD F0,F1
+	FSUBD F1,F0
+	F2XM1
+	FLD1
+	FADDDP F0,F1
+	FSCALE
+	FMOVDP F0,F1
+	FMOVXP F0,32(SP)
+	MOVQ 32(SP),AX
+	MOVQ AX,out_fraction+8(FP)
+	MOVW 40(SP),AX
+	MOVW AX,out_exponent+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·gravityMultiply(SB),NOSPLIT,$48-40
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ a_fraction+0(FP),AX
+	MOVQ AX,32(SP)
+	MOVW a_exponent+8(FP),AX
+	MOVW AX,40(SP)
+	FMOVX 32(SP),F0
+	FMULD b+16(FP),F0
+	FMOVXP F0,32(SP)
+	MOVQ 32(SP),AX
+	MOVQ AX,out_fraction+24(FP)
+	MOVW 40(SP),AX
+	MOVW AX,out_exponent+32(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·gravityAdd(SB),NOSPLIT,$48-40
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ a_fraction+0(FP),AX
+	MOVQ AX,32(SP)
+	MOVW a_exponent+8(FP),AX
+	MOVW AX,40(SP)
+	FMOVX 32(SP),F0
+	FADDD b+16(FP),F0
+	FMOVXP F0,32(SP)
+	MOVQ 32(SP),AX
+	MOVQ AX,out_fraction+24(FP)
+	MOVW 40(SP),AX
+	MOVW AX,out_exponent+32(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·gravityStore(SB),NOSPLIT,$48-20
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ a_fraction+0(FP),AX
+	MOVQ AX,32(SP)
+	MOVW a_exponent+8(FP),AX
+	MOVW AX,40(SP)
+	FMOVX 32(SP),F0
+	FMOVFP F0,out+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·gravityReload(SB),NOSPLIT,$48-24
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	FMOVF a+0(FP),F0
+	FMOVXP F0,32(SP)
+	MOVQ 32(SP),AX
+	MOVQ AX,out_fraction+8(FP)
+	MOVW 40(SP),AX
+	MOVW AX,out_exponent+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·gravityDouble(SB),NOSPLIT,$48-24
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ a_fraction+0(FP),AX
+	MOVQ AX,32(SP)
+	MOVW a_exponent+8(FP),AX
+	MOVW AX,40(SP)
+	FMOVX 32(SP),F0
+	FMOVDP F0,out+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET

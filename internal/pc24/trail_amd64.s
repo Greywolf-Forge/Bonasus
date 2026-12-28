@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+TEXT ·TrailOffsets(SB),NOSPLIT,$40-20
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ MOVL $0x3f000000,32(SP)
+ FMOVF angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xfe
+ FMULF width+4(FP),F0
+ FMULF 32(SP),F0
+ FMOVDP F0,x+8(FP)
+ FMOVF angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xff
+ FMULF width+4(FP),F0
+ FMULF 32(SP),F0
+ FMOVFP F0,y+16(FP)
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET
+
+TEXT ·TrailOpacity(SB),NOSPLIT,$48-16
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ FMOVF falloff+4(FP),F0
+ FMOVF age+0(FP),F0
+ BYTE $0xd9; BYTE $0xea
+ BYTE $0xde; BYTE $0xc9
+ BYTE $0xd9; BYTE $0xc0
+ BYTE $0xd9; BYTE $0xfc
+ BYTE $0xd9; BYTE $0xc9
+ BYTE $0xd8; BYTE $0xe1
+ BYTE $0xd9; BYTE $0xf0
+ BYTE $0xd9; BYTE $0xe8
+ BYTE $0xde; BYTE $0xc1
+ BYTE $0xd9; BYTE $0xfd
+ BYTE $0xdd; BYTE $0xd9
+ BYTE $0xd9; BYTE $0x54; BYTE $0x24; BYTE $0x20
+ BYTE $0xde; BYTE $0xc9
+ MOVL $0x3f800000,36(SP)
+ BYTE $0xd8; BYTE $0x6c; BYTE $0x24; BYTE $0x24
+ FMOVDP F0,ret+8(FP)
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET

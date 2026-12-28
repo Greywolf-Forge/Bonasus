@@ -1,0 +1,6 @@
+/var/
+/out/
+/Bonasus
+/Bonasus.exe
+__pycache__/
+*.pyc

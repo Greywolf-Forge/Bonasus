@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+
+
+TEXT ·CounterSeconds(SB),NOSPLIT,$48-20
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ ticks+0(FP),AX
+	MOVQ AX,32(SP)
+	MOVQ frequency+8(FP),AX
+	MOVQ AX,40(SP)
+	BYTE $0xdf; BYTE $0x6c; BYTE $0x24; BYTE $0x20
+	BYTE $0xdf; BYTE $0x6c; BYTE $0x24; BYTE $0x28
+	BYTE $0xde; BYTE $0xf9
+	FMOVFP F0,ret+16(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET
+
+TEXT ·HighlightPulse(SB),NOSPLIT,$64-12
+	BYTE $0xd9; BYTE $0x34; BYTE $0x24
+	MOVW $0x007f,28(SP)
+	FLDCW 28(SP)
+	MOVQ $0x3fe8000000000000,AX
+	MOVQ AX,32(SP)
+	MOVL $0x3faaaaab,40(SP)
+	MOVL $0x3f800000,44(SP)
+	MOVQ $0x401921fb54442d18,AX
+	MOVQ AX,48(SP)
+	MOVL $0x3f000000,56(SP)
+	FMOVD 32(SP),F0
+	FMOVF seconds+0(FP),F0
+pulse_remainder:
+	BYTE $0xd9; BYTE $0xf8
+	BYTE $0xdf; BYTE $0xe0
+	TESTW $0x0400,AX
+	JNZ pulse_remainder
+	BYTE $0xdd; BYTE $0xd9
+	FMULF 40(SP),F0
+	FMULD 48(SP),F0
+	FSIN
+	FADDF 44(SP),F0
+	FMULF 56(SP),F0
+	FADDF 44(SP),F0
+	FMULF 56(SP),F0
+	FMOVFP F0,ret+8(FP)
+	BYTE $0xd9; BYTE $0x24; BYTE $0x24
+	RET

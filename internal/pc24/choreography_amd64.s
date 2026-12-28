@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MIT
+#include "textflag.h"
+
+TEXT ·ExpSelectionWeight(SB),NOSPLIT,$64-16
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ FMOVF draw+0(FP),F0
+ MOVL $0x40a00000,32(SP)
+ FMULF 32(SP),F0
+ BYTE $0xd9; BYTE $0xea
+ BYTE $0xde; BYTE $0xc9
+ BYTE $0xd9; BYTE $0xc0
+ BYTE $0xd9; BYTE $0xfc
+ BYTE $0xd9; BYTE $0xc9
+ BYTE $0xd8; BYTE $0xe1
+ BYTE $0xd9; BYTE $0xf0
+ BYTE $0xd9; BYTE $0xe8
+ BYTE $0xde; BYTE $0xc1
+ BYTE $0xd9; BYTE $0xfd
+ BYTE $0xdd; BYTE $0xd9
+ MOVL $0x3f800000,36(SP)
+ FSUBF 36(SP),F0
+ MOVL $0x3be2bf53,40(SP)
+ FMULF 40(SP),F0
+ MOVL last+4(FP),AX
+ MOVL AX,48(SP)
+ BYTE $0xdb; BYTE $0x44; BYTE $0x24; BYTE $0x30
+ TESTL AX,AX
+ JGE positive
+ MOVL $0x4f800000,44(SP)
+ FADDF 44(SP),F0
+positive:
+ BYTE $0xd8; BYTE $0xc9
+ FMOVDP F0,ret+8(FP)
+ BYTE $0xdd; BYTE $0xd8
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET
+
+TEXT ·SinThenCos(SB),NOSPLIT,$32-16
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ FMOVD angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xc0
+ BYTE $0xd9; BYTE $0xfe
+ FMOVFP F0,sin+8(FP)
+ BYTE $0xd9; BYTE $0xff
+ FMOVFP F0,cos+12(FP)
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET
+
+TEXT ·CosThenSin(SB),NOSPLIT,$32-16
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ FMOVD angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xc0
+ BYTE $0xd9; BYTE $0xff
+ FMOVFP F0,cos+12(FP)
+ BYTE $0xd9; BYTE $0xfe
+ FMOVFP F0,sin+8(FP)
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET
+
+TEXT ·HealthBillboardRadial(SB),NOSPLIT,$32-16
+ BYTE $0xd9; BYTE $0x34; BYTE $0x24
+ MOVW $0x007f,28(SP)
+ FLDCW 28(SP)
+ FMOVF angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xfe
+ FMULF radius+4(FP),F0
+ FMOVFP F0,x+8(FP)
+ FMOVF angle+0(FP),F0
+ BYTE $0xd9; BYTE $0xff
+ FMULF radius+4(FP),F0
+ BYTE $0xd9; BYTE $0xe0
+ FMOVFP F0,y+12(FP)
+ BYTE $0xd9; BYTE $0x24; BYTE $0x24
+ RET

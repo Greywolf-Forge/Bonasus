@@ -1,0 +1,101 @@
+Bonasus 0.1.1-alpha  |  Linux x64 i eksperymentalny Windows x64
+Greywolf Forge
+
+Pierwsze uruchomienie
+
+1. Potrzebujesz własnej instalacji Civilization IV z dodatkiem Beyond
+   the Sword 3.19. Odszukaj folder, w którym jest Civ4BeyondSword.exe.
+   Położenie folderu zależy od instalacji gry.
+2. Skopiuj tam Bonasus (Linux) lub Bonasus.exe (Windows). Oba programy,
+   oryginalny i nowy, powinny leżeć obok siebie. Zostaw pliki gry bez zmian.
+3. Uruchom Bonasus. Jeśli w Linuksie plik nie daje się uruchomić, we
+   właściwościach zezwól na wykonywanie go jako programu albo wpisz
+   w tym folderze chmod +x Bonasus.
+4. Przy pierwszym starcie możesz zobaczyć pytanie o pobranie GameCore.
+   To biblioteka z zasadami gry. Zgódź się, by pobrać zgodną wersję
+   z Greywolf Forge. Bonasus sprawdzi plik i zapisze go w Twoim profilu.
+   Przy kolejnych uruchomieniach możesz grać bez połączenia z siecią.
+
+Biblioteki, źródła i instrukcje instalacji ręcznej
+https://github.com/Greywolf-Forge/Bonasus-Gamecores
+
+Jeśli instalujesz GameCore ręcznie, wybierz pakiet odpowiedni dla wersji
+gry lub moda oraz systemu. W katalogu Assets gry lub danego moda umieść
+libCvGameCoreDLL.so na Linuksie albo X5GameCore.dll na Windows.
+Zachowaj oryginalny CvGameCoreDLL.dll. Zmiany wprowadzone do tego pliku
+przez gracza nie przenoszą się automatycznie do biblioteki x64.
+
+Mody
+
+Najpierw zainstaluj sam mod. Wybierz w menu Zaawansowane → Wczytaj mod.
+Zielony znacznik oznacza, że można grać. Strzałka pobiera GameCore.
+Czerwony krzyżyk oznacza brak zgodnej biblioteki w sprawdzonym katalogu.
+Jeśli katalogu nie udało się pobrać, spróbuj ponownie lub wybierz
+zainstalowany lokalnie GameCore. Po aktualizacji możesz wybrać starszą
+wersję biblioteki. Zatwierdź wybrany mod przyciskiem OK.
+
+Profile w tej alfie
+
+  BUG 4.4 bez BULL                     GameCore BTS 3.19
+  BULL 1.2 z BUG 4.4                   BUG Mod 4.4
+  RFC Dawn of Civilization 1.18.4      RFC Dawn of Civilization
+  Rise of Mankind – A New Dawn         Rise of Mankind - A New Dawn
+  Realism Invictus 3.81                Realism Invictus
+  Realism Invictus 4.0                 Realism
+
+Po prawej podano zwykłe nazwy folderów w Mods dla modów z własną
+biblioteką. Przy wyborze GameCore liczy się zawartość oryginalnej DLL.
+Wersje r1091 i r1093 A New Dawn mają tę samą DLL i korzystają z jednego
+GameCore. Po aktualizacji z r1091 do r1093 nie trzeba pobierać go ponownie.
+
+Jeśli mod korzysta z BUG, przy pierwszym wejściu do gry utworzy pliki
+ustawień. Uruchom grę ponownie, zanim zmienisz opcje BUG, które chcesz
+zachować.
+
+Wymagania i ustawienia
+
+Gra dla jednego gracza. Używaj kopii ważnych zapisów. Windows x64 jest
+eksperymentalny. Wersję Windows sprawdzamy pod Wine. Daj nam znać, jak
+działa u Ciebie na Windows.
+
+Linux wymaga X11 lub XWayland, sterownika Vulkan lub OpenGL oraz
+PulseAudio lub zgodnego serwera PipeWire do dźwięku. Katalog tymczasowy
+musi pozwalać na uruchamianie programów. Część modów wymaga dostępnych
+przestrzeni nazw użytkownika dla bubblewrap.
+
+Domyślnie działa Vulkan. Jeśli wystąpi problem z obrazem, wypróbuj OpenGL
+na jedną sesję. Ustawienia obrazu i limit klatek znajdziesz w opcjach
+gry na karcie Bonasus.
+
+Dane gracza
+
+Nazwę BonasusX5 w folderach danych zachowaliśmy dla obecnych graczy.
+Przy aktualizacji zamknij grę i wymień sam plik wykonywalny Bonasusa.
+
+Na Linuksie gra używa katalogów XDG. Domyślne położenie zapisów BTS
+to ~/.local/share/BonasusX5/Documents/My Games/Beyond the Sword/Saves.
+Osobne profile modów znajdziesz w ~/.local/share/BonasusX5/mods,
+a dziennik sesji w ~/.local/state/BonasusX5/session-*/game.log.
+
+Na Windows szukaj zapisów w Dokumentach, w folderze
+BonasusX5\My Games\Beyond the Sword\Saves. Dzienniki znajdziesz
+w %LOCALAPPDATA%\BonasusX5\Logs.
+
+Pomoc
+
+W menu Zaawansowane otwórz Informacje o wersji. W zgłoszeniu podaj wersję
+Bonasusa, system, kartę graficzną, mod, mapę, turę i kroki potrzebne
+do powtórzenia błędu. Usuń dane prywatne z udostępnianego fragmentu logu.
+
+Polecenia opcjonalne w folderze gry
+
+  Linux                             Windows (PowerShell)
+  ./Bonasus --version               .\Bonasus.exe --version
+  ./Bonasus --check                 .\Bonasus.exe --check
+  ./Bonasus --check --mod "Realism" .\Bonasus.exe --check --mod "Realism"
+  ./Bonasus --renderer opengl       .\Bonasus.exe --renderer opengl
+  ./Bonasus --notices Licencje      .\Bonasus.exe --notices Licencje
+
+Polecenie --check sprawdza lokalną instalację bez otwierania okna
+i pobierania bibliotek. Użyj go po instalacji GameCore. Ostatnie
+polecenie zapisuje noty o składnikach programu w nowym folderze.

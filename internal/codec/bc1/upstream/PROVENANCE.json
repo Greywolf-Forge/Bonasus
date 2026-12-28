@@ -1,0 +1,48 @@
+{
+  "upstream": {
+    "project": "etcpak",
+    "url": "https://github.com/wolfpld/etcpak",
+    "version": "2.0",
+    "commit": "a43d6925bee49277945cf3e311e4a022ae0c2073",
+    "license": "BSD-3-Clause"
+  },
+  "files": {
+    "ProcessDxtc.cpp": {
+      "sha256": "6b4962b34e54ffadc41237f483f3ed904f2deb39594502e9a1215cbffb4d452f",
+      "bytes": 50581
+    },
+    "ProcessDxtc.hpp": {
+      "sha256": "7905882634c058a1d343d9d85873ac34d5b477192252868868628a97de1845e5",
+      "bytes": 548
+    },
+    "Dither.cpp": {
+      "sha256": "ccfa7a30039a7d47d89419e9030ae53ee7cb865f94829c3326973b5627b8be28",
+      "bytes": 5391
+    },
+    "Dither.hpp": {
+      "sha256": "731f74b3b15fa15ecd9bfc0bd4220a2b1fd3b66152ea200304f7d728a5e171b4",
+      "bytes": 346
+    },
+    "Math.hpp": {
+      "sha256": "6bffd0fedf9ca1cc621750e94e5e69bd332c76309c0181ce689a708a3ef4ea3b",
+      "bytes": 1769
+    },
+    "ForceInline.hpp": {
+      "sha256": "7a1b318b27670c71d78d593373802d106fe658d643951ac7836a553537c033ea",
+      "bytes": 461
+    },
+    "LICENSE.txt": {
+      "sha256": "38f5183e1228651dc7f9dfbca5ebdcfd8711b60fabed58ed9f922bdfeaf76583",
+      "bytes": 1610
+    },
+    "AUTHORS.txt": {
+      "sha256": "1f64568dbc98dd11987a08a5ffc834a139d7cc36773a8f2c99ee09e94b241e6a",
+      "bytes": 182
+    }
+  },
+  "alterations": "None: all six code files and LICENSE.txt/AUTHORS.txt match the qualified snapshot manifest byte for byte.",
+  "source_snapshot": {
+    "project": "Godot",
+    "head": "ed1daf0bf001b61586d9930840f2f1394092c079"
+  }
+}

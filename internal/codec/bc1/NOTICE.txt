@@ -1,0 +1,7 @@
+Bonasus uses the six unmodified etcpak 2.0 files in upstream/ (BSD-3-Clause).
+The LibGodot host profile disables the texture compression module.
+The manifest in upstream/PROVENANCE.json identifies the same labelled files
+from the qualified Godot source archive. Retain upstream/LICENSE.txt and
+upstream/AUTHORS.txt with source and binary distributions. The Go adapter
+accepts the active map's render dimensions. Its BC1 output uses the standard
+block format and does not assert encoder bit identity with the BTS renderer.

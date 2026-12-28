@@ -1,0 +1,94 @@
+# Bonasus
+
+**A native 64-bit engine for *Civilization IV: Beyond the Sword* 3.19**
+
+[English](#english) · [Polski](#polski) · [Mods / Mody](#mods--mody) · [GameCores](https://github.com/Greywolf-Forge/Bonasus-Gamecores)
+
+| Bonasus 0.1.1-alpha | Download / Pobierz | Run / Uruchom |
+| --- | --- | --- |
+| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/Bonasus-0.1.1-alpha-linux-x64.tar.gz) | `Bonasus` |
+| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/Bonasus-0.1.1-alpha-windows-x64.zip) | `Bonasus.exe` |
+
+[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.1-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/SHA256SUMS)
+
+## English
+
+Play **Beyond the Sword 3.19** in single-player mode with your own copy of the
+game. Bonasus keeps your saves and settings separate. On Linux you can play
+without Wine. The downloads above contain the engine and documentation.
+**GameCore, game files and mods are separate.**
+
+### Start playing
+
+1. Unpack the download. Copy the executable for your system into the folder
+   containing `Civ4BeyondSword.exe`. Leave the original files in place.
+2. Run Bonasus. If prompted, download **GameCore**, the library that runs
+   the game rules. You can also [install it manually](https://github.com/Greywolf-Forge/Bonasus-Gamecores).
+   Once installed, you can play offline.
+3. Start a game or open **Advanced → Load a Mod**. Install the mod itself
+   first. A green check means it’s ready. Click the arrow to download a
+   compatible GameCore.
+
+### Testing the alpha
+
+Use copies of important saves. We tested the experimental
+Windows build under Wine and welcome reports from Windows users. In an
+[issue](https://github.com/Greywolf-Forge/Bonasus/issues), include the version
+from **Advanced → About This Build**, your OS, graphics card, mod, map, turn
+and steps to reproduce the problem. Remove private details from logs.
+
+[Installation, requirements and saves](docs/README-EN.txt) · [Build from source](docs/BUILD.md)
+
+## Polski
+
+Do gry potrzebujesz własnej instalacji **Beyond the Sword 3.19**. W tej alfie
+zagrasz w trybie dla jednego gracza. Bonasus przechowuje zapisy i ustawienia
+osobno. Na Linuksie możesz grać bez Wine. W paczce znajdziesz silnik i dokumentację.
+**GameCore, pliki gry i mody instalujesz osobno.**
+
+### Jak zacząć
+
+1. Rozpakuj archiwum. Skopiuj program dla swojego systemu do folderu,
+   w którym jest `Civ4BeyondSword.exe`. Zostaw oryginalne pliki na miejscu.
+2. Uruchom Bonasusa. Jeśli zaproponuje pobranie biblioteki **GameCore**
+   z zasadami gry, potwierdź. Możesz też [zainstalować ją ręcznie](https://github.com/Greywolf-Forge/Bonasus-Gamecores).
+   Po instalacji możesz grać bez internetu.
+3. Rozpocznij grę albo wybierz **Zaawansowane → Wczytaj mod**. Najpierw
+   zainstaluj sam mod. Zielony znacznik oznacza, że możesz grać.
+   Kliknij strzałkę, żeby pobrać zgodną bibliotekę GameCore.
+
+### Testy alfy
+
+Korzystaj z kopii ważnych zapisów. Eksperymentalną wersję
+dla Windows sprawdziliśmy pod Wine. Daj nam znać, jak działa na Windowsie.
+W [zgłoszeniu](https://github.com/Greywolf-Forge/Bonasus/issues) podaj wersję
+z menu **Zaawansowane → Informacje o wersji**, system, kartę graficzną, mod,
+mapę, turę i kroki potrzebne do odtworzenia błędu. Usuń prywatne dane z logów.
+
+[Instalacja, wymagania i zapisy](docs/README-PL.txt) · [Kompilacja ze źródeł (EN)](docs/BUILD.md)
+
+## Mods / Mody
+
+| Mod | Version / Wersja | GameCore |
+| --- | --- | --- |
+| BUG | 4.4 | BTS 3.19 |
+| BULL + BUG | 1.2 + 4.4 | BULL |
+| RFC Dawn of Civilization | 1.18.4 | Dawn of Civilization |
+| Rise of Mankind – A New Dawn | r1091, r1093 | A New Dawn |
+| Realism Invictus | 3.81, 4.0 | RI 3.81 / RI 4.0 |
+
+Keep the original DLLs. Bonasus uses their contents to select a compatible
+GameCore. A New Dawn r1091 and r1093 share the same library.
+
+Zachowaj oryginalne pliki DLL. Bonasus dobiera GameCore na podstawie ich
+zawartości. Wersje r1091 i r1093 A New Dawn korzystają z tej samej biblioteki.
+
+---
+
+Bonasus is an independent project by **Greywolf Forge**.
+The engine uses the [MIT licence](LICENSE). Game data, mods and GameCore
+packages retain their own terms. See [third-party notices](THIRD-PARTY.txt).
+
+Bonasus to niezależny projekt **Greywolf Forge**. Silnik udostępniamy
+na [licencji MIT](LICENSE). Dane gry, mody i pakiety GameCore mają własne
+warunki korzystania. Zobacz [informacje o pozostałych składnikach](THIRD-PARTY.txt).
