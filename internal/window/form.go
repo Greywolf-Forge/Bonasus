@@ -285,6 +285,11 @@ func (s *scene) drawForm(root nodeRef, q gfc.PopupForm, headerJustify int32, rai
 			}
 			name := s.setFaceCaption(label, row.Text, align, row.NamedStyle)
 			s.set(button, "set_accessibility_name", name)
+			width := flow.contentWidth
+			if row.Default && footerColumn != nil && flow.overflow {
+				width += flow.metrics.ScrollWidth
+			}
+			s.set(button, "set_size", vec2{float32(width), float32(flow.rows[i].height)})
 			if err := s.flowButton(button, label, row.NamedStyle, row.Text, nil); err != nil {
 				s.err = err
 				return

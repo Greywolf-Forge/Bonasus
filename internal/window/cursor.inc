@@ -53,15 +53,32 @@ extern "C" int x5_cursor_sequence(x5_window *w, const uint64_t *ids,
 extern "C" int x5_cursor_define(x5_window *w, uint64_t cursor,
                                 x5_win_error *f) {
   return attempt(f, [&] {
-    require(XDefineCursor(w->display, w->xid, cursor) != 0,
-            "X11 cursor assignment failed");
-    XFlush(w->display);
+    if (!w->cursor_hidden) {
+      require(XDefineCursor(w->display, w->xid, cursor) != 0,
+              "X11 cursor assignment failed");
+      XFlush(w->display);
+    }
+    w->selected_cursor = cursor;
   });
 }
 extern "C" int x5_cursor_hidden(x5_window *w, int hidden, x5_win_error *f) {
   return attempt(f, [&] {
-    if (hidden) XFixesHideCursor(w->display,w->xid);
-    else XFixesShowCursor(w->display,w->xid);
+
+
+    Cursor cursor = w->selected_cursor;
+    if (hidden) {
+      auto *blank = XcursorImageCreate(1, 1);
+      require(blank != nullptr, "Xcursor blank allocation failed");
+      blank->xhot = blank->yhot = 0;
+      blank->pixels[0] = 0;
+      cursor = XcursorImageLoadCursor(w->display, blank);
+      XcursorImageDestroy(blank);
+      require(cursor != None, "Xcursor returned no blank cursor");
+    }
+    int ok = XDefineCursor(w->display, w->xid, cursor);
+    if (hidden) XFreeCursor(w->display, cursor);
+    require(ok != 0, "X11 cursor visibility change failed");
+    w->cursor_hidden = hidden != 0;
     XFlush(w->display);
   });
 }
@@ -76,9 +93,6 @@ extern "C" int x5_cursor_read(x5_window *w, x5_cursor_reading *out,
     auto *d = w->display;
     int event, error;
     require(XFixesQueryExtension(d, &event, &error), "XFixes unavailable");
-    std::unique_ptr<XFixesCursorImage, decltype(&XFree)> im(
-        XFixesGetCursorImage(d), XFree);
-    require(im && im->pixels, "XFixes returned no cursor image");
     XWindowAttributes attr{};
     require(XGetWindowAttributes(d, w->xid, &attr), "cannot read game client");
     if (attr.map_state != IsViewable)
@@ -86,8 +100,7 @@ extern "C" int x5_cursor_read(x5_window *w, x5_cursor_reading *out,
     ::Window root, child;
     int x, y, rx, ry;
     unsigned mask;
-    if (!XQueryPointer(d, attr.root, &root, &child, &rx, &ry, &x, &y, &mask) ||
-        rx != im->x || ry != im->y)
+    if (!XQueryPointer(d, attr.root, &root, &child, &rx, &ry, &x, &y, &mask))
       return;
 
 
@@ -97,6 +110,11 @@ extern "C" int x5_cursor_read(x5_window *w, x5_cursor_reading *out,
         return;
       if (target == w->xid) {
         if (child != None || x < 0 || y < 0 || x >= attr.width || y >= attr.height)
+          return;
+        std::unique_ptr<XFixesCursorImage, decltype(&XFree)> im(
+            XFixesGetCursorImage(d), XFree);
+        require(im && im->pixels, "XFixes returned no cursor image");
+        if (rx != im->x || ry != im->y)
           return;
         out->x = x;
         out->y = y;

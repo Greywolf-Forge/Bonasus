@@ -45,6 +45,7 @@ type CurrentAssets struct {
 	retainedSourceTextures                        []*CurrentSourceTextureSlot
 	refused                                       map[string]*refusedModel
 	refusedReport                                 func(string, error)
+	packedTextureReport                           func(model, leaf, matched string)
 }
 
 func (a *CurrentAssets) SetGeometryBackend(backend GeometryResidencyBackend) {
@@ -133,13 +134,20 @@ func (a *CurrentAssets) AcquirePlayerModel(file string, flags uint32, observer C
 	return a.acquireObserved(file, flags, observer, playerModel)
 }
 
+func (a *CurrentAssets) AcquireUnitModel(file string, flags uint32, observer CurrentAssetAcquireObserver) (*CurrentAsset, error) {
+	return a.acquireObserved(file, flags, observer, unitModel)
+}
+
 type modelUse uint8
 
 const (
 	ordinaryModel modelUse = iota
 	effectModel
 	playerModel
+	unitModel
 )
+
+func (use modelUse) playerMaps() bool { return use == playerModel || use == unitModel }
 
 func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *currentAssetAcquireTrace, use modelUse, attempt *modelAttempt) (result *CurrentAsset, err error) {
 	effect := use == effectModel && flags == 0x24
@@ -170,7 +178,7 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 		return nil, err
 	}
 	attempt.file, attempt.request = file, request
-	canMarkMissing := use == playerModel && flags&0x80 == 0 && a.refusedReport != nil
+	canMarkMissing := use.playerMaps() && flags&0x80 == 0 && a.refusedReport != nil
 	refused := a.refused[file]
 	if refused != nil && flags&0x80 != 0 {
 		if err := request.owner.release(); err != nil {
@@ -269,7 +277,7 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 		if err != nil {
 			return nil, holdFilePrefix(err)
 		}
-		fileStream.playerAppearance = use == playerModel
+		fileStream.modelUse = use
 
 		previousFile, err := a.issuer.replaceSourceFileReference(file)
 		if err != nil {

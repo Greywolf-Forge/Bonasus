@@ -81,7 +81,7 @@ func playInstalled(args []string, out io.Writer) error {
 		return checkInstallation(append(check, game[1:]...), out)
 	}
 	play := []string{
-		"--civ4", civ, "--gamecore", core, "--sdk-graphics",
+		"--civ4", civ, "--gamecore", core,
 		"--local-data-dir", data.Local, "--personal-dir", data.Personal, "--documents-dir", data.Documents,
 		"--saves-dir", data.Saves(), "--replays-dir", data.Replays(), "--ini", data.Ini(),
 		"--presentation-diagnostics-dir", data.Logs(), "--audio-server", "default",

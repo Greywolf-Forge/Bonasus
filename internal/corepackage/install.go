@@ -153,9 +153,17 @@ func (b Build) store(ctx context.Context, home string, data, lib []byte, a archi
 	if err = root.MkdirAll(filepath.Dir(dir), 0700); err != nil {
 		return err
 	}
-	if _, err = root.Lstat(dir); err == nil {
-		return fmt.Errorf("GameCore %s already exists", b.ID)
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	info, err := root.Lstat(dir)
+	repair := err == nil
+	if repair {
+		if !info.IsDir() {
+			return fmt.Errorf("invalid GameCore directory for %s", b.ID)
+		}
+		if _, err = root.Lstat(filepath.Join(dir, assets.PackagedGameCoreName)); err == nil {
+			return fmt.Errorf("GameCore %s already exists", b.ID)
+		}
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	tmp, err := os.MkdirTemp(home, ".install-")
@@ -180,5 +188,27 @@ func (b Build) store(ctx context.Context, home string, data, lib []byte, a archi
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	return root.Rename(stage, dir)
+	if !repair {
+		return root.Rename(stage, dir)
+	}
+
+	for _, name := range []string{"release.json", "package.zip", assets.PackagedGameCoreName} {
+		dest := filepath.Join(dir, name)
+		if name != assets.PackagedGameCoreName {
+			info, err := root.Lstat(dest)
+			if err == nil {
+				if !info.Mode().IsRegular() {
+					return fmt.Errorf("invalid GameCore file %s", name)
+				}
+				continue
+			}
+			if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+		if err = root.Link(filepath.Join(stage, name), dest); err != nil {
+			return err
+		}
+	}
+	return nil
 }

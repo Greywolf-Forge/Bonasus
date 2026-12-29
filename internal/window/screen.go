@@ -284,7 +284,7 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 			}
 		case "StackedBar":
 			node = s.add(parent.node, "Control")
-			s.set(node, "set_mouse_filter", 2)
+			s.screenHoverTarget(node, scr.Handle(), index)
 			if !v.Hidden {
 				if err := s.mountStackedBar(node, gfc.PaintTarget{Owner: scr.Handle(), Index: index}, v); err != nil {
 					s.err = err
@@ -590,26 +590,16 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 				return
 			}
 			receiver = s.rectButton(node, scr.Handle(), index, signal)
-		case "ModelGraphic":
+		case "ModelGraphic", "UnitPortrait":
 			if passivePrivateScene {
 				node, s.err = s.privateSceneDisplay(parent.node, scr, v)
-			} else {
+			} else if v.Kind == "ModelGraphic" {
 				node, s.err = s.privateModel(parent.node, scr, v, report)
-			}
-			if s.err != nil {
-				return
-			}
-			if !passivePrivateScene {
-				receiver = s.rectButton(node, scr.Handle(), index, signal)
-			}
-		case "UnitPortrait":
-			if !passivePrivateScene && v.HasUnitPortraitInvocation() && v.MissingUnitArt() == "" {
-				s.err = fmt.Errorf("ordinary UnitPortrait %s has no accepted SDK scene", v.Name)
-				return
-			}
-			if passivePrivateScene {
-				node, s.err = s.privateSceneDisplay(parent.node, scr, v)
 			} else {
+				if v.HasUnitPortraitInvocation() && v.MissingUnitArt() == "" {
+					s.err = fmt.Errorf("ordinary UnitPortrait %s has no accepted SDK scene", v.Name)
+					return
+				}
 				node, s.err = s.unitPortrait(parent.node, scr, v, report)
 			}
 			if s.err != nil {

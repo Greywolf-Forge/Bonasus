@@ -1,4 +1,4 @@
-Bonasus 0.1.2-alpha  |  Linux x64 and experimental Windows x64
+Bonasus 0.1.3-alpha  |  Linux x64 and experimental Windows x64
 Greywolf Forge
 
 First launch
@@ -11,10 +11,19 @@ First launch
    game files in place.
 3. Start Bonasus. On Linux, if the file will not start, allow it to run as
    a program in its properties or run chmod +x Bonasus in that folder.
-4. On first launch Bonasus may offer to download GameCore, the library
-   that runs the game rules. Accept to get a compatible version from
-   Greywolf Forge. Bonasus checks the download and stores it in your
-   player profile. You can play offline once the library is installed.
+4. Bonasus offers to download missing libraries for BTS, Rhye’s and Fall
+   of Civilization and The Road to War. It verifies the downloads and
+   stores them in your player profile. If you have the BTS library you
+   can skip downloading the scenario libraries. You can play offline
+   with installed libraries.
+
+Updating Bonasus
+
+Select Check for Updates in the Advanced menu. Choose Download and exit
+to get a verified release from GitHub. On exit, Bonasus saves the old
+program as a .bak file and installs the new one. Start the game again.
+For versions older than 0.1.3-alpha, copy the new program into the game
+folder manually.
 
 Libraries, sources and manual installation
 https://github.com/Greywolf-Forge/Bonasus-Gamecores
@@ -40,16 +49,19 @@ Profiles in this alpha
   RFC Dawn of Civilization 1.18.4     RFC Dawn of Civilization
   Rise of Mankind – A New Dawn        Rise of Mankind - A New Dawn
   Realism Invictus 3.81               Realism Invictus
-  Realism Invictus 4.0                Realism
-  Chronicles of Mankind 1.3.4 (Linux)  Chronicles of Mankind 1.3.4
+  Realism Invictus 4.0 or 4.01        Realism
+  Chronicles of Mankind 1.3.4         Chronicles of Mankind 1.3.4
+  Rhye’s and Fall of Civilization     Rhye's and Fall of Civilization
+  The Road to War                     The Road to War
+  Final Frontier and FfH Age of Ice   BTS 3.19 GameCore
 
 For mods with their own library, the right column lists the usual folder
 name under Mods. Bonasus selects a GameCore by the original DLL's contents.
 A New Dawn r1091 and r1093 share the same DLL and GameCore. If you update
 from r1091 to r1093, you can keep using your installed GameCore.
 
-Chronicles of Mankind 1.3.4 runs on Linux. Use your own 1.3.3 installation
-for graphics and audio. Keep Assets/BonasusGameCore.source in the new
+To set up Chronicles of Mankind 1.3.4 on either system, use your own
+1.3.3 installation for graphics and audio. Keep Assets/BonasusGameCore.source in the new
 folder and leave the old DLL in 1.3.3. Follow the setup guide at
 https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4
 

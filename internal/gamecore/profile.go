@@ -26,6 +26,7 @@ type rulesPair struct {
 	retail, image string
 	operations    operation
 	adapter       string
+	btsScenario   string
 	scripts       *scriptPort
 
 	actions                               [4]ActionEnumPrefix
@@ -63,12 +64,17 @@ func identifyRules(rules string) rulesPair {
 	if rules == "" || rules == StockSteamSHA {
 		rules = StockRetailSHA
 	}
+	var match rulesPair
 	for _, port := range ports {
-		if port.retail == rules {
+		if port.retail != rules {
+			continue
+		}
+		if port.operations&campaignOperation != 0 {
 			return port
 		}
+		match = port
 	}
-	return rulesPair{}
+	return match
 }
 
 func (p Provider) profile() rulesPair {

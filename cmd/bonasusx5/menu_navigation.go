@@ -33,7 +33,7 @@ var menuBranches = map[int][]menuEntry{
 		{"TXT_KEY_MAIN_MENU_ABOUT_THIS_BUILD", true},
 		{"TXT_KEY_MAIN_MENU_LOAD_MOD", true},
 		{"TXT_KEY_OPTIONS_TITLE", true},
-		{"TXT_KEY_MAIN_MENU_UPDATES", false},
+		{"TXT_KEY_MAIN_MENU_UPDATES", true},
 		{"TXT_KEY_MAIN_MENU_CREDITS", true},
 	},
 	4: {
@@ -63,7 +63,7 @@ func navigationRows(stage int, mountedMod string, plain func(string) (string, er
 		rows[i] = window.ChoiceRow{
 			Label: label, Value: entry.key, Disabled: !entry.available,
 			InitialFocus: i == 0 && (stage == 0 || stage == 1),
-			OpensModal:   entry.key == "TXT_KEY_MAIN_MENU_ABOUT_THIS_BUILD",
+			OpensModal:   entry.key == "TXT_KEY_MAIN_MENU_ABOUT_THIS_BUILD" || entry.key == "TXT_KEY_MAIN_MENU_UPDATES",
 		}
 	}
 	return rows, nil

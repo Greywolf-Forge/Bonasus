@@ -13,6 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"bonasusx5/internal/playerupdate"
+	"bonasusx5/internal/portable/layout"
 )
 
 func init() {
@@ -96,6 +99,19 @@ func campaignCoreMount(home string) []string {
 	return []string{"--bind", path, path}
 }
 
+func campaignUpdateMount(exe string) []string {
+	base := filepath.Dir(exe)
+	dir := playerupdate.Directory(base)
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || !filepath.IsAbs(base) {
+		return nil
+	}
+	if bound, err := layout.Open(base); err != nil || bound == nil {
+		return nil
+	}
+	return []string{"--bind", dir, dir}
+}
+
 func (w campaignWorkspace) run(argv, env []string, snapshot []byte, out io.Writer) error {
 	dir, home, bts, mod, exe, input, graphical := w.dir, w.home, w.bts, w.mod, w.exe, w.input, w.graphical
 	args := []string{"--die-with-parent", "--ro-bind", "/", "/", "--bind", dir, dir, "--dev", "/dev", "--proc", "/proc"}
@@ -107,6 +123,7 @@ func (w campaignWorkspace) run(argv, env []string, snapshot []byte, out io.Write
 		}
 		args = append(args, cache...)
 		args = append(args, campaignCoreMount(os.Getenv("X5_GAMECORE_HOME"))...)
+		args = append(args, campaignUpdateMount(exe)...)
 
 		devices, err := filepath.Glob("/dev/nvidia[0-9]*")
 		if err != nil {

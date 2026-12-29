@@ -111,7 +111,7 @@ func NewPrivateScene(p gamecore.Provider, spec PrivateSceneSpec, renderer presen
 	}
 	owner.cameraPreset()
 	owner.phase = "scene setup: load art"
-	owner.artOutput, err = owner.assets.AcquirePlayerModel(spec.NIF, 0x24, nil)
+	owner.artOutput, err = owner.assets.AcquireUnitModel(spec.NIF, 0x24, nil)
 	if owner.artOutput == nil && spec.unitPortrait != nil && h.privateScenes.applicationWorld && nap.CurrentModelFileMissing(err) {
 
 		if closeErr := owner.camera.Destroy(); closeErr != nil {
@@ -264,7 +264,7 @@ func (s *PrivateScene) constructActor() (err error) {
 		return err
 	}
 	s.phase = "scene setup: load initial model"
-	s.body, err = s.assets.AcquirePlayerModel(privateSceneCString(base)+privateSceneCString(model), 0x24, nil)
+	s.body, err = s.assets.AcquireUnitModel(privateSceneCString(base)+privateSceneCString(model), 0x24, nil)
 	if err != nil {
 		return err
 	}

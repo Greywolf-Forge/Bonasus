@@ -37,6 +37,7 @@ var usedEngineSettings = map[string]bool{
 	"FlagStackCount":          true,
 	"TextureSampling":         true,
 	"FrameCap":                true,
+	"FrontEndBottomBarHeight": true,
 	"LSystemCropAreaOffset":   true,
 	"LSystemPlotJitter":       true,
 	"MessageBullet":           true,

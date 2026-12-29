@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MIT
 package presentation
 
-import (
-	"bonasusx5/internal/pc24"
-	"math"
-)
+import "math"
 
 type MainCameraTargetCalls struct {
 	Startup                MainCameraStartupCalls
@@ -265,14 +262,9 @@ func (z *OrdinaryZoom) SelectMainCameraTarget(point [3]float32, kind int32, c Ma
 				return false, m.fail(err)
 			}
 
-			yaw, err := cameraSourceYaw(z.desired.SmoothTurn,
+			view, err := z.desiredDirection(
 				fresh(c.Startup.MaximumYaw, "camera navigation: maximum yaw"),
-				fresh(c.Startup.MinimumYaw, "camera navigation: minimum yaw"))
-			if err != nil {
-				return false, m.fail(err)
-			}
-			viewAngle := float32(pc24.Add(float64(z.desired.BaseTurn), yaw))
-			view, err := cameraSourceDirection(viewAngle, count)
+				fresh(c.Startup.MinimumYaw, "camera navigation: minimum yaw"), count)
 			if err != nil {
 				return false, m.fail(err)
 			}

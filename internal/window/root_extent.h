@@ -16,7 +16,7 @@ typedef struct {
 
 
 int x5_window_viewable(x5_window *, int *mapped, x5_win_error *);
-int x5_window_work_area(x5_window *, x5_box *usable, int32_t frame_extents[4], int32_t client_pos[2], x5_win_error *);
+int x5_window_fit_area(x5_window *, int32_t width, int32_t height, x5_box *usable, int32_t frame_extents[4], int32_t client_pos[2], x5_win_error *);
 int x5_root_input_enabled(x5_window *, int enabled, x5_win_error *);
 int x5_root_request_extent(x5_window *, int32_t width, int32_t height, x5_win_error *);
 int x5_root_request_viewport_extent(x5_window *, int32_t content_w, int32_t content_h,

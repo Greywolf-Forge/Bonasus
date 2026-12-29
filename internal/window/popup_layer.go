@@ -85,12 +85,7 @@ func (t *DialogTree) applyPopupToggle(frame *gfc.Frame, forms []gfc.PopupForm) e
 		}
 		w.noteGUIEffect()
 		s.set(w.guiRootParent, "add_child", popup.root)
-		if s.checkNativeGuard() {
-			popup.focusPresentedForm(&s, nil, nil)
-		}
-		if s.checkNativeGuard() {
-			s.err = popup.observeResolutionChild()
-		}
+		popup.presentForms(&s, nil, nil)
 		if !s.checkNativeGuard() {
 			return errors.Join(s.err, popup.Close())
 		}
@@ -102,6 +97,21 @@ func (t *DialogTree) applyPopupToggle(frame *gfc.Frame, forms []gfc.PopupForm) e
 	w.buttonPointer, w.alternatePointer = buttonPointer{}, buttonPointer{}
 	t.presentPaint(frame)
 	return w.refreshCursor()
+}
+
+func (t *DialogTree) presentForms(s *scene, focus *formFocus, old *DialogTree) {
+	if s.checkNativeGuard() {
+		s.err = s.refreshSurfaces(t.formSurfaces)
+	}
+	if s.checkNativeGuard() {
+		t.focusPresentedForm(s, focus, old)
+	}
+	if s.checkNativeGuard() {
+		s.err = t.refreshButtonVisuals(s)
+	}
+	if s.checkNativeGuard() {
+		s.err = errors.Join(t.observeResolutionChild(), t.nativeError())
+	}
 }
 
 func samePopupForms(current, previous []gfc.PopupForm) bool {

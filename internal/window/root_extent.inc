@@ -13,7 +13,7 @@ extern "C" int x5_window_viewable(x5_window *w, int *mapped, x5_win_error *error
         *mapped = w->extent().mapped;
     });
 }
-extern "C" int x5_window_work_area(x5_window *w, x5_box *usable, int32_t frame_extents[4],
+extern "C" int x5_window_fit_area(x5_window *w, int32_t width, int32_t height, x5_box *usable, int32_t frame_extents[4],
                                    int32_t client_pos[2], x5_win_error *error) {
     return attempt(error, [&] {
         require(w && w->attached() && usable && frame_extents && client_pos,
@@ -39,23 +39,37 @@ extern "C" int x5_window_work_area(x5_window *w, x5_box *usable, int32_t frame_e
         auto read_rect2i = convert(GDEXTENSION_VARIANT_TYPE_RECT2I);
         require(read_rect2i != nullptr, "missing Rect2i converter");
         read_rect2i(raw_rect, rect.data);
-        if (raw_rect[2] > 0 && raw_rect[3] > 0) {
+        x5_window::Value spos(*w), ssize(*w);
+        w->run(display, "screen_get_position", screen_args, 1, spos);
+        w->run(display, "screen_get_size", screen_args, 1, ssize);
+        require(w->type(spos.data) == GDEXTENSION_VARIANT_TYPE_VECTOR2I &&
+                    w->type(ssize.data) == GDEXTENSION_VARIANT_TYPE_VECTOR2I,
+                "screen_get_position/size");
+        auto read_v2i = convert(GDEXTENSION_VARIANT_TYPE_VECTOR2I);
+        require(read_v2i != nullptr, "missing Vector2i converter");
+        int32_t p[2]{}, s[2]{};
+        read_v2i(p, spos.data);
+        read_v2i(s, ssize.data);
+        const bool desktop = width == s[0] && height == s[1];
+        if (!desktop && raw_rect[2] > 0 && raw_rect[3] > 0)
             *usable = {raw_rect[0], raw_rect[1], raw_rect[2], raw_rect[3]};
-        } else {
-            x5_window::Value spos(*w), ssize(*w);
-            w->run(display, "screen_get_position", screen_args, 1, spos);
-            w->run(display, "screen_get_size", screen_args, 1, ssize);
-            require(w->type(spos.data) == GDEXTENSION_VARIANT_TYPE_VECTOR2I &&
-                        w->type(ssize.data) == GDEXTENSION_VARIANT_TYPE_VECTOR2I,
-                    "screen_get_position/size");
-            auto read_v2i = convert(GDEXTENSION_VARIANT_TYPE_VECTOR2I);
-            require(read_v2i != nullptr, "missing Vector2i converter");
-            int32_t p[2]{}, s[2]{};
-            read_v2i(p, spos.data);
-            read_v2i(s, ssize.data);
+        else
             *usable = {p[0], p[1], s[0], s[1]};
-        }
         w->frame(frame_extents, client_pos);
+
+
+        x5_window::Value root(*w), flag(*w), value(*w), out(*w);
+        auto target = presentation_root(*w, root);
+        int64_t borderless = 1;
+        w->integer(flag.data, &borderless);
+        flag.live = true;
+        GDExtensionBool active = desktop;
+        w->flag(value.data, &active);
+        value.live = true;
+        const GDExtensionConstVariantPtr args[]{flag.data, value.data};
+        w->run(target, "set_flag", args, 2, out);
+        if (desktop)
+            std::fill_n(frame_extents, 4, 0);
     });
 }
 extern "C" int x5_root_input_enabled(x5_window *w, int enabled, x5_win_error *error) {

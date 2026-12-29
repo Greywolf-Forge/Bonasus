@@ -21,6 +21,7 @@ import (
 
 	"bonasusx5/internal/assets"
 	"bonasusx5/internal/hostenv"
+	"bonasusx5/internal/playerupdate"
 	"bonasusx5/internal/portable/layout"
 )
 
@@ -164,5 +165,9 @@ func Run(image, version string, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	return p.start(ctx, dir, bound.Stock(), version, o)
+	start := func() error { return p.start(ctx, dir, bound.Stock(), version, o) }
+	if o.check {
+		return start()
+	}
+	return playerupdate.Run(ctx, dir, host, version, start)
 }

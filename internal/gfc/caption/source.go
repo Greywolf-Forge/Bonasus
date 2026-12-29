@@ -197,6 +197,12 @@ func formatStyledCapture(text string, justify int32, objects bool, project func(
 		case t == "tab":
 			b.WriteByte('\t')
 			writePlain("\t")
+		case t == "u":
+			if indexOf(t) < 0 {
+				open(t, "[u]", "[/u]")
+			}
+		case t == "/u":
+			closeTag("u")
 		case t == "b" || t == "i":
 			if indexOf("font") < 0 && indexOf(t) < 0 {
 				open(t, "["+t+"]", "[/"+t+"]")

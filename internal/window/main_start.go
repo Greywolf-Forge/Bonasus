@@ -384,16 +384,20 @@ func (m *MainStart) present(s *scene, root nodeRef, page ChoicePage, confirm *me
 		var next gfc.Rect
 		var e error
 		width, height := int32(bounds[2]), int32(bounds[3])
+		metrics := m.layout
+		if h := s.w.engine.Int("FrontEndBottomBarHeight", 0); h > 0 && h <= int(height) {
+			metrics.FooterHeight = int32(h)
+		}
 		if footerOnly {
 			var footer gfc.MenuFooter
 			var nextSize *gfc.MainStartContent
 			if hasNext {
 				nextSize = &sizes[1]
 			}
-			footer, e = gfc.LayoutMenuFooter(width, height, m.layout, sizes[0], nextSize)
+			footer, e = gfc.LayoutMenuFooter(width, height, metrics, sizes[0], nextSize)
 			plan.Footer, plan.Back, next = footer.Bar, footer.Back, footer.Next
 		} else {
-			plan, e = gfc.LayoutMainStart(width, height, m.layout, sizes[:len(bodyRows)], sizes[len(bodyRows)])
+			plan, e = gfc.LayoutMainStart(width, height, metrics, sizes[:len(bodyRows)], sizes[len(bodyRows)])
 		}
 		if e != nil {
 			s.err = e

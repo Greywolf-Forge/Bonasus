@@ -97,7 +97,7 @@ func (w *Window) awaitMappedClient() (Bounds, []Output, RootExtent, error) {
 				w.initialFitDone = true
 				minW, minH := min(320, w.viewport[0]), min(240, w.viewport[1])
 				if extent.WindowMode == 0 {
-					usable, frameExtents, clientPos, workErr := w.windowWorkArea()
+					usable, frameExtents, clientPos, workErr := w.windowFitArea(w.viewport[0], w.viewport[1])
 					if workErr != nil {
 						return Bounds{}, nil, RootExtent{}, workErr
 					}
@@ -105,7 +105,7 @@ func (w *Window) awaitMappedClient() (Bounds, []Output, RootExtent, error) {
 					outerH := client.Height + max(0, frameExtents[2]) + max(0, frameExtents[3])
 					fit := Mode{Width: client.Width, Height: client.Height}
 					needResize := false
-					if usable.Width > 0 && usable.Height > 0 && (outerW > usable.Width || outerH > usable.Height) {
+					if (usable.Width == w.viewport[0] && usable.Height == w.viewport[1]) || (usable.Width > 0 && usable.Height > 0 && (outerW > usable.Width || outerH > usable.Height)) {
 						fit = FitWindowedSize(Mode{Width: w.viewport[0], Height: w.viewport[1]}, usable, frameExtents)
 						needResize = fit.Width != client.Width || fit.Height != client.Height
 					}
@@ -302,12 +302,12 @@ func (v RootExtent) PhysicalSizeToViewport(w, h int) (vw, vh int, ok bool) {
 	return max(1, int(math.Round(float64(w)/sx))), max(1, int(math.Round(float64(h)/sy))), true
 }
 
-func (w *Window) windowWorkArea() (Bounds, [4]int, [2]int, error) {
+func (w *Window) windowFitArea(width, height int) (Bounds, [4]int, [2]int, error) {
 	var rawUsable C.x5_box
 	var rawFrame [4]C.int32_t
 	var rawPos [2]C.int32_t
 	var f C.x5_win_error
-	if C.x5_window_work_area(w.native, &rawUsable, &rawFrame[0], &rawPos[0], &f) == 0 {
+	if C.x5_window_fit_area(w.native, C.int32_t(width), C.int32_t(height), &rawUsable, &rawFrame[0], &rawPos[0], &f) == 0 {
 		return Bounds{}, [4]int{}, [2]int{}, errors.New(C.GoString(&f.text[0]))
 	}
 	usable := Bounds{X: int(rawUsable.x), Y: int(rawUsable.y), Width: int(rawUsable.w), Height: int(rawUsable.h)}
@@ -339,7 +339,7 @@ func (w *Window) RequestExtent(width, height int) error {
 		var resizeFlag, moveFlag C.int
 		var winW, winH, winX, winY, minW, minH int
 		if before.WindowMode == 0 {
-			usable, frameExtents, clientPos, err := w.windowWorkArea()
+			usable, frameExtents, clientPos, err := w.windowFitArea(width, height)
 			if err != nil {
 				return err
 			}
@@ -362,6 +362,24 @@ func (w *Window) RequestExtent(width, height int) error {
 	} else {
 		if C.x5_root_request_extent(w.native, C.int32_t(width), C.int32_t(height), &f) == 0 {
 			return errors.New(C.GoString(&f.text[0]))
+		}
+
+		deadline := time.Now().Add(time.Second)
+		for {
+			applied, err := w.ObserveExtent(nil)
+			if err != nil {
+				return err
+			}
+			if applied.Root == [2]int{width, height} {
+				break
+			}
+			if time.Now().After(deadline) {
+				return fmt.Errorf("client resize to %dx%d still has root %v", width, height, applied.Root)
+			}
+			if err = w.PollInput(); err != nil {
+				return err
+			}
+			time.Sleep(time.Millisecond)
 		}
 	}
 	if err := r.finishExtentChange(uint32(width), uint32(height)); err != nil {

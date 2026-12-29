@@ -235,6 +235,10 @@ func dispatchInterfaceKey(p gamecore.Provider, h *services, k InterfaceKey, scre
 		v.Consumed = true
 		return v, h.dispatchCityArrow(p, v, k.InputType == 103)
 	}
+	if direction, ok := keypadDirection(k.InputType); ok {
+		v.Consumed = true
+		return v, h.invokeKey(p, v, func() error { return h.dispatchDirection(p, k, direction) })
+	}
 	if digit, ok := numberKey(k); ok {
 		v.Consumed = true
 		return v, h.dispatchNumberKey(p, v, digit, k.Ctrl)

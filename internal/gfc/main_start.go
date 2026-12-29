@@ -10,8 +10,9 @@ type MainStartContent struct {
 }
 
 type MainStartMetrics struct {
-	Border  [4]int32
-	Default [2]int32
+	Border       [4]int32
+	Default      [2]int32
+	FooterHeight int32
 
 	LeftFrame, RightFrame, HSpacing, VSpacing int32
 }
@@ -109,7 +110,15 @@ func LayoutMenuFooter(width, height int32, m MainStartMetrics, back MainStartCon
 	if err = validateMenuMetrics(width, height, m); err != nil {
 		return out, err
 	}
-	out.Bar, err = menuRect(0, int64(height)-52, int64(width), 52)
+	const topMargin, bottomMargin = 14, 8
+	barHeight := int64(m.FooterHeight)
+	if barHeight == 0 {
+		barHeight = 52
+	}
+	if barHeight <= topMargin+bottomMargin {
+		return out, fmt.Errorf("menu footer too short for its margins")
+	}
+	out.Bar, err = menuRect(0, int64(height)-barHeight, int64(width), barHeight)
 	if err != nil {
 		return out, err
 	}
@@ -121,7 +130,7 @@ func LayoutMenuFooter(width, height int32, m MainStartMetrics, back MainStartCon
 	hBorder := int64(m.Border[0]) + int64(m.Border[2])
 	vBorder := int64(m.Border[1]) + int64(m.Border[3])
 	var required int64
-	footHeight := int64(30)
+	footHeight := barHeight - topMargin - bottomMargin
 	for col, text := range items {
 		if text == nil {
 			continue
@@ -152,7 +161,7 @@ func LayoutMenuFooter(width, height int32, m MainStartMetrics, back MainStartCon
 	if err != nil {
 		return out, err
 	}
-	top := int64(height) - 38
+	top := int64(out.Bar.Y) + topMargin
 	out.BackColumn, err = menuRect(20, top, int64(sizes[0]), footHeight)
 	if err != nil {
 		return out, err

@@ -89,7 +89,11 @@ func routeShader(sh *nap.RiverPart, visibility string, plot float32) (string, er
 	if sh.Texturing.ApplyMode == 2 {
 		color += "*source_light.rgb"
 	}
-	return "shader_type spatial;render_mode unshaded,cull_disabled," + mode + ";" + spatialOverlayHead(plot) +
+	raster, err := spatialBodyRaster(&sh.RestShape, false)
+	if err != nil {
+		return "", err
+	}
+	return "shader_type spatial;render_mode unshaded," + raster + "," + mode + ";" + spatialOverlayHead(plot) +
 		"uniform sampler2D base_map:filter_linear_mipmap,repeat_enable; uniform float opacity=1.; uniform float u_offset=0.;" + tr +
 		"void fragment(){" + visibility + "vec4 v=texture(base_map," + uv + ");float alpha=" + alpha + ";" + cut + "ALBEDO=" + color + "*visibility;" + output + "}", nil
 }

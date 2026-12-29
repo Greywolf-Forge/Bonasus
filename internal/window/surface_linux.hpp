@@ -56,6 +56,8 @@ auto gl_symbol(const char *name) { return glXGetProcAddress(reinterpret_cast<con
 struct NativeSurface {
     Display *display = nullptr;
     Window xid = 0;
+    Cursor selected_cursor = None;
+    bool cursor_hidden = false;
     template<class Owner> void attach(Owner &w) {
         display = reinterpret_cast<Display *>(w.handle(0));
         xid = static_cast<Window>(w.handle(1));

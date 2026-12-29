@@ -9,13 +9,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"bonasusx5/internal/releasehttp"
 )
 
 const (
@@ -162,46 +162,8 @@ func (i *Index) Available(b Build) bool {
 	return ok
 }
 
-func redirect(req *http.Request, via []*http.Request) error {
-	if len(via) < 5 && req.URL.Scheme == "https" && req.URL.User == nil {
-		switch req.URL.Host {
-		case "github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com":
-			return nil
-		}
-	}
-	return errors.New("unexpected GameCore download redirect")
-}
-
 func get(ctx context.Context, address string, limit int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "Bonasus-GameCore/1")
-	client := http.Client{CheckRedirect: redirect}
-	res, err := client.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-
-		return nil, errors.New("could not connect to GitHub")
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub HTTP %d", res.StatusCode)
-	}
-	if res.ContentLength > limit {
-		return nil, errors.New("GameCore response too large")
-	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(b)) > limit {
-		return nil, errors.New("GameCore response too large")
-	}
-	return b, nil
+	return releasehttp.Read(ctx, address, limit)
 }
 
 func Fetch(ctx context.Context) (*Index, error) {

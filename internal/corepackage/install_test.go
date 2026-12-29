@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"bonasusx5/internal/assets"
+	"bonasusx5/internal/releasehttp"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -205,6 +206,20 @@ func TestInstallAndKeepOlderVersions(t *testing.T) {
 	if err = idx.Install(t.Context(), home, newBuild); err != nil {
 		t.Fatal(err)
 	}
+	saved := filepath.Join(filepath.Dir(path2), "package.zip")
+	before, err := os.Stat(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(path2); err != nil {
+		t.Fatal(err)
+	}
+	if err = idx.Install(t.Context(), home, newBuild); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := os.Stat(saved); err != nil || !os.SameFile(before, after) {
+		t.Fatal("repair replaced the existing ZIP", err)
+	}
 	for path, want := range map[string]string{path: "user library", path2: "second"} {
 		if got, err := os.ReadFile(path); err != nil || string(got) != want {
 			t.Fatal(path, err)
@@ -267,7 +282,7 @@ func TestIndexFailureIsNotAnEmptyCatalog(t *testing.T) {
 	}
 	for _, address := range []string{"http://github.com/", "https://example.org/", "https://foo@github.com/", "https://github.com:9090/"} {
 		req, _ := http.NewRequest(http.MethodGet, address, nil)
-		if redirect(req, nil) == nil {
+		if releasehttp.Redirect(req, nil) == nil {
 			t.Fatal("redirect", address)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 type currentSourceStream struct {
-	playerAppearance   bool
+	modelUse           modelUse
 	hostInitialization currentHostControllerInitialization
 	sequenceXYZ        currentXYZBank
 	sequenceXYZSeeded  bool

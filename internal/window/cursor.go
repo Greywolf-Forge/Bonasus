@@ -15,6 +15,7 @@ import (
 	"image"
 	"io"
 	"math"
+	"runtime"
 	"unsafe"
 
 	"bonasusx5/internal/assets"
@@ -144,6 +145,13 @@ func (w *Window) loadCursor(index int, name, path string) (loadedDeviceCursor, e
 	}
 	w.textures.warmCursors(path)
 	steps := a.MillisecondSteps()
+
+	if runtime.GOOS == "linux" && len(steps) > 1 && steps[0].Milliseconds > 1 {
+		first := steps[0]
+		first.Milliseconds = 1
+		steps[0].Milliseconds--
+		steps = append([]nap.NativeCursorStep{first}, steps...)
+	}
 	if len(steps) > math.MaxInt32 {
 		return out, errors.New("cursor sequence does not fit Xcursor ABI")
 	}

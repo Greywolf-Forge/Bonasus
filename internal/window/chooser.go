@@ -591,7 +591,12 @@ func (w *Window) Choose(page ChoicePage) (selected int, err error) {
 					}
 					if radio != nil && page.MapSelector == nil {
 						actual.SelectedName = s.text(head)
-						actual.SelectedDetail = s.text(body)
+						if leader.description != nil {
+							actual.Description = s.documentBounds(leader.description)
+							actual.SelectedDetail = actual.Description.Text
+						} else {
+							actual.SelectedDetail = s.text(body)
+						}
 					}
 					if regions.columns[0] != nil {
 						for _, column := range regions.columns {

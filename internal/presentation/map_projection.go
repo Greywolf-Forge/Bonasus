@@ -36,6 +36,25 @@ func (p MapProjection) ScreenFromMap(x, y float32) (float32, float32) {
 	return p.OriginX + x*p.Scale, p.OriginY + y*p.Scale
 }
 
+func (p MapProjection) ContainsPoint(point [3]float32) bool {
+	if p.Globe != nil {
+		var ok bool
+		point, ok = p.Globe.MapPoint(point[0], point[1])
+		if !ok {
+			return false
+		}
+	}
+	if f := p.Perspective; f != nil {
+		return f.IntersectsSphere([3]float64{float64(point[0]), float64(point[1]), float64(point[2])}, 0)
+	}
+	if p.Landscape == nil || p.Scale <= 0 {
+		return false
+	}
+	size := p.Landscape.PlotSize()
+	x, y := p.ScreenFromMap(float32(p.Width)*.5+point[0]/size, float32(p.Height)*.5-point[1]/size)
+	return x >= 0 && y >= 0 && x < float32(p.ClientW) && y < float32(p.ClientH)
+}
+
 func (p MapProjection) GridAt(x, y float32) (gx, gy float32, px, py int, inside bool) {
 	if p.Perspective != nil {
 		if x < 0 || y < 0 || x >= float32(p.ClientW) || y >= float32(p.ClientH) {

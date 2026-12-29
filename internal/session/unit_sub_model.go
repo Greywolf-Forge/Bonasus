@@ -31,7 +31,7 @@ func (sub *unitSubRuntime) acquireModel(file string, flags uint32, playerMaps bo
 	assets := call.queries.host.graphicsAssets
 	acquire := assets.AcquireObserved
 	if playerMaps {
-		acquire = assets.AcquirePlayerModel
+		acquire = assets.AcquireUnitModel
 	}
 	asset, err := acquire(file, flags, observeModelCall)
 

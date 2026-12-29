@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"bonasusx5/internal/hostenv"
 	"bonasusx5/internal/platform"
 	"bonasusx5/internal/playerdata"
+	"bonasusx5/internal/playerupdate"
 	"bonasusx5/internal/portable"
 )
 
@@ -99,7 +101,12 @@ func launch(args []string) error {
 	if len(image) == 0 {
 		err = start(filepath.Join(dir, playerdata.RuntimeDirectory))
 	} else {
-		err = portable.WithRuntime(image, exe, data.Local, start)
+		err = portable.WithRuntime(image, exe, data.Local, func(dir string) error {
+			if game[0] == "--check" {
+				return start(dir)
+			}
+			return playerupdate.Run(context.Background(), dir, exe, version, func() error { return start(dir) })
+		})
 	}
 	if err != nil {
 		return fmt.Errorf("Bonasus could not finish normally (%w).\n\nLog file\n%s", err, log.Name())

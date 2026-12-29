@@ -632,6 +632,9 @@ func (m mountedPlayer) present(w *window.Window, first *directWorld) (menuErr er
 		if e != nil {
 			return e
 		}
+		if e = w.SetEngineSettings(resident.link.engine.Load()); e != nil {
+			return e
+		}
 		font, e := w.UseGameCaptionFont(list.font, resident.link.gameFonts.Load())
 		if e != nil {
 			return e
@@ -859,6 +862,11 @@ func (m mountedPlayer) present(w *window.Window, first *directWorld) (menuErr er
 						return &menuProfileChange{args: menuPlayArgs(f, list.language, target), mod: target}
 					}
 					stage = 0
+					continue
+				case "TXT_KEY_MAIN_MENU_UPDATES":
+					if exit, e := checkUpdates(w, page, page.Rows[i].Label, l); e != nil || exit {
+						return e
+					}
 					continue
 				case "TXT_KEY_MAIN_MENU_ABOUT_THIS_BUILD":
 					if e := resident.about(w, page, c, l); e != nil {

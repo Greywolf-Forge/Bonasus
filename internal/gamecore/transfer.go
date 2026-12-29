@@ -10,7 +10,6 @@ package gamecore
 import "C"
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -22,14 +21,6 @@ import (
 
 	"bonasusx5/internal/platform"
 )
-
-func hashFile(f *os.File) (string, error) {
-	h := sha256.New()
-	if _, err := io.Copy(h, io.NewSectionReader(f, 0, 1<<63-1)); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%x", h.Sum(nil)), nil
-}
 
 type streams struct {
 	input         io.Reader

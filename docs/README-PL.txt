@@ -1,4 +1,4 @@
-Bonasus 0.1.2-alpha  |  Linux x64 i eksperymentalny Windows x64
+Bonasus 0.1.3-alpha  |  Linux x64 i eksperymentalny Windows x64
 Greywolf Forge
 
 Pierwsze uruchomienie
@@ -11,10 +11,19 @@ Pierwsze uruchomienie
 3. Uruchom Bonasus. Jeśli w Linuksie plik nie daje się uruchomić, we
    właściwościach zezwól na wykonywanie go jako programu albo wpisz
    w tym folderze chmod +x Bonasus.
-4. Przy pierwszym starcie możesz zobaczyć pytanie o pobranie GameCore.
-   To biblioteka z zasadami gry. Zgódź się, by pobrać zgodną wersję
-   z Greywolf Forge. Bonasus sprawdzi plik i zapisze go w Twoim profilu.
-   Przy kolejnych uruchomieniach możesz grać bez połączenia z siecią.
+4. Bonasus zaproponuje pobranie brakujących bibliotek z zasadami gry
+   dla BTS, Rhye’s and Fall of Civilization i The Road to War. Sprawdzi
+   pobrane pliki i zapisze je w Twoim profilu. Jeśli masz już bibliotekę
+   BTS, możesz pominąć pobieranie bibliotek scenariuszy. Z zainstalowanymi
+   bibliotekami możesz grać bez połączenia z siecią.
+
+Aktualizacja Bonasusa
+
+W menu Zaawansowane wybierz sprawdzanie aktualizacji. Opcja „Pobierz
+i zakończ” pobierze i sprawdzi nowe wydanie z GitHuba. Po zamknięciu gry
+Bonasus zachowa poprzedni plik z rozszerzeniem .bak i zainstaluje nowy.
+Uruchom grę ponownie. Z wersji starszej niż 0.1.3-alpha przejdź ręcznie,
+kopiując nowy program do folderu gry.
 
 Biblioteki, źródła i instrukcje instalacji ręcznej
 https://github.com/Greywolf-Forge/Bonasus-Gamecores
@@ -41,16 +50,19 @@ Profile w tej alfie
   RFC Dawn of Civilization 1.18.4      RFC Dawn of Civilization
   Rise of Mankind – A New Dawn         Rise of Mankind - A New Dawn
   Realism Invictus 3.81                Realism Invictus
-  Realism Invictus 4.0                 Realism
-  Chronicles of Mankind 1.3.4 (Linux)   Chronicles of Mankind 1.3.4
+  Realism Invictus 4.0 lub 4.01        Realism
+  Chronicles of Mankind 1.3.4          Chronicles of Mankind 1.3.4
+  Rhye’s and Fall of Civilization      Rhye's and Fall of Civilization
+  The Road to War                      The Road to War
+  Final Frontier i FfH Age of Ice      GameCore BTS 3.19
 
 Po prawej podano zwykłe nazwy folderów w Mods dla modów z własną
 biblioteką. Przy wyborze GameCore liczy się zawartość oryginalnej DLL.
 Wersje r1091 i r1093 A New Dawn mają tę samą DLL i korzystają z jednego
 GameCore. Po aktualizacji z r1091 do r1093 nie trzeba pobierać go ponownie.
 
-Chronicles of Mankind 1.3.4 działa na Linuksie. Do przygotowania moda
-potrzebujesz własnej instalacji 1.3.3 z grafiką i dźwiękami. W nowym
+Do przygotowania Chronicles of Mankind 1.3.4 na obu systemach potrzebujesz
+własnej instalacji 1.3.3 z grafiką i dźwiękami. W nowym
 katalogu zachowaj Assets/BonasusGameCore.source. Nie kopiuj tam DLL
 z 1.3.3. Instrukcję znajdziesz na stronie
 https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4

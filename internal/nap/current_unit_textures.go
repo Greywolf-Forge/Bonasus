@@ -73,6 +73,12 @@ func unitDecalCount(value *NIFTexturingPropertyRaw) int {
 	return count & 0xff
 }
 
+func unitPlayerLayout(value *NIFTexturingPropertyRaw) (base, flag bool) {
+	count := unitDecalCount(value)
+	flag = count == 2 && len(value.Textures) > 2 && value.Textures[2].Enabled
+	return count != 0 && !flag, flag
+}
+
 func assignUnitTexture(value *NIFTexturingPropertyRaw, slot int, source UnitTextureSource, physical CurrentSourceTextureReference) error {
 	return assignPlayerTexture(value, slot, &source, physical)
 }
@@ -149,9 +155,8 @@ func (s *CurrentTree) applyPlayerTexturePasses(root int, readRoot func() (int, e
 			if err != nil {
 				return err
 			}
-			count := unitDecalCount(value)
-			flagLayout := count == 2 && len(value.Textures) > 2 && value.Textures[2].Enabled
-			if pass == 0 && count != 0 && !flagLayout {
+			base, flagLayout := unitPlayerLayout(value)
+			if pass == 0 && base {
 				if !value.Textures[0].Enabled {
 
 					if _, err := value.EnsureCurrentBaseMap(); err != nil {

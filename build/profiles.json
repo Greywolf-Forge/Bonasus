@@ -2,7 +2,7 @@
   "bts319": {
     "tag": "gc-1",
     "source": "33cd23e12f323ec8809dde610d3f507265c75ed52328cabbeee733d85f74a5f3",
-    "entries": "4bf8c93844e0667f8e7f53afca91caab03875b440583e5e7af65b5e158a64a25",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
     "windows": "97d21517cf8d5653692cfd32c843b877cce40c9c16968f1f9b528e7df4364f6e",
     "features": {
       "linux": [],
@@ -13,7 +13,7 @@
   "and1091": {
     "tag": "gc-4",
     "source": "7e21521c726b012ef09bd4dbe72cf77742291bc5baa4887e51c9eb20d23a0fb9",
-    "entries": "5f21592064abab02f14dff8f153aca48142e6b9f00a8464dabcfc455e5003511",
+    "entries": "9d5b59cd428fa2f544a40eec91d837dfd3692c9e14f69fedc05b267058b226f4",
     "windows": "7830398fe7823a10185acf1a8ed06bcde3fe73baf64362b6376d55b6d554f717",
     "features": {
       "linux": [
@@ -51,7 +51,7 @@
   "bull182": {
     "tag": "gc-1",
     "source": "0294fa4f051999276ada603ecbbb9aa78b8878dd73c02872b2e9c68fc8516deb",
-    "entries": "4bf8c93844e0667f8e7f53afca91caab03875b440583e5e7af65b5e158a64a25",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
     "windows": "bb3313992274ffcc0f018057e5e0de8af96b755463bb72b91e0396cdc0eabba1",
     "features": {
       "linux": [
@@ -66,7 +66,7 @@
   "doc328824c5": {
     "tag": "gc-2",
     "source": "f78b73ee0eb7af1013cde68bf1a0e918ef67330505f4054a28514f1685ba0a34",
-    "entries": "4bf8c93844e0667f8e7f53afca91caab03875b440583e5e7af65b5e158a64a25",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
     "windows": "1a25b55e479b0ee0a182e3cd535f433faadc3e4787beaae5f38fc0fb06b9d6de",
     "features": {
       "linux": [
@@ -81,7 +81,7 @@
   "ri5563": {
     "tag": "gc-2",
     "source": "e220b9bbe7238fb1bfb9b8a4d1b0fdc04f3bbb331c8283c570d74d3eacbfc926",
-    "entries": "4bf8c93844e0667f8e7f53afca91caab03875b440583e5e7af65b5e158a64a25",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
     "windows": "23ebd0d57709c2f26ce5844338c39b5105b0c8a1ed37d6ec3039ffa39b17452d",
     "features": {
       "linux": [],
@@ -92,7 +92,7 @@
   "ri5681": {
     "tag": "gc-2",
     "source": "7a55299b9946f08cc666ace723df6ac903764c9ac80d3179e9718019761a2dc9",
-    "entries": "4bf8c93844e0667f8e7f53afca91caab03875b440583e5e7af65b5e158a64a25",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
     "windows": "879a487de97a811d6fa64c8109b6689fb39b4090c7cf28a7f8c1845566bc6aae",
     "features": {
       "linux": [],
@@ -100,11 +100,44 @@
     },
     "tagged": false
   },
+  "ri5685": {
+    "tag": "gc-6",
+    "source": "161048f98b09c32623887fcec4099ccee9123da3693245882e4cf4466f1bc6eb",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "8d0e4c437d1e7cca839880fc0b446acc58f4cf63618eb3228f43aeac45601830",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "rfc319": {
+    "tag": "gc-5",
+    "source": "f06e4f4436972af925c06d5c4815c4889d7234f0460acd0c1e14d1c19782fb18",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "9855f3d456af5f76b0dae649f0fe462768a4c1861908dbfc00867ee5ac469878",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "rtw319": {
+    "tag": "gc-5",
+    "source": "cd48d820726e224822372ef2fbb1c63b785a818a2081233cea1ca028559592b5",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "7b68316d0cb9cc8f8042f0e20bb7a94fccf567d245c9242a35a033850a2d3d6c",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
   "com134": {
-    "tag": "gc-4",
-    "source": "3446722b30e0107c62d13e9c763f2c5c22feb0dab0658135b4376ddaa7721611",
-    "entries": "5f21592064abab02f14dff8f153aca48142e6b9f00a8464dabcfc455e5003511",
-    "windows": null,
+    "tag": "gc-5",
+    "source": "ff0dd1742c9f66cd765bc5eab7b01f98745dbf1223922f265c136059a803e9a6",
+    "entries": "9d5b59cd428fa2f544a40eec91d837dfd3692c9e14f69fedc05b267058b226f4",
+    "windows": "ec1ce669a7bb34e95efe42e553e6429bac976d98366fc7c5d137811deb54a85d",
     "features": {
       "linux": [
         "X5_HOST_TAG_AND=1",
@@ -117,6 +150,20 @@
         "_MOD_GOVWORKERS",
         "_MOD_GWARM",
         "_MOD_SHAM_SPOILER"
+      ],
+      "windows": [
+        "X5_HOST_TAG_AND=1",
+        "X5_AND1091=1",
+        "C2C_BUILD",
+        "LOG_AI",
+        "QC_MASTERY_VICTORY",
+        "USE_RAPID_XML",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER",
+        "BOOST_LWM_USE_CRITICAL_SECTION",
+        "BOOST_THREAD_USE_LIB"
       ]
     },
     "tagged": true

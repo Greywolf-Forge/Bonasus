@@ -61,7 +61,10 @@ func (s *currentSourceStream) inactiveFileSource(t *currentSourceTexture) (*curr
 	if p.references != owners+1 {
 		return nil, false
 	}
-	awaitingPlayer := s.playerAppearance && flagPlayerMap(p.texturing, slot)
+	awaitingPlayer := s.modelUse.playerMaps() && flagPlayerMap(p.texturing, slot)
+	if s.modelUse == unitModel && slot == 0 {
+		awaitingPlayer, _ = unitPlayerLayout(p.texturing)
+	}
 	for i := range s.records {
 		n := s.records[i].av
 		if n == nil || n.geometry == nil || n.unitProperties == nil {

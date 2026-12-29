@@ -23,6 +23,10 @@ func (w *Window) ObserveCursor() (CursorFootprint, bool, error) {
 	if w.cursors.hidden || w.cursors.current == 0 {
 		return CursorFootprint{}, false, nil
 	}
+	return w.clientCursorInk()
+}
+
+func (w *Window) clientCursorInk() (CursorFootprint, bool, error) {
 	var sample C.x5_cursor_reading
 	var failure C.x5_win_error
 	if C.x5_cursor_read(w.native, &sample, &failure) == 0 {

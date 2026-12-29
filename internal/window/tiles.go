@@ -87,11 +87,7 @@ func tileShader(source string, fw, fh int, trees bool) string {
 }
 
 func tileBodyShader(sh *nap.RestShape) (string, int, error) {
-	raster, err := spatialBodyRaster(sh, false)
-	if err != nil {
-		return "", 0, err
-	}
-	return spatialShader(sh, [3]float32{}, raster, spatialMaterial)
+	return spatialBodyShader(sh, [3]float32{}, spatialMaterial)
 }
 
 func mapSpatialShader(source string, fw, fh int, trees, rawColor bool) string {

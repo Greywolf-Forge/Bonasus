@@ -65,7 +65,7 @@ func (o *Owner) localWidgetHelp() (HelpSource, error) {
 	}
 	for i := range s.Widgets {
 		w := &s.Widgets[i]
-		if w.allocation != id[2] || (!s.mainSlot && !w.HasLabelHelp()) || !sameWidgetBranch(s, s, *w, *w, true) {
+		if w.allocation != id[2] || !sameWidgetBranch(s, s, *w, *w, true) {
 			continue
 		}
 		if src.hasCell {
@@ -2312,8 +2312,8 @@ func (current *Frame) resolveScreenTarget(i Input, hover bool) (*ScreenEvent, er
 		}
 		return event, nil
 	}
-	labelHover := hover && a.HasLabelHelp() && b.HasLabelHelp()
-	if (!labelHover && b.Kind != "Button" && b.Kind != "ActionText" && b.Kind != "ArtButton" && b.Kind != "ArtCheck" && b.Kind != "ModelGraphic" && b.Kind != "UnitPortrait" && b.Kind != "Flag") || !sameWidgetBranch(old, now, a, b, hover) {
+	passive := hover && (a.HasLabelHelp() && b.HasLabelHelp() || a.Kind == "StackedBar" && b.Kind == "StackedBar")
+	if (!passive && b.Kind != "Button" && b.Kind != "ActionText" && b.Kind != "ArtButton" && b.Kind != "ArtCheck" && b.Kind != "ModelGraphic" && b.Kind != "UnitPortrait" && b.Kind != "Flag") || !sameWidgetBranch(old, now, a, b, hover) {
 		return nil, ErrRetiredScreenInput
 	}
 	return &ScreenEvent{handle: now.handle, activation: now.activation, ID: now.ID, Name: b.Name, Action: b.Action, Option: b.Option, WidgetHelp: b.WidgetHelp}, nil

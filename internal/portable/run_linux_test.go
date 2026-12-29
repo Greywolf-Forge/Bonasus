@@ -81,6 +81,9 @@ func TestPlayerFirstStart(t *testing.T) {
 		}
 		ini := filepath.Join(p.personal(), "CivilizationIV.ini")
 		if i == 0 {
+			if found, err := os.ReadFile(ini); err != nil || !bytes.Contains(found, []byte("\r\nFullScreen = 1\r\n")) {
+				t.Fatalf("initial fullscreen mode %q, %v", found, err)
+			}
 			if err = os.WriteFile(ini, []byte("my ini"), 0600); err != nil {
 				t.Fatal(err)
 			}

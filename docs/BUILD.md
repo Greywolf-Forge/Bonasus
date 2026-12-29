@@ -1,4 +1,4 @@
-# Building Bonasus 0.1.2-alpha
+# Building Bonasus 0.1.3-alpha
 
 Build on x86-64 Linux. The Windows target uses a MinGW-w64 cross-compiler.
 You can build either target without installing Civilization IV. Running the
@@ -20,11 +20,12 @@ game requires your own Beyond the Sword 3.19 installation.
   swresample and swscale. On Windows supply MinGW import libraries and the
   matching headers. See [FFmpeg builds](../licenses/FFmpeg-builds.txt).
 * Get the source archives from [Bonasus-Gamecores](https://github.com/Greywolf-Forge/Bonasus-Gamecores/releases).
-  Both targets use the six shared SDKs. Linux also uses `com134-source.zip`.
+  Both targets use the same ten SDKs. Use `gc-5` for `rfc319`, `rtw319` and `com134`,
+  and `gc-6` for `ri5685`.
   The build compiles the adapters for your target from the SDK headers, checks
   their C entry points and binds their digests into the host. A GameCore
   library is a separate download for players.
-* For the portable player, use the matching Bonasus 0.1.2-alpha executable
+* For the portable player, use the matching Bonasus 0.1.3-alpha executable
   from the release for the target system, or a ZIP of its runtime
   dependencies. The executable is read as data. The build reuses only
   the files listed in [the runtime manifests](../build/runtime), checking

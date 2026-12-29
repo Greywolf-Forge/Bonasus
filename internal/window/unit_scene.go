@@ -460,11 +460,15 @@ const (
 
 func unitShader(shape *nap.RestShape, color [3]float32) (string, int, error) {
 
+	return spatialBodyShader(shape, color, spatialMaterial)
+}
+
+func spatialBodyShader(shape *nap.RestShape, color [3]float32, colors spatialColorSource) (string, int, error) {
 	raster, err := spatialBodyRaster(shape, false)
 	if err != nil {
 		return "", 0, err
 	}
-	return spatialShader(shape, color, raster, spatialMaterial)
+	return spatialShader(shape, color, raster, colors)
 }
 func spatialShader(shape *nap.RestShape, color [3]float32, raster string, colors spatialColorSource) (string, int, error) {
 	return spatialSurfaceShader(shape, color, raster, colors, false)

@@ -43,6 +43,7 @@ type layer struct {
 	archives     []catalogArchive
 	fresh        []string
 	winners      map[uint32]catalogOwner
+	textureNames map[string]string
 	contributing []int
 	indexReady   bool
 }

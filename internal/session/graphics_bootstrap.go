@@ -14,6 +14,7 @@ import (
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/particlemath"
 	"bonasusx5/internal/presentation"
+	"bonasusx5/internal/presentationdiag"
 )
 
 type graphicsLight struct {
@@ -94,6 +95,11 @@ func (h *services) initGraphicsAssets(p gamecore.Provider) (err error) {
 	owner.SetRefusedModelReport(func(file string, cause error) {
 		fmt.Fprintf(os.Stderr, "Model %s failed to load: %v\n", file, cause)
 	})
+	if h.presentationDiagnostics != nil && h.presentationDiagnostics.Policy() == presentationdiag.Degrade {
+		owner.SetPackedTextureRepair(func(model, leaf, matched string) {
+			fmt.Fprintf(os.Stderr, "Resolved missing texture %q in %q from the same mod archive at %q\n", leaf, model, matched)
+		})
+	}
 	if h.applicationCRT != nil {
 		borrow, err := h.applicationCRT.graphicsBorrower()
 		if err != nil {

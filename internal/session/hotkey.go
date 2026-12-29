@@ -129,21 +129,25 @@ func (h *services) dispatchHotkey(p gamecore.Provider, code int32, alt, shift, c
 		}
 	}
 	if r.Index >= 0 && (!controlOnly || isControl) {
-		if h.transport.inputBatch && h.transport.key == nil {
-			h.transport.key = r
-			defer func() { h.transport.key = nil }()
-		}
-		if _, err := actionInvoke(p, C.int(r.Index), 1, nil, false, false); err != nil {
-			return r, err
-		}
-		if h.transport.inputBatch {
-			return r, nil
-		}
-		var err error
-		r.Messages, err = DrainMessages(p)
-		return r, err
+		return r, h.invokeKey(p, r, func() error {
+			_, err := actionInvoke(p, C.int(r.Index), 1, nil, false, false)
+			return err
+		})
 	}
 	return r, nil
+}
+
+func (h *services) invokeKey(p gamecore.Provider, key *KeyAction, action func() error) error {
+	if h.transport.inputBatch && h.transport.key == nil {
+		h.transport.key = key
+		defer func() { h.transport.key = nil }()
+	}
+	err := action()
+	if err != nil || h.transport.inputBatch {
+		return err
+	}
+	key.Messages, err = DrainMessages(p)
+	return err
 }
 
 func HandleScreenControl(p gamecore.Provider, code int, alt, shift, ctrl bool) error {

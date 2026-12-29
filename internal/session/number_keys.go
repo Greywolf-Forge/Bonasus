@@ -22,32 +22,67 @@ func numberKey(k InterfaceKey) (int, bool) {
 	return digit, digit >= 0 && digit < userprofile.BuildQueueSlots && !(digit == 4 && k.Shift && !k.Ctrl)
 }
 
+func keypadDirection(code int32) (int32, bool) {
+	const keypad1 = 74
+	directions := [...]int32{5, 4, 3, 6, -1, 2, 7, 0, 1}
+	i := code - keypad1
+	if i < 0 || i >= int32(len(directions)) || directions[i] < 0 {
+		return 0, false
+	}
+	return directions[i], true
+}
+
+func (h *services) dispatchDirection(p gamecore.Provider, k InterfaceKey, direction int32) error {
+	world, err := h.mainCamera.CameraRelativeDirection(direction, h.mainCameraStartupCalls(p),
+		func() (int32, error) { return cameraNumDirections(p) })
+	if err != nil {
+		return err
+	}
+	var next C.x5_direction_target
+	var f C.x5_failure
+	rc := C.x5_direction_target_v1(p.Handle, p.Base, C.int32_t(world), truth(k.Shift), &next, &f)
+	if err := nativePointerResult(p, rc, &f); err != nil {
+		return err
+	}
+	switch {
+	case next.city != nil:
+		err = (citySelection{p, h}).selectTarget(next.city, !h.cityScreen)
+	case next.unit != 0:
+		origin := [3]float32{float32(next.origin[0]), float32(next.origin[1]), float32(next.origin[2])}
+		point, e := h.nearestCameraImage(origin)
+		if e != nil {
+			return e
+		}
+		if !k.View.ContainsPoint(point) {
+			rc = C.x5_number_look_v1(p.Handle, p.Base, &f)
+			err = nativePointerResult(p, rc, &f)
+		} else if next.destination != 0 {
+			_, err = submitSelectionMove(p, int(next.x), int(next.y), k.Alt, k.Shift, k.Ctrl)
+		}
+	}
+	return err
+}
+
 func (h *services) dispatchNumberKey(p gamecore.Provider, key *KeyAction, digit int, assign bool) error {
 	city, err := (citySelection{p, h}).head()
 	if err != nil {
 		return err
 	}
-	if h.transport.inputBatch && h.transport.key == nil {
-		h.transport.key = key
-		defer func() { h.transport.key = nil }()
-	}
-	var f C.x5_failure
-	switch {
-	case city.ptr != nil && assign:
+	if city.ptr != nil && assign {
 		return h.recordBuildQueue(p, city.ptr, digit)
-	case city.ptr != nil:
-		err = h.restoreBuildQueue(p, digit)
-	case assign:
-		rc := C.x5_number_assign_v1(p.Handle, p.Base, C.int32_t(digit), &f)
-		err = nativePointerResult(p, rc, &f)
-	default:
-		err = recallNumberedUnit(p, digit)
 	}
-	if err != nil || h.transport.inputBatch {
-		return err
-	}
-	key.Messages, err = DrainMessages(p)
-	return err
+	return h.invokeKey(p, key, func() error {
+		switch {
+		case city.ptr != nil:
+			return h.restoreBuildQueue(p, digit)
+		case assign:
+			var f C.x5_failure
+			rc := C.x5_number_assign_v1(p.Handle, p.Base, C.int32_t(digit), &f)
+			return nativePointerResult(p, rc, &f)
+		default:
+			return recallNumberedUnit(p, digit)
+		}
+	})
 }
 
 func recallNumberedUnit(p gamecore.Provider, digit int) error {
@@ -73,18 +108,11 @@ func recallNumberedUnit(p gamecore.Provider, digit int) error {
 }
 
 func (h *services) dispatchCityArrow(p gamecore.Provider, key *KeyAction, forward bool) error {
-	if h.transport.inputBatch && h.transport.key == nil {
-		h.transport.key = key
-		defer func() { h.transport.key = nil }()
-	}
-	var f C.x5_failure
-	rc := C.x5_cycle_cities_v1(p.Handle, p.Base, truth(forward), &f)
-	err := nativePointerResult(p, rc, &f)
-	if err != nil || h.transport.inputBatch {
-		return err
-	}
-	key.Messages, err = DrainMessages(p)
-	return err
+	return h.invokeKey(p, key, func() error {
+		var f C.x5_failure
+		rc := C.x5_cycle_cities_v1(p.Handle, p.Base, truth(forward), &f)
+		return nativePointerResult(p, rc, &f)
+	})
 }
 
 //export x5_build_queue_item_v1

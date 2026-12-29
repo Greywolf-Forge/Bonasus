@@ -139,7 +139,7 @@ func (l *Land) newWallLine(body terrain.WallBody) (nodes *wallNodes, err error) 
 			m.Diffuse = white
 			sh.Material = &m
 		}
-		code, slot, e = spatialShader(&sh, [3]float32{}, "cull_disabled", spatialVertex)
+		code, slot, e = spatialBodyShader(&sh, [3]float32{}, spatialVertex)
 		if e != nil {
 			return nil, e
 		}

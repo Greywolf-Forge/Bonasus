@@ -1625,13 +1625,8 @@ func (w *Window) drawDialogTree(frame *gfc.Frame, previous *DialogTree, cells ma
 			if result.popup != nil {
 				popupScene := s
 				popupScene.tree = result.popup
-				if popupScene.checkNativeGuard() {
-					result.popup.focusPresentedForm(&popupScene, focus, existing)
-				}
+				result.popup.presentForms(&popupScene, focus, existing)
 				s.err = popupScene.err
-				if s.err == nil {
-					s.err = errors.Join(result.popup.observeResolutionChild(), result.popup.nativeError())
-				}
 			}
 		}
 	}

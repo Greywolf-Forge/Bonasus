@@ -11,13 +11,16 @@ import (
 )
 
 type MenuInformation struct {
-	Logo string
-	Rows [][2]string
+	Logo      string
+	Rows      [][2]string
+	Cancel    string
+	Completed <-chan struct{}
+	Progress  func() int
 }
 
 func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeRef, string, func()), done func(int)) (func(), error) {
 	menu, info := page.MainStart, page.Information
-	if menu == nil || len(info.Rows) == 0 || info.Logo == "" || page.Accept == "" {
+	if menu == nil || len(info.Rows) == 0 || info.Logo == "" || page.Accept == "" || (info.Cancel != "" && info.Completed != nil) {
 		return nil, fmt.Errorf("incomplete menu information dialog")
 	}
 	skin, err := menu.dialogStyle("Panel_TanT_Style")
@@ -97,10 +100,21 @@ func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeR
 
 	const minWidth = 500
 	gap, space := menu.theme.HSpacing, menu.theme.VSpacing
+	var cancel nodeRef
+	var cancelSize [2]int32
+	buttonWidth, buttonHeight := size[0], size[1]
+	if info.Cancel != "" {
+		cancel, cancelSize, err = s.menuDialogButton(content, skin.button, info.Cancel)
+		if err != nil {
+			return nil, err
+		}
+		buttonWidth += gap + cancelSize[0]
+		buttonHeight = max(buttonHeight, cancelSize[1])
+	}
 	tableHeight := int32(padding[1]+padding[3]) + int32(len(rows))*(rowHeight+space) - space
-	innerWidth := max(logoWidth, size[0], columns[0]+columns[1]+gap+int32(padding[0]+padding[2]))
+	innerWidth := max(logoWidth, buttonWidth, columns[0]+columns[1]+gap+int32(padding[0]+padding[2]))
 	width := max(minWidth, innerWidth+2*gap+int32(skin.FrameMargin[0]+skin.FrameMargin[2]))
-	height := int32(skin.BarHeight+skin.FrameMargin[1]+skin.FrameMargin[3]) + 6*space + logoHeight + tableHeight + size[1]
+	height := int32(skin.BarHeight+skin.FrameMargin[1]+skin.FrameMargin[3]) + 6*space + logoHeight + tableHeight + buttonHeight
 	client, err := s.menuDialogFrame(frame, skin.TitledWindowPaint, width, height, page.Title)
 	if err != nil {
 		return nil, err
@@ -126,7 +140,8 @@ func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeR
 		}
 		y += rowHeight + space
 	}
-	s.place(ok, gfc.Rect{X: (width - size[0]) / 2, Y: client.Y + client.Height - space - size[1], Width: size[0], Height: size[1]})
+	left, bottom := (width-buttonWidth)/2, client.Y+client.Height-space
+	s.place(ok, gfc.Rect{X: left, Y: bottom - size[1], Width: size[0], Height: size[1]})
 	closed := false
 	finish := func(index int) {
 		if !closed && s.err == nil {
@@ -134,10 +149,21 @@ func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeR
 			done(index)
 		}
 	}
-	listen(ok, "pressed", func() { finish(0) })
-	s.modalCancel(shield, false, func() { finish(-1) })
-	s.menuFocusOrder([]nodeRef{ok})
-	s.set(ok, "grab_focus")
+	dismiss := func() { finish(-1) }
+	s.modalCancel(shield, false, dismiss)
+	if info.Completed != nil {
+		listen(ok, "pressed", dismiss)
+	} else {
+		listen(ok, "pressed", func() { finish(0) })
+	}
+	order := []nodeRef{ok}
+	if info.Cancel != "" {
+		s.place(cancel, gfc.Rect{X: left + size[0] + gap, Y: bottom - cancelSize[1], Width: cancelSize[0], Height: cancelSize[1]})
+		listen(cancel, "pressed", dismiss)
+		order = append(order, cancel)
+	}
+	s.menuFocusOrder(order)
+	s.set(order[len(order)-1], "grab_focus")
 	barHeight := int32(skin.BarHeight)
 	bar := s.add(frame, "Control")
 	s.set(bar, "set_mouse_filter", 0)
@@ -164,9 +190,17 @@ func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeR
 		return nil, err
 	}
 	dirty := true
+	lastPercent := -1
 	listen(shield, "resized", func() { dirty = true })
 	return func() {
 		background()
+		if s.err == nil && info.Progress != nil {
+			percent := min(100, max(0, info.Progress()))
+			if percent != lastPercent {
+				lastPercent = percent
+				s.setFaceCaption(rows[len(rows)-1][1].label, fmt.Sprintf("%d%%", percent), 1, value.Label)
+			}
+		}
 		if dirty && s.err == nil {
 			dirty, drag = false, nil
 			area = windowRect(s.observedRect(shield))
@@ -177,11 +211,20 @@ func (s *scene) menuInformation(root nodeRef, page ChoicePage, listen func(nodeR
 			}
 			s.place(frame, bounds)
 			if page.Mapped != nil {
-				page.Mapped(MainStartBounds{Panel: s.observedRect(frame), Accept: s.observedRect(ok)})
+				r := MainStartBounds{Panel: s.observedRect(frame), Accept: s.observedRect(ok)}
+				if info.Cancel != "" {
+					r.Back = s.observedRect(cancel)
+				}
+				page.Mapped(r)
 			}
 		}
 		if s.err == nil {
 			s.err = s.tree.refreshButtonVisuals(s)
+		}
+		select {
+		case <-info.Completed:
+			finish(0)
+		default:
 		}
 	}, s.err
 }

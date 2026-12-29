@@ -7,6 +7,21 @@ import (
 	"bonasusx5/internal/assets"
 )
 
+func (a *CurrentAssets) SetPackedTextureRepair(report func(model, leaf, matched string)) {
+	a.packedTextureReport = report
+}
+
+func (s *currentSourceStream) packedTextureRepair(request string) (string, error) {
+	if s.assets == nil || s.assets.packedTextureReport == nil || s.assets.catalog == nil {
+		return "", nil
+	}
+	match, err := s.assets.catalog.PackedTextureSibling(s.filename, request)
+	if err != nil || match == "" || len(match) > 259 || admitCurrentSourceFileName(match) != nil {
+		return "", err
+	}
+	return match, nil
+}
+
 func (s *currentSourceStream) searchExternalTexture(t *currentSourceTexture) error {
 	request := ""
 	if t.paletteKeySet {
@@ -54,8 +69,27 @@ func (s *currentSourceStream) searchExternalTexture(t *currentSourceTexture) err
 			return err
 		}
 		if !ok {
-			t.filePreload = sourceFileNotFound
-			return nil
+			match, err := s.packedTextureRepair(request)
+			if err != nil {
+				return err
+			}
+			if match == "" {
+				t.filePreload = sourceFileNotFound
+				return nil
+			}
+			candidate = match
+			if s.palette != nil {
+				found, err := s.palette.lookup(candidate)
+				if err != nil {
+					return err
+				}
+				if found != nil {
+					t.paletteKey, t.paletteKeySet = candidate, true
+					return s.replaceTexture(found)
+				}
+			}
+			s.assets.packedTextureReport(s.filename, request, match)
+			break
 		}
 		if s.assets == nil {
 			return unsupportedCurrent("SOURCE external Exists has no current catalog owner for %q", candidate)
@@ -64,17 +98,17 @@ func (s *currentSourceStream) searchExternalTexture(t *currentSourceTexture) err
 		if err != nil {
 			return err
 		}
-		if !present {
-			continue
+		if present {
+			break
 		}
-		t.paletteKey, t.paletteKeySet = strings.Clone(sourceCString(candidate)), true
-
-		if err := s.palette.insert(t.paletteKey, t); err != nil {
-			return err
-		}
-
-		return s.issuer.insertCurrentSourceTexture(t.paletteKey, t)
 	}
+	t.paletteKey, t.paletteKeySet = strings.Clone(sourceCString(candidate)), true
+
+	if err := s.palette.insert(t.paletteKey, t); err != nil {
+		return err
+	}
+
+	return s.issuer.insertCurrentSourceTexture(t.paletteKey, t)
 }
 
 func localTexturePrefix(request string) bool {

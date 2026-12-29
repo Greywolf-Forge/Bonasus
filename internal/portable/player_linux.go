@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 )
 
-const initialINI = "[CONFIG]\r\nBandwidth = broadband\r\nFullScreen = 0\r\nMouseScrolling = 1\r\n"
+const initialINI = "[CONFIG]\r\nBandwidth = broadband\r\nFullScreen = 1\r\nMouseScrolling = 1\r\n"
 
 type player struct {
 	data, cache, state string
@@ -110,7 +110,7 @@ func (p player) arguments(o options, dir string) []string {
 		args[0] = "check-installation"
 		return args
 	}
-	args = append(args, "--sdk-graphics", "--renderer", o.renderer, "--failure-policy", "degrade",
+	args = append(args, "--renderer", o.renderer,
 		"--presentation-diagnostics-dir", dir, "--ini", filepath.Join(personal, "CivilizationIV.ini"),
 		"--local-data-dir", filepath.Join(p.data, "local"), "--saves-dir", filepath.Join(personal, "Saves", "single"),
 		"--replays-dir", filepath.Join(personal, "Replays"))

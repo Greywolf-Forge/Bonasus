@@ -3,6 +3,7 @@
 package gamecore
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -64,16 +65,55 @@ func modLibrary(directory, rules, native string) (string, error) {
 	return findLibrary(filepath.Dir(exe), directory, rules, native, os.Getenv("X5_GAMECORE_HOME"))
 }
 
+func hashFile(f *os.File) (string, error) {
+	h := sha256.New()
+	if _, err := io.Copy(h, io.NewSectionReader(f, 0, 1<<63-1)); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func campaignNative(rules, path string) (string, error) {
+	if path == "" || !IsolatedCampaign(rules) {
+		return path, nil
+	}
+	var digest string
+	for _, p := range ports {
+		if p.retail != rules || p.operations&dataOperation == 0 || p.operations&campaignOperation != 0 {
+			continue
+		}
+		if digest == "" {
+			f, err := os.Open(path)
+			if err != nil {
+				return "", err
+			}
+			defer f.Close()
+			digest, err = hashFile(f)
+			if err != nil {
+				return "", err
+			}
+		}
+		if MatchesImage(p.image, digest) {
+			return "", nil
+		}
+	}
+	return path, nil
+}
+
 func findLibrary(player, directory, rules, native, home string) (string, error) {
 	b := distribution(rules)
 	if v, err := b.Selected(home); err != nil {
-		return "", err
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
 	} else if v.Image != "" {
 		path, err := v.Library(home)
 		if err != nil {
 			return "", err
 		}
-		return libraryFile(path)
+		if selected, err := libraryFile(path); !errors.Is(err, fs.ErrNotExist) {
+			return selected, err
+		}
 	}
 
 	path, err := packagedLibrary(player, rules)
@@ -85,6 +125,10 @@ func findLibrary(player, directory, rules, native, home string) (string, error) 
 		if path != "" || err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return path, err
 		}
+	}
+	native, err = campaignNative(rules, native)
+	if err != nil {
+		return "", err
 	}
 	if native != "" || home == "" {
 		return native, nil

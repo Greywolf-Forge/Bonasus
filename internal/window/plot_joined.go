@@ -122,12 +122,8 @@ func (l *Land) materializePlotBatch(fog mapFogSource, part *spatialPart, parent 
 		mat.Diffuse = nap.NIFVec3{X: 1, Y: 1, Z: 1}
 		shape.Material = &mat
 	}
-	raster, err := spatialBodyRaster(&shape, false)
-	if err != nil {
-		return SceneTexture{}, err
-	}
 	base, decaled := joinedDecalBase(&shape)
-	shader, slot, err := spatialShader(&base, [3]float32{}, raster, spatialVertex)
+	shader, slot, err := spatialBodyShader(&base, [3]float32{}, spatialVertex)
 	if err != nil {
 		return SceneTexture{}, err
 	}

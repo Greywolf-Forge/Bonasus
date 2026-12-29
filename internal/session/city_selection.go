@@ -161,16 +161,20 @@ func (s citySelection) lookAt(add bool) error {
 	if err := nativePointerResult(s.p, rc, &fail); err != nil {
 		return err
 	}
-	if next.ptr == nil {
+	return s.selectTarget(next.ptr, add)
+}
+
+func (s citySelection) selectTarget(target unsafe.Pointer, add bool) error {
+	if target == nil {
 		return nil
 	}
 	if add {
 		if err := s.clear(); err != nil {
 			return err
 		}
-		return s.change(C.X5_CITY_APPEND, next.ptr, false)
+		return s.change(C.X5_CITY_APPEND, target, false)
 	}
-	return s.change(C.X5_CITY_OPEN, next.ptr, false)
+	return s.change(C.X5_CITY_OPEN, target, false)
 }
 
 func (s citySelection) change(op C.int, ptr unsafe.Pointer, option bool) error {
