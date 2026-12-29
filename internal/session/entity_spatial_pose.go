@@ -16,6 +16,11 @@ type entitySpatialPoseCalls[T any] interface {
 	finishPose(T)
 }
 
+type entitySpatialFrameCalls[T any] interface {
+	entitySpatialPoseCalls[T]
+	refused(model T, operation string, cause error) error
+}
+
 type entitySpatialDrawCalls[T any] interface {
 	priority(T) (int32, error)
 	class(T) (int32, error)

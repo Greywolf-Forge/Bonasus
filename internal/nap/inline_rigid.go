@@ -62,6 +62,7 @@ type inlineChannel struct {
 	morphInput              *KFGeomMorpherController
 	controller              int32
 	transform               *trackBinding
+	path                    *currentTransformInterpolator
 	transformInput          *currentTransformSource
 	legacyLookAt            *currentLegacyLookAtSource
 	occurrence              int
@@ -251,6 +252,11 @@ func bindInline(records []NIFRecordRange, owner, id int32) (inlineChannel, error
 	it := &records[c.Interpolator]
 	switch r.Type {
 	case "NiTransformController":
+		if it.Type == "NiPathInterpolator" && records[owner].Local != nil {
+			path, err := bindInlinePath(records, c.Interpolator)
+			ch.node, ch.path = int(owner), path
+			return ch, err
+		}
 		if input := currentLookAtDescriptor(it); input != nil {
 			if records[owner].Local == nil {
 				return ch, errors.New("CURRENT LookAt owner lacks Local")
@@ -329,6 +335,8 @@ type InlinePlayback struct {
 	points                     map[int32]*currentPoint3State
 	lookAts                    map[int32]*currentLookAtState
 	transforms                 map[int32]*currentTransformState
+	paths                      map[int32]*currentTransformInterpolator
+	pathBank                   CurrentPathBankProcess
 	legacyLookAts              map[int32]*currentLegacyLookAt
 	morphs                     map[int32]*currentInlineMorph
 	morphData                  map[int32]*currentMorphData
@@ -392,6 +400,15 @@ func (s *InlineRig) bindInstance(stream *currentSourceStream, pose *Pose) *Inlin
 	}
 	for i, c := range s.channels {
 		p.states[i] = newInlineState(c.clock)
+		if c.path != nil {
+			if p.paths == nil {
+				p.paths = make(map[int32]*currentTransformInterpolator)
+			}
+
+			input, path := *c.path, *c.path.path
+			input.path = &path
+			p.paths[c.clock.Interpolator] = &input
+		}
 		if c.texture != nil || c.textureInput != nil {
 			p.Pose.ownTexture(c.property)
 		}
@@ -557,6 +574,9 @@ func (p *InlinePlayback) sampleChannel(i int, caller float32, cache *InlineTimeC
 	}
 	if c.visibility {
 		return p.sampleCurrentVisibility(c, at)
+	}
+	if c.path != nil {
+		return p.sampleInlinePath(c, at)
 	}
 	if c.transform != nil {
 		n, ok := p.nodes[c.node]

@@ -87,15 +87,15 @@ func globeVecOf(v NIFVec3) globeVec  { return globeVec{v.X, v.Y, v.Z} }
 func globeNIFVec(v globeVec) NIFVec3 { return NIFVec3{v[0], v[1], v[2]} }
 
 type currentGlobeGrid struct {
-	segments      [2]uint32
-	spacing       [2]float32
-	curvature     float32
-	height        globeHeight
-	wrapRotation  globeMatrix
-	edgeX, edgeY  globeVec
-	data          *NIFTriShapeDataRaw
-	geometry      int
-	geometryOwner CurrentAVSlot
+	segments        [2]uint32
+	extent, spacing [2]float32
+	curvature       float32
+	height          globeHeight
+	wrapRotation    globeMatrix
+	edgeX, edgeY    globeVec
+	data            *NIFTriShapeDataRaw
+	geometry        int
+	geometryOwner   CurrentAVSlot
 }
 
 func (g *currentGlobeGrid) initialize(tree *CurrentTree, segments [2]uint32, width, height float32) error {
@@ -107,6 +107,7 @@ func (g *currentGlobeGrid) initialize(tree *CurrentTree, segments [2]uint32, wid
 		return errors.New("Globe grid exceeds physical uint16 geometry or extent")
 	}
 	g.segments = segments
+	g.extent = [2]float32{width, height}
 	g.spacing = [2]float32{float32(pc24.Div(float64(width), float64(nx))), float32(pc24.Div(float64(height), float64(ny)))}
 	d := NIFTriShapeDataRaw{NIFGeometryDataRaw: NIFGeometryDataRaw{VertexCount: uint16(count), HasVertices: true, Vertices: make([]NIFVec3, count), HasNormals: true, Normals: make([]NIFVec3, count), DataFlags: 1, UVSets: [][]NIFVec2{make([]NIFVec2, count)}, AdditionalGeometryData: -1}, TriangleCount: uint16(triangles), TrianglePointCount: uint32(triangles * 3), HasTriangles: true, TriangleIndices: make([]uint16, 0, triangles*3)}
 	invX, invY := pc24.Div(1, float64(nx)), pc24.Div(1, float64(ny))
@@ -421,12 +422,20 @@ func globeNormalized(point [2]float32, width, height, centerWidth, centerHeight 
 	return out, nil
 }
 func (g *currentGlobeGrid) sample(point [2]float32) (globeVec, error) {
-	x := float32(pc24.Div(float64(point[0]), float64(g.spacing[0])))
-	y := float32(pc24.Div(float64(point[1]), float64(g.spacing[1])))
-	nx, ny := g.segments[0], g.segments[1]
-	if !globeFinite(x) || !globeFinite(y) || x < 0 || y < 0 || float64(x) > float64(nx) || float64(y) > float64(ny) {
-		return globeVec{}, errors.New("Globe sample outside source grid")
+
+	var cell [2]float32
+	for axis, v := range point {
+		if !globeFinite(v) || v < 0 || v > g.extent[axis] {
+			return globeVec{}, errors.New("Globe sample outside source grid")
+		}
+		q := float32(pc24.Div(float64(v), float64(g.spacing[axis])))
+		if !globeFinite(q) || !(g.spacing[axis] > 0) {
+			return globeVec{}, errors.New("Globe sample has invalid grid spacing")
+		}
+		cell[axis] = min(q, float32(g.segments[axis]))
 	}
+	x, y := cell[0], cell[1]
+	nx, ny := g.segments[0], g.segments[1]
 	ix, iy := uint32(math.Floor(float64(x))), uint32(math.Floor(float64(y)))
 	jx, jy := min(ix+1, nx), min(iy+1, ny)
 	fx := float32(math.Mod(float64(x), 1))

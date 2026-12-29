@@ -27,6 +27,7 @@ type source struct {
 
 type Repository struct {
 	Catalog   *assets.Catalog
+	SkinCPU   *nap.SkinCPUProjection
 	models    map[string]*nap.Rig
 	files     map[string]nap.AssetRef
 	templates map[modelKey]source
@@ -90,7 +91,7 @@ func (s *Repository) load(k modelKey) (source, error) {
 	if e != nil {
 		return source{}, e
 	}
-	parts, ok, e := model.CityParts(k.node, k.named, k.generic)
+	parts, ok, e := model.CityParts(k.node, k.named, k.generic, s.SkinCPU)
 	if e != nil {
 		return source{}, fmt.Errorf("city art %q, node %q: %w", k.path, k.node, e)
 	}

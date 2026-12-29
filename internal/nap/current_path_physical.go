@@ -157,11 +157,15 @@ func (s *currentSourceStream) linkPathInterpolator(record int) error {
 }
 
 func (s *currentSourceStream) linkPathMembers(p *currentTransformInterpolator) error {
+	return p.linkPathData(s.keyDataForRecord)
+}
+
+func (p *currentTransformInterpolator) linkPathData(resolve func(int32) (CurrentKeyDataReference, error)) error {
 	v := p.path
 	if v.refsRead&1 == 0 {
 		return errors.New("SOURCE Path Link lacks Path reference")
 	}
-	ref, err := s.keyDataForRecord(v.pathRef)
+	ref, err := resolve(v.pathRef)
 	if err != nil {
 		return err
 	}
@@ -171,7 +175,7 @@ func (s *currentSourceStream) linkPathMembers(p *currentTransformInterpolator) e
 	if v.refsRead&2 == 0 {
 		return errors.New("SOURCE Path Link lacks Percent reference")
 	}
-	ref, err = s.keyDataForRecord(v.percentRef)
+	ref, err = resolve(v.percentRef)
 	if err != nil {
 		return err
 	}

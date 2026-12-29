@@ -56,7 +56,7 @@ func citySunShader(sh *nap.RestShape, part *spatialPart, cull string, fw, fh int
 		return "", 0, err
 	}
 	prepareCurrentPrimaryStreams(sh, part)
-	code = emitCurrentPrimaryShader(code, part, fw, fh)
+	code = emitCurrentPrimaryAt(code, part, fw, fh, "VERTEX")
 	if sceneDecal(sh) {
 		code, err = sceneDecalShader(code, sh, "current_primary0.a")
 		if err != nil {

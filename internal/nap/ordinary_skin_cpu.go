@@ -69,10 +69,13 @@ func (o ordinarySkinCPUOperands) world(object int32) (lsystem.DefinitionTransfor
 	if o.pose == nil || object < 0 || int(object) >= len(o.pose.world) {
 		return lsystem.DefinitionTransform{}, errors.New("ordinary software Skin lost its sampled World")
 	}
-	world := o.pose.world[object]
+	return o.pose.world[object].definitionTransform()
+}
+
+func (world affine) definitionTransform() (lsystem.DefinitionTransform, error) {
 
 	if world.uniform == 0 || math.IsNaN(world.uniform) || math.IsInf(world.uniform, 0) {
-		return lsystem.DefinitionTransform{}, errors.New("ordinary software Skin has a collapsed or nonfinite World")
+		return lsystem.DefinitionTransform{}, errors.New("ordinary pose has a collapsed or nonfinite World")
 	}
 	result := lsystem.DefinitionTransform{Scale: float32(world.uniform)}
 	for i, value := range world.basis {
@@ -82,15 +85,15 @@ func (o ordinarySkinCPUOperands) world(object int32) (lsystem.DefinitionTransfor
 		result.Translation[i] = float32(value)
 	}
 	if result.Scale == 0 {
-		return lsystem.DefinitionTransform{}, errors.New("ordinary software Skin World scale collapsed at its binary32 read")
+		return lsystem.DefinitionTransform{}, errors.New("ordinary pose World scale collapsed at its binary32 read")
 	}
 	if err := lsystem.ValidateInstanceTransform(result); err != nil {
-		return lsystem.DefinitionTransform{}, fmt.Errorf("ordinary software Skin World: %w", err)
+		return lsystem.DefinitionTransform{}, fmt.Errorf("ordinary pose World: %w", err)
 	}
 	return result, nil
 }
 
-func (p *Pose) materializeOrdinarySkinCPU(skin *poseSkin, shape *RestShape, world affine) error {
+func (p *Pose) deformOrdinarySkin(profile *SkinCPUProjection, skin *poseSkin, shape *RestShape) error {
 	if p.current != nil || skin == nil || skin.indexed != nil {
 		return errors.New("ordinary software Skin received a different deformation owner")
 	}
@@ -106,7 +109,11 @@ func (p *Pose) materializeOrdinarySkinCPU(skin *poseSkin, shape *RestShape, worl
 		shape.Normals = nil
 	}
 
-	if err := p.ordinarySkinCPU.deformOperands(ordinarySkinCPUOperands{p, skin}, shape.Data, shape.Positions, shape.Normals); err != nil {
+	return profile.deformOperands(ordinarySkinCPUOperands{p, skin}, shape.Data, shape.Positions, shape.Normals)
+}
+
+func (p *Pose) materializeOrdinarySkinCPU(skin *poseSkin, shape *RestShape, world affine) error {
+	if err := p.deformOrdinarySkin(p.ordinarySkinCPU, skin, shape); err != nil {
 		return err
 	}
 

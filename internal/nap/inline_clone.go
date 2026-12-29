@@ -33,6 +33,10 @@ func (p *InlinePlayback) cloneStateWithAnimation(animation *currentAnimationSnap
 	out.cloneCurrentPoints(p)
 	out.cloneCurrentLookAts(p, animation)
 	out.cloneCurrentTransforms(p, animation.xyz)
+	out.pathBank = p.pathBank
+	for id, input := range p.paths {
+		out.paths[id] = animation.input(input)
+	}
 	out.cloneCurrentLegacyLookAts(p, animation)
 	out.cloneCurrentMorphs(p, animation)
 	out.snapshotControllerChannels(p, animation)

@@ -175,7 +175,7 @@ func (l *Land) particleMaterial(view *presentation.CityParticleView, lights pres
 	if err != nil {
 		return "", "", err
 	}
-	return mapSpatialMaterial(code, l.units.fogWidth, l.units.fogHeight, false, true, !hasSpatialGlow(&sh)), sh.TextureFiles[slot], nil
+	return emitMapSpatialAt(code, l.units.fogWidth, l.units.fogHeight, false, true, !hasSpatialGlow(&sh), "", "", false, "VERTEX"), sh.TextureFiles[slot], nil
 }
 func (l *Land) growParticleMesh(m *particleMesh, view *presentation.CityParticleView, world lsystem.DefinitionTransform, plotSize float32, capacity int) error {
 	sh := view.Surface()
@@ -203,7 +203,7 @@ func (l *Land) growParticleMesh(m *particleMesh, view *presentation.CityParticle
 	}
 	part.indices = nil
 	m.figure.release(l.window, true)
-	m.figure, m.uv, m.fog = next, uv, nil
+	m.figure, m.uv, m.fog, m.fogState = next, uv, nil, nil
 	m.report.Builds++
 	m.report.Capacity = capacity
 	m.litCurrent = false
@@ -354,6 +354,9 @@ func (l *Land) advanceParticleMeshes(a *cityFXActor, drawable bool, at float32) 
 				return s.err
 			}
 			p.visible = wanted
+		}
+		if err := l.projectFigureImages(&m.figure, a.source.X, a.source.Y); err != nil {
+			return err
 		}
 		m.report.Drawn = wanted
 		m.report.Vertices = 0

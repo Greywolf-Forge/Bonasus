@@ -2,8 +2,10 @@
 package nap
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"reflect"
 
@@ -12,6 +14,7 @@ import (
 )
 
 type CurrentAsset struct {
+	missing     *fs.PathError
 	plotLayouts plotRecordCache
 	cacheCell   *currentAssetsCacheCell
 	Origin      *CurrentImport
@@ -100,7 +103,10 @@ func NewCurrentAssetsWithPathBankProcess(catalog *assets.Catalog, issuer *Effect
 	return owner, nil
 }
 
-type missingModelFile struct{ cause error }
+type missingModelFile struct {
+	cause      error
+	effectPath string
+}
 
 func (e *missingModelFile) Error() string { return e.cause.Error() }
 func (e *missingModelFile) Unwrap() error { return e.cause }
@@ -108,6 +114,11 @@ func (e *missingModelFile) Unwrap() error { return e.cause }
 func CurrentModelFileMissing(err error) bool {
 	_, ok := err.(*missingModelFile)
 	return ok
+}
+
+func CurrentEffectFileMissing(err error, path string) bool {
+	miss, ok := err.(*missingModelFile)
+	return ok && path != "" && miss.effectPath == path
 }
 
 func (a *CurrentAssets) Acquire(file string, flags uint32) (result *CurrentAsset, err error) {
@@ -132,6 +143,7 @@ const (
 
 func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *currentAssetAcquireTrace, use modelUse, attempt *modelAttempt) (result *CurrentAsset, err error) {
 	effect := use == effectModel && flags == 0x24
+	requested := file
 	if a == nil || a.catalog == nil || a.issuer == nil || a.clock == nil {
 		return nil, errors.New("uninitialized CURRENT asset owner")
 	}
@@ -158,6 +170,7 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 		return nil, err
 	}
 	attempt.file, attempt.request = file, request
+	canMarkMissing := use == playerModel && flags&0x80 == 0 && a.refusedReport != nil
 	refused := a.refused[file]
 	if refused != nil && flags&0x80 != 0 {
 		if err := request.owner.release(); err != nil {
@@ -201,6 +214,16 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 	}()
 	lookupStarted := observed.begin("cache_lookup")
 	source, hit := a.cached[file]
+	if hit && source != nil && source.missing != nil && !canMarkMissing {
+		if err := request.owner.release(); err != nil {
+			return nil, err
+		}
+		miss := &missingModelFile{cause: source.missing}
+		if effect {
+			miss.effectPath = requested
+		}
+		return nil, miss
+	}
 	if effect && hit && source != nil && source.Origin != nil {
 		if playback := source.Origin.controls; playback != nil && len(playback.morphs) != 0 {
 			source, hit = nil, false
@@ -225,7 +248,7 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 		if err := local.Set(source.root.Borrow()); err != nil {
 			return nil, err
 		}
-		attempt.opened = true
+		attempt.opened = source.missing == nil
 	} else {
 
 		loadFlags := flags
@@ -266,6 +289,14 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 		}
 		openStarted := observed.begin("open")
 		reader, opened, err := a.issuer.openCurrentSourceFile(a.catalog, fileStream.filename)
+		var missing *fs.PathError
+		if miss, ok := err.(*fs.PathError); ok && miss.Op == "source-file" && miss.Err == fs.ErrNotExist && canMarkMissing {
+			missing = miss
+			a.refusedReport(file, miss)
+			marker := missingModelData()
+			opened = assets.Source{Layer: "Generated", Path: file, Size: int64(len(marker))}
+			reader, err = io.NopCloser(bytes.NewReader(marker)), nil
+		}
 		if observed != nil && err == nil {
 			observed.value.ReferenceKnown = true
 			observed.value.Reference = AssetRef{Source: opened}
@@ -293,11 +324,15 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 				return nil, errors.Join(err, suffix)
 			}
 			if miss, ok := err.(*fs.PathError); ok && miss.Op == "source-file" && miss.Err == fs.ErrNotExist {
-				return nil, &missingModelFile{cause: miss}
+				completed := &missingModelFile{cause: miss}
+				if effect {
+					completed.effectPath = requested
+				}
+				return nil, completed
 			}
 			return nil, err
 		}
-		attempt.opened = true
+		attempt.opened = missing == nil
 		readStarted := observed.begin("read_close_length_hash")
 		data, ref, err := sourceBytesFromReader(reader, opened)
 		if observed != nil && err == nil {
@@ -337,7 +372,7 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 			if err := runtime.bind(origin); err != nil {
 				return fmt.Errorf("bind CURRENT SOURCE runtime %s: %w", file, err)
 			}
-			source = &CurrentAsset{Origin: origin, Reference: ref, Path: file, runtime: runtime}
+			source = &CurrentAsset{Origin: origin, Reference: ref, Path: file, runtime: runtime, missing: missing}
 
 			if err := origin.Tree().SetName(origin.Root(), file); err != nil {
 				return err

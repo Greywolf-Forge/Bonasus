@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"bonasusx5/internal/gamecore"
+	"bonasusx5/internal/presentation"
 )
 
 type applicationMessage interface {
@@ -90,6 +91,15 @@ func (h *services) setCombatFocus(focus bool) {
 		h.transport.combatFocus = focus
 		h.setDirty(4, true)
 		h.setDirty(20, true)
+		if !focus && h.mainCamera != nil {
+
+			look, _, err := h.mainCamera.MainCameraDestination()
+			if err != nil {
+				h.fail(err)
+			} else if look == presentation.CameraLookBattleZoom {
+				h.releaseBattleCamera()
+			}
+		}
 	}
 }
 

@@ -404,9 +404,13 @@ func packCurrentPrimaryStreams(sh *nap.RestShape, part *spatialPart, skin *curre
 }
 
 func emitCurrentPrimaryShader(code string, part *spatialPart, fw, fh int) string {
+	return emitCurrentPrimaryAt(code, part, fw, fh, mapModelPosition)
+}
 
-	return emitMapSpatialMaterial(code, fw, fh, false, false, false, currentVertexLighting,
-		"current_primary0=current_primary(CUSTOM0.xyz,CUSTOM3);", part.currentDecals != nil)
+func emitCurrentPrimaryAt(code string, part *spatialPart, fw, fh int, position string) string {
+
+	return emitMapSpatialAt(code, fw, fh, false, false, false, currentVertexLighting,
+		"current_primary0=current_primary(CUSTOM0.xyz,CUSTOM3);", part.currentDecals != nil, position)
 }
 
 func (l *Land) publishCurrentRigidLight(n *plotNodes, m *plotModelFigure, sh *nap.RestShape, part *spatialPart) (bool, error) {

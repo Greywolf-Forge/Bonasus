@@ -300,9 +300,11 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
     return value;
   };
   int savedCount = integer("CvInitCore::NUM_GAMEOPTION_TYPES");
-  check(savedCount > 0 && unsigned(savedCount) == gameTypes.size() &&
-            integer("CvInitCore::iGameOptionsSaveFormat") == 1,
-        "unsupported game option profile");
+  check(savedCount > 0 && unsigned(savedCount) == gameTypes.size(),
+        "game option count differs from mounted XML");
+  int optionVersion = integer("CvInitCore::iGameOptionsSaveFormat");
+  check(optionVersion >= 1 && optionVersion <= x5_named_option_version,
+        "unsupported named game option format");
 
 
   std::string gameBits(savedCount, '0');

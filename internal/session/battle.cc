@@ -91,17 +91,13 @@ extern "C" int x5_battle_read(void *mod, void *base, void *borrowed, x5_battle_c
         out->x = plot ? xy.x(plot) : -1;
         out->y = plot ? xy.y(plot) : -1;
 
-
         switch (type) {
         case MISSION_BEGIN_COMBAT:
             out->kind = X5_DEF_BATTLE;
             readBattle(s, static_cast<const CvBattleDefinition *>(m), *out);
             break;
-        case MISSION_AIRSTRIKE:
-        case MISSION_PARADROP:
-        case MISSION_AIRPATROL:
-        case MISSION_RECON:
-        case MISSION_AIRBOMB: {
+#include "x5_air_missions.inc"
+        {
             out->kind = X5_DEF_AIR;
             auto damage = s.get<int (*)(const CvAirMissionDefinition *, BattleUnitTypes)>(
                 "_ZNK22CvAirMissionDefinition9getDamageE15BattleUnitTypes");
@@ -110,13 +106,7 @@ extern "C" int x5_battle_read(void *mod, void *base, void *borrowed, x5_battle_c
                     damage(static_cast<const CvAirMissionDefinition *>(m), BattleUnitTypes(i));
             break;
         }
-        case MISSION_GOLDEN_AGE:
-        case MISSION_CAPTURED:
-        case MISSION_SURRENDER:
-        case MISSION_NUKE:
-        case MISSION_BOMBARD:
-        case MISSION_PILLAGE:
-        case MISSION_RANGE_ATTACK:
+#include "x5_base_missions.inc"
             out->kind = X5_DEF_BASE;
             break;
         default:

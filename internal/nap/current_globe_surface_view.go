@@ -24,6 +24,7 @@ type GlobeMesh struct {
 	UV, Fog            []NIFVec2
 	Indices            []uint16
 	Texture            *CurrentSourceTextureObservation
+	Filter, Clamp      uint32
 }
 
 func (g *CurrentGlobe) ObserveSurface(morph float64, stars, flying bool) (*GlobeSurface, error) {
@@ -68,7 +69,7 @@ func (g *CurrentGlobe) ObserveSurface(morph float64, stars, flying bool) (*Globe
 		part.mesh.UV = slices.Clone(d.UVSets[0])
 		part.mesh.Indices = slices.Clone(d.TriangleIndices)
 	}
-	out.grid = currentGlobeGrid{segments: g.terrain.segments, spacing: g.terrain.spacing, curvature: q.curvature, wrapRotation: g.terrain.wrapRotation, edgeX: g.terrain.edgeX, edgeY: g.terrain.edgeY, data: &NIFTriShapeDataRaw{NIFGeometryDataRaw: NIFGeometryDataRaw{Vertices: out.Land.Positions}}}
+	out.grid = currentGlobeGrid{segments: g.terrain.segments, extent: g.terrain.extent, spacing: g.terrain.spacing, curvature: q.curvature, wrapRotation: g.terrain.wrapRotation, edgeX: g.terrain.edgeX, edgeY: g.terrain.edgeY, data: &NIFTriShapeDataRaw{NIFGeometryDataRaw: NIFGeometryDataRaw{Vertices: out.Land.Positions}}}
 	if q.curvature > 0 {
 		for i, c := range g.caps {
 			if out.Caps[i], e = c.tree.globeMesh(c.overlay, true); e != nil {
@@ -211,6 +212,7 @@ func (s *CurrentTree) globeMesh(id int, cap bool) (GlobeMesh, error) {
 		}
 	}
 	var ok bool
+	m.Filter, m.Clamp = prop.Textures[0].Filter, prop.Textures[0].Clamp
 	m.Texture, ok, e = prop.Textures[0].ObserveCurrentSourceTexture()
 	if e != nil {
 		return m, e

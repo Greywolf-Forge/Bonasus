@@ -86,6 +86,10 @@ func (t *globeTint) clearShape() error {
 }
 
 func (t *globeTint) batch(pass int, tex *C.x5_texture, mesh *presentation.GlobeTriangles) error {
+	return t.batchWithSampler(pass, 0, tex, mesh)
+}
+
+func (t *globeTint) batchWithSampler(pass, sampler int, tex *C.x5_texture, mesh *presentation.GlobeTriangles) error {
 	if len(mesh.Indices) == 0 {
 		return nil
 	}
@@ -106,7 +110,9 @@ func (t *globeTint) batch(pass int, tex *C.x5_texture, mesh *presentation.GlobeT
 		hi, lo := int(w)>>8, int(w)&255
 		packed := [4]C.float{C.float(pass) / 8, 0, C.float(lo) / 255, C.float(hi) / 255}
 		z := w / 65535
-		if pass == 2 {
+		if pass == 1 {
+			packed[1] = C.float(sampler) / 255
+		} else if pass == 2 {
 			packed[1], packed[2] = C.float(p.FogU), C.float(p.FogV)
 			z = 1
 			packed[3] = C.float(p.Cosine)
@@ -170,20 +176,24 @@ func (t *globeTint) projectGlobe(l *Land, surface *nap.GlobeSurface) (bool, erro
 		return false, e
 	}
 	for i, night := range surface.Night {
-		tex, err := pool.currentSourceTextureNative(night.Texture)
+		tex, err := pool.currentSourceTextureLease(night.Texture)
 		if err != nil {
 			return false, err
 		}
-		if e = t.batch(1, tex, &v.Night[i]); e != nil {
+		sampler := t.mips.nightIndex(tex, night.Filter, night.Clamp)
+		if sampler == 0 && len(tex.extra) > 0 {
+			return false, errors.New("globe night mesh lost its authored texture levels")
+		}
+		if e = t.batchWithSampler(1, sampler, tex.native, &v.Night[i]); e != nil {
 			return false, e
 		}
 	}
 	for i, cap := range surface.Caps {
-		tex, err := pool.currentSourceTextureNative(cap.Texture)
+		tex, err := pool.currentSourceTextureLease(cap.Texture)
 		if err != nil {
 			return false, err
 		}
-		if e = t.batch(2, tex, &v.Caps[i]); e != nil {
+		if e = t.batch(2, tex.native, &v.Caps[i]); e != nil {
 			return false, e
 		}
 	}

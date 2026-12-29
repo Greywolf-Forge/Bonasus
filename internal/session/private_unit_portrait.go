@@ -99,7 +99,8 @@ func privateUnitPortraitShadow(q privateUnitPortraitQueries, background bool, sh
 	if out.NIF, err = q.ShadowNIF(); err != nil {
 		return out, err
 	}
-	out.Present = true
+
+	out.Present = out.NIF != ""
 	return out, nil
 }
 

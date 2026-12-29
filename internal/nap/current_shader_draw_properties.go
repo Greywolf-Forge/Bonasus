@@ -194,6 +194,17 @@ func (e CurrentGeometryTextureExecution) MapMetadata(slot int) (value CurrentSha
 }
 
 func (e CurrentGeometryTextureExecution) SourceTexture(slot int) (*CurrentSourceTextureObservation, bool, error) {
+	return e.sourceTexture(slot, nil)
+}
+
+func (e CurrentGeometryTextureExecution) DrawSourceTexture(slot int, receiver CurrentDrawTextureReceiver) (*CurrentSourceTextureObservation, bool, error) {
+	if receiver == nil {
+		return nil, false, unsupportedCurrent("shader texture publication requires its DRAW receiver")
+	}
+	return e.sourceTexture(slot, receiver)
+}
+
+func (e CurrentGeometryTextureExecution) sourceTexture(slot int, receiver CurrentDrawTextureReceiver) (*CurrentSourceTextureObservation, bool, error) {
 	mapping, present, err := e.readMap(slot)
 	if err != nil {
 		return nil, false, err
@@ -203,6 +214,11 @@ func (e CurrentGeometryTextureExecution) SourceTexture(slot int) (*CurrentSource
 	}
 	if mapping.sourceObserved {
 		return nil, false, unsupportedCurrent("physical Map%d exported a frozen SOURCE observation", slot)
+	}
+	if receiver != nil {
+		if err := mapping.prepareCurrentTexturePublication(mapping.currentMap.property, slot, receiver); err != nil {
+			return nil, false, err
+		}
 	}
 	return mapping.ObserveCurrentSourceTexture()
 }

@@ -1,4 +1,4 @@
-Bonasus 0.1.1-alpha  |  Linux x64 i eksperymentalny Windows x64
+Bonasus 0.1.2-alpha  |  Linux x64 i eksperymentalny Windows x64
 Greywolf Forge
 
 Pierwsze uruchomienie
@@ -42,11 +42,18 @@ Profile w tej alfie
   Rise of Mankind – A New Dawn         Rise of Mankind - A New Dawn
   Realism Invictus 3.81                Realism Invictus
   Realism Invictus 4.0                 Realism
+  Chronicles of Mankind 1.3.4 (Linux)   Chronicles of Mankind 1.3.4
 
 Po prawej podano zwykłe nazwy folderów w Mods dla modów z własną
 biblioteką. Przy wyborze GameCore liczy się zawartość oryginalnej DLL.
 Wersje r1091 i r1093 A New Dawn mają tę samą DLL i korzystają z jednego
 GameCore. Po aktualizacji z r1091 do r1093 nie trzeba pobierać go ponownie.
+
+Chronicles of Mankind 1.3.4 działa na Linuksie. Do przygotowania moda
+potrzebujesz własnej instalacji 1.3.3 z grafiką i dźwiękami. W nowym
+katalogu zachowaj Assets/BonasusGameCore.source. Nie kopiuj tam DLL
+z 1.3.3. Instrukcję znajdziesz na stronie
+https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4
 
 Jeśli mod korzysta z BUG, przy pierwszym wejściu do gry utworzy pliki
 ustawień. Uruchom grę ponownie, zanim zmienisz opcje BUG, które chcesz

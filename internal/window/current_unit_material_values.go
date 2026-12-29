@@ -15,7 +15,7 @@ type currentUnitMaterialReader interface {
 	MapMetadata(int) (nap.CurrentShaderDrawMapMetadata, bool, error)
 	Raster() (nap.CurrentShaderDrawRasterState, error)
 	Alpha() (nap.NIFAlphaPropertyRaw, bool, error)
-	SourceTexture(int) (*nap.CurrentSourceTextureObservation, bool, error)
+	DrawSourceTexture(int, nap.CurrentDrawTextureReceiver) (*nap.CurrentSourceTextureObservation, bool, error)
 }
 
 type currentUnitMaterialValues struct {
@@ -74,7 +74,7 @@ func (p *currentUnitProgram) materialInputsFrom(reader currentUnitMaterialReader
 	if err != nil {
 		return out, err
 	}
-	source, known, err := reader.SourceTexture(baseSlot)
+	source, known, err := reader.DrawSourceTexture(baseSlot, p.pool)
 	if err != nil {
 		return out, err
 	}

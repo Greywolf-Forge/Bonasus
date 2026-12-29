@@ -1,4 +1,4 @@
-Bonasus 0.1.1-alpha  |  Linux x64 and experimental Windows x64
+Bonasus 0.1.2-alpha  |  Linux x64 and experimental Windows x64
 Greywolf Forge
 
 First launch
@@ -41,11 +41,17 @@ Profiles in this alpha
   Rise of Mankind – A New Dawn        Rise of Mankind - A New Dawn
   Realism Invictus 3.81               Realism Invictus
   Realism Invictus 4.0                Realism
+  Chronicles of Mankind 1.3.4 (Linux)  Chronicles of Mankind 1.3.4
 
 For mods with their own library, the right column lists the usual folder
 name under Mods. Bonasus selects a GameCore by the original DLL's contents.
 A New Dawn r1091 and r1093 share the same DLL and GameCore. If you update
 from r1091 to r1093, you can keep using your installed GameCore.
+
+Chronicles of Mankind 1.3.4 runs on Linux. Use your own 1.3.3 installation
+for graphics and audio. Keep Assets/BonasusGameCore.source in the new
+folder and leave the old DLL in 1.3.3. Follow the setup guide at
+https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4
 
 Mods that use BUG create their settings files when you first enter a game.
 Restart the game before changing BUG options you want to keep.

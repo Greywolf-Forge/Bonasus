@@ -152,6 +152,9 @@ func (c unitSpatialPoseCalls) pose(m presentation.EntitySpatialModel) error {
 	}
 	return runtime.poseParent(call)
 }
+func (c unitSpatialPoseCalls) refused(m presentation.EntitySpatialModel, operation string, cause error) error {
+	return c.host.isolateEntityRefusal(m, operation, cause)
+}
 func (c unitSpatialPoseCalls) finishPose(m presentation.EntitySpatialModel) {
 	switch value := m.(type) {
 	case *mapSignRecord:

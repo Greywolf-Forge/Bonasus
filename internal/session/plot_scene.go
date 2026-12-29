@@ -224,6 +224,7 @@ func (h *services) releaseWorldGraphics(p gamecore.Provider) error {
 	}
 	h.mainCameraTree = nil
 	h.render.spatialFrame.retire()
+	h.render.entityRefusals = nil
 	return nil
 }
 

@@ -79,6 +79,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 	frames := bindFrameControls(fs, 0, "collect this many live frames in the window profile (145 with --fps alone)")
 	profileFile := fs.String("profile-file", "", "initial BTS profile for the private player")
 	audioServer, observeUnitSound := bindPlayerAudio(fs)
+	bindPlayerFailurePolicy(fs)
 	fs.String("renderer", "", "presentation backend for --window: opengl or vulkan (default vulkan)")
 	initialAudio := fs.Bool("initial-audio", true, "initial AudioEnable for a new interactive profile")
 	var language languageChoice
@@ -97,6 +98,9 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		return err
 	}
 	if err := selectCampaignRenderer(fs, *graphical); err != nil {
+		return err
+	}
+	if err := checkCampaignFailurePolicy(fs, *graphical); err != nil {
 		return err
 	}
 	if err := start.validate(*graphical, *menu, *menuMod, *file); err != nil {
@@ -246,7 +250,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 			return errors.New("campaign has no installed native GameCore")
 		}
 		play := []string{"--civ4", root, "--mod", mod, "--gamecore", provider,
-			"--sdk-graphics", "--failure-policy", "strict",
+			"--sdk-graphics",
 			"--ini", ini, "--documents-dir", docs, "--personal-dir", profileDir, "--local-data-dir", local,
 			"--profile-file", pfl, "--width", fmt.Sprint(*width), "--height", fmt.Sprint(*height),
 			"--saves-dir", saves, "--replays-dir", filepath.Join(profileDir, "Replays"), "--presentation-diagnostics-dir", dir,
@@ -452,7 +456,8 @@ func (c *campaignProgress) begin(p gamecore.Provider, first session.TurnSlice) e
 		return err
 	}
 
-	reseat := left > 0 && first.LocalHuman && first.HumansAlive == 1 && first.LocalTurn
+	reseat := left > 0 && first.LocalHuman && first.HumansAlive == 1 &&
+		(first.LocalTurn || first.ActiveTurns == 0 && target > first.Turn)
 	if left > 0 && !reseat {
 		if first.HumansAlive != 0 || first.LocalHuman || (!first.LocalTurn && first.ActiveTurns != 0) {
 			return fmt.Errorf("inconsistent saved autoplay (%d turns): %+v", left, first)
@@ -461,19 +466,29 @@ func (c *campaignProgress) begin(p gamecore.Provider, first session.TurnSlice) e
 			return fmt.Errorf("saved autoplay returns control at T%d, after target T%d", first.Turn+left, target)
 		}
 		fmt.Fprintf(out, "resuming autoplay afterLoad=%d requested=%d turn=%d\n", left, target-first.Turn, first.Turn)
-	} else if !first.LocalHuman || first.HumansAlive != 1 || !first.LocalTurn {
+	} else if !reseat && (!first.LocalHuman || first.HumansAlive != 1 || !first.LocalTurn) {
 		return fmt.Errorf("cannot start autoplay without an active human seat: %+v", first)
 	}
 	if err = reportCampaignTurn(out, p, first, 0); err != nil {
 		return err
 	}
-	if target-first.Turn > left || reseat && target > first.Turn {
-		if _, err = session.AutoPlay(p, first.LocalPlayer, target-first.Turn); err != nil {
+	requested := target - first.Turn
+
+	if requested == 0 || requested == left && (!reseat || !first.LocalTurn) {
+		return nil
+	}
+	if requested == left {
+
+		other := 1
+		if left == 1 {
+			other = 2
+		}
+		if _, err = session.AutoPlay(p, first.LocalPlayer, other); err != nil {
 			return err
 		}
 	}
-
-	return nil
+	_, err = session.AutoPlay(p, first.LocalPlayer, requested)
+	return err
 }
 
 func reportCampaignTurn(out io.Writer, p gamecore.Provider, state session.TurnSlice, updates int) error {

@@ -109,6 +109,12 @@ var projectedFogSample = fmt.Sprintf("(CAMERA_VISIBLE_LAYERS & %du)!=0u ? vec3(1
 func mapSpatialFogSample(_, _ int) string { return projectedFogSample }
 
 func emitMapSpatialMaterial(source string, fw, fh int, trees, rawColor, clipBlack bool, lighting, primary string, split bool) string {
+	return emitMapSpatialAt(source, fw, fh, trees, rawColor, clipBlack, lighting, primary, split, mapModelPosition)
+}
+
+const mapModelPosition = "(MODEL_MATRIX*vec4(VERTEX,1.)).xyz"
+
+func emitMapSpatialAt(source string, fw, fh int, trees, rawColor, clipBlack bool, lighting, primary string, split bool, position string) string {
 	var colorDecl, colorBody, treeDecl, treeBody, splitDecl, splitExpr, clip string
 	if rawColor {
 		colorDecl = "varying vec4 source_color0;\n"
@@ -130,7 +136,7 @@ func emitMapSpatialMaterial(source string, fw, fh int, trees, rawColor, clipBlac
 	var buf [17]shaderEdit
 	edits := buf[:0]
 	if at := strings.Index(source, "void fragment()"); at >= 0 {
-		for _, chunk := range [...]string{lighting, mapSpatialFogDeclaration, colorDecl, treeDecl, splitDecl, "void vertex(){", primary, colorBody, treeBody, "fog_uv=projected_map_fog((MODEL_MATRIX*vec4(VERTEX,1.)).xyz);}\n"} {
+		for _, chunk := range [...]string{lighting, mapSpatialFogDeclaration, colorDecl, treeDecl, splitDecl, "void vertex(){", primary, colorBody, treeBody, "fog_uv=projected_map_fog(" + position + ");}\n"} {
 			if chunk != "" {
 				edits = append(edits, insertAt(at, chunk))
 			}

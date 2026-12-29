@@ -53,7 +53,7 @@ var builtins = []rulesPair{
 		}},
 
 	{retail: andRetailSHA, adapter: "and1091",
-		image:      "5ab07db1747a22359cf9043f8106e55d5aceb3042bf08eeac52b9e299f5fd613",
+		image:      "e2172573c2bca51145f1428702389b086199e4e45f48b143c63d4a51be08b7a8",
 		scripts:    &revolutionPort,
 		operations: taggedSetupOperation, requiredBindings: "interactive platform, XML indices and tagged restore"},
 }

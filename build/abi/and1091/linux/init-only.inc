@@ -1,3 +1,6 @@
+constexpr int x5_named_option_version = 1;
+
+
 #include <climits>
 class InitOnlyUtility final : public CvDLLUtilityIFaceBase {
 public:

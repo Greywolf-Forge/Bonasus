@@ -202,7 +202,8 @@ func (sub *unitSubRuntime) setHeading(yaw, bank float32, call unitSubCall) error
 		amount = max(math.Float32frombits(0xbf490fdb), min(math.Float32frombits(0x3f490fdb), amount))
 		sn, cs := pc24.SinCos(float64(amount))
 		right := unitIdentity()
-		right.Rotation = [9]float32{cs, 0, sn, 0, 1, 0, -sn, 0, cs}
+
+		right.Rotation = [9]float32{cs, 0, -sn, 0, 1, 0, sn, 0, cs}
 		left := unitIdentity()
 		left.Rotation = local.Rotation
 		composed, err := lsystem.ComposeInstanceTransform(left, right, lsystem.DefinitionPrecision24)
@@ -255,10 +256,7 @@ func (sub *unitSubRuntime) temporaryHide(hidden bool, call unitSubCall) (err err
 	}
 
 	if sub.root >= 0 {
-		if err := sub.owner.tree.SetLocal(sub.root, sub.local); err != nil {
-			return err
-		}
-		if err := sub.owner.tree.Update(sub.root, nap.CurrentUpdate{VisitHidden: true}); err != nil {
+		if err := sub.restorePagedBody(); err != nil {
 			return err
 		}
 		if err := sub.describe(call); err != nil {
@@ -272,6 +270,21 @@ func (sub *unitSubRuntime) temporaryHide(hidden bool, call unitSubCall) (err err
 	}
 	return nil
 }
+
+func (sub *unitSubRuntime) restorePagedBody() error {
+	local := sub.local
+	local.Scale = float32(math.Abs(float64(local.Scale)))
+	if err := sub.storeLocal(local); err != nil {
+		return err
+	}
+	for range 2 {
+		if err := sub.rootOwner.Borrow().Update(sub.fields.PoseTime, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (sub *unitSubRuntime) services(call unitSubCall) presentation.UnitPathServices {
 	return presentation.UnitPathServices{Queries: call.queries, SelectFrozen: func(id uint16) error { return sub.selectFrozen(id, call) }, Command: func(command presentation.UnitTextCommand) error { return sub.textCommand(command, call) }}
 }

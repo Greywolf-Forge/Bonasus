@@ -298,11 +298,16 @@ func (l *Land) DrawCulture(surface *terrain.Surface, mask presentation.RenderMas
 			}
 			if create || visible != mgr.report.Visible || mgr.fogState == nil {
 				s.set(part.node, "set_visible", visible)
+				part.visible = visible
 				if s.err != nil {
 					mgr.fogState = nil
 					return s.err
 				}
 			}
+		}
+		if err := l.projectFigureImages(&node.figure, piece.X, piece.Y); err != nil {
+			mgr.fogState = nil
+			return err
 		}
 		report.Passes += len(node.figure.parts)
 		report.Triangles += node.triangles * len(node.figure.parts)
@@ -327,15 +332,29 @@ func (l *Land) updateCultureDetail(detail presentation.MapDetail) error {
 	}
 	s := scene{w: l.window}
 	for _, node := range mgr.nodes {
-		for _, part := range node.figure.parts {
+		for i := range node.figure.parts {
+			part := &node.figure.parts[i]
 			s.set(part.node, "set_visible", visible)
+			part.visible = visible
 			if s.err != nil {
 				mgr.fogState = nil
 				return s.err
 			}
 		}
 	}
+	if err := l.projectCultureImages(); err != nil {
+		return err
+	}
 	mgr.report.Visible = visible
 	l.report.Culture = mgr.report
+	return nil
+}
+
+func (l *Land) projectCultureImages() error {
+	for at, node := range l.units.culture.nodes {
+		if err := l.projectFigureImages(&node.figure, at.X, at.Y); err != nil {
+			return err
+		}
+	}
 	return nil
 }

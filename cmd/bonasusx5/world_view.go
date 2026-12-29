@@ -136,7 +136,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 	disableVSync := f.Bool("no-vsync", false, "request an unsynchronized display for frame measurements")
 	water := worldWaterFlags(f)
 	rendererName := f.String("renderer", "opengl", "presentation backend: opengl or vulkan")
-	failureMode := f.String("failure-policy", "strict", "presentation admission: strict parity or qualified degrade")
+	failureMode := bindPlayerFailurePolicy(f)
 	diagnosticsDir := f.String("presentation-diagnostics-dir", "", "existing private directory for a bounded presentation journal")
 	uncapped := f.Bool("uncapped", false, "ignore frame limits on the live map, independently of VSync")
 	profileDir := f.String("frame-profile-dir", "", "existing directory for a bounded frame timing capture")
@@ -1439,7 +1439,9 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 		if e := entityTimes.Sync(&link.cityTimes, v.cityTimeMark); e != nil {
 			return errors.Join(e, next.Close())
 		}
-		next.PrepareCityLayouts(&structures, v.cities, &entityTimes, link.particleProcess.Load().Random())
+		if e := next.PrepareCityLayouts(&structures, v.cities, &entityTimes, link.particleProcess.Load().Random()); e != nil {
+			return errors.Join(e, next.Close())
+		}
 		if e := next.DrawTileArt(v.surface, width, height, v.renderMask); e != nil {
 			return errors.Join(e, next.Close())
 		}

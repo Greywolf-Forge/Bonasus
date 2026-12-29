@@ -5,10 +5,13 @@ package session
 
 import (
 	"errors"
+	"fmt"
+	"os"
 
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/presentation"
+	"bonasusx5/internal/presentationdiag"
 	"bonasusx5/internal/terrain"
 )
 
@@ -81,8 +84,40 @@ func (h *services) ordinaryEffectCalls(p gamecore.Provider) ordinaryEffectConstr
 		},
 		position: h.positionOrdinaryEffect,
 		retire:   h.retireOrdinaryEffect,
+		missing:  h.ordinaryEffectFileObserver(),
 		projectile: func(e *ordinaryEffectInstance, source any) error {
 			return h.initializeAnimationProjectile(p, e, source)
+		},
+	}
+}
+
+func (h *services) ordinaryEffectFileObserver() *ordinaryEffectFileObserver {
+	slot := &h.ordinaryEffects
+	owner, journal, epoch := slot.owner, h.presentationDiagnostics, h.render.epoch
+	return &ordinaryEffectFileObserver{
+		check: func() error {
+			if owner == nil || slot.owner != owner || slot.failure != nil || slot.incomplete != nil ||
+				owner.walking || owner.retiring != nil || h.presentationDiagnostics != journal || h.render.epoch != epoch {
+				return errors.New("missing effect lost its WORLD owner")
+			}
+			return nil
+		},
+		observe: func(req TriggeredEffect, cause error) error {
+			if journal == nil {
+				_, err := fmt.Fprintf(os.Stderr, "Effect %d model %s failed to load: %v\n", req.ID, req.Path, cause)
+				return err
+			}
+			event := presentationdiag.Event{
+				Family: "missing_effect_model", Operation: "AcquireEffect", Source: req.Path,
+				Callsite: "session.constructOrdinaryEffectAt", Cause: cause.Error(),
+				Owner:  presentationdiag.Owner{Kind: "EffectInfo", Incarnation: epoch, Member: req.ID},
+				Action: presentationdiag.ObservedLimitation, Disposition: presentationdiag.EffectOmitted,
+				Prefix: "completed file search and retired the unpublished model",
+			}
+			if frame := h.unitFrame.activeFrame; frame != nil && frame.Incarnation == epoch {
+				event.At.FrameKnown, event.At.Frame = true, frame.Ordinal
+			}
+			return journal.Observe(event)
 		},
 	}
 }

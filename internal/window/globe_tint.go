@@ -28,6 +28,7 @@ type globeTint struct {
 	source *presentation.PlotIndicators
 	fog    *presentation.Visibility
 	layers globeLayerState
+	mips   globeMipSet
 }
 
 func (l *Land) clearGlobeTint() error {
@@ -146,10 +147,14 @@ func (l *Land) applyGlobeTint(publication *presentation.UnitFramePublication, pe
 	if tint {
 		next.samples = len(src.Colors) / (next.size.X * next.size.Y)
 	}
+	var mips globeMipSet
 	if c := publication.Clouds; c != nil {
-		if err := next.clouds(l, c, grid.PlotSize()); err != nil {
+		if err := next.clouds(l, c, grid.PlotSize(), &mips); err != nil {
 			return errors.Join(err, l.clearGlobeTint())
 		}
+	}
+	if err := t.bindMips(l.window, mips); err != nil {
+		return errors.Join(err, l.clearGlobeTint())
 	}
 	if e := t.bindLayers(next); e != nil {
 		return errors.Join(e, l.clearGlobeTint())
@@ -182,7 +187,7 @@ type globeLayerState struct {
 	uv, fogUV                          nap.NIFMatrix3Raw
 }
 
-func (s *globeLayerState) clouds(l *Land, c *nap.GlobeClouds, plot float32) error {
+func (s *globeLayerState) clouds(l *Land, c *nap.GlobeClouds, plot float32, mips *globeMipSet) error {
 	if !(plot > 0 && c.Width > 0 && c.Height > 0) {
 		return errors.New("invalid globe sky extent")
 	}
@@ -190,10 +195,16 @@ func (s *globeLayerState) clouds(l *Land, c *nap.GlobeClouds, plot float32) erro
 	if e != nil {
 		return e
 	}
-	if s.sky, e = pool.currentSourceTextureNative(c.Sky); e != nil {
+	sky, e := pool.currentSourceTextureLease(c.Sky)
+	if e != nil {
 		return e
 	}
-	if s.shadow, e = pool.currentSourceTextureNative(c.Shadow); e != nil {
+	shadow, e := pool.currentSourceTextureLease(c.Shadow)
+	if e != nil {
+		return e
+	}
+	s.sky, s.shadow = sky.native, shadow.native
+	if e = mips.collect(pool, sky, c.Surface); e != nil {
 		return e
 	}
 	state, e := l.prepareMapFog(l.source)

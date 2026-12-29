@@ -29,12 +29,13 @@ type LimitationDisposition string
 
 const (
 	ShapeOmitted       LimitationDisposition = "shape_omitted"
+	EffectOmitted      LimitationDisposition = "effect_omitted"
 	BaseShaderReturned LimitationDisposition = "base_shader_returned"
 	ErrorTextureBound  LimitationDisposition = "error_texture_bound"
 )
 
 func validLimitationDisposition(d LimitationDisposition) bool {
-	return d == ShapeOmitted || d == BaseShaderReturned || d == ErrorTextureBound
+	return d == ShapeOmitted || d == EffectOmitted || d == BaseShaderReturned || d == ErrorTextureBound
 }
 
 type Owner struct {

@@ -224,7 +224,14 @@ func (l *Land) syncGround(frame presentation.WorldFrame, h *terrain.Relief, imag
 		delete(m.chunks, key)
 		l.report.MappedTerrain.Retires++
 	}
+	previous := m.areas
 	m.areas = areas
+	if hasExtraImage(previous) || hasExtraImage(areas) {
+		if err := l.projectCultureImages(); err != nil {
+			m.areas = previous
+			return err
+		}
+	}
 
 	return l.animateTileArt(0)
 }

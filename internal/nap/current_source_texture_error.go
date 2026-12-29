@@ -176,11 +176,22 @@ func (p *EffectIssuer) gameTextureErrorPixels(report func(string), filename, ref
 }
 
 func (p *EffectIssuer) MissingModelTexturePixels(stream, filename string) (*CurrentPixelData, error) {
-	if p == nil {
-		return nil, errors.New("model texture failure has no renderer process")
-	}
 	if _, err := TextureReferences(stream, filename); err != nil {
 		return nil, err
+	}
+	return p.missingFilePixels(stream, filename)
+}
+
+func (p *EffectIssuer) MissingBitmapPixels(filename string) (*CurrentPixelData, error) {
+	if filename == "" {
+		return nil, errors.New("empty bitmap filename")
+	}
+	return p.missingFilePixels("", filename)
+}
+
+func (p *EffectIssuer) missingFilePixels(stream, filename string) (*CurrentPixelData, error) {
+	if p == nil {
+		return nil, errors.New("texture failure has no renderer process")
 	}
 	p.textureErrors.mu.Lock()
 	report, err := p.textureErrors.gameReport, p.sourceTextureErrorsLive()
@@ -189,7 +200,7 @@ func (p *EffectIssuer) MissingModelTexturePixels(stream, filename string) (*Curr
 		return nil, err
 	}
 	if report == nil {
-		return nil, unsupportedCurrent("static model texture failure requires the installed game error handler")
+		return nil, unsupportedCurrent("texture failure requires the installed game error handler")
 	}
 	return p.gameTextureErrorPixels(report, filename, stream, 0x80000005)
 }

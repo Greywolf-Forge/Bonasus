@@ -15,6 +15,32 @@ import (
 	"bonasusx5/internal/nap"
 )
 
+func (p *spatialPart) uploadPose(sh *nap.RestShape, slot int, moved bool, normals []nap.NIFVec3) error {
+	if p.currentLight != nil && p.normalSource != nil && p.unitMech == nil {
+		if len(normals) != len(p.normalSource) {
+			return errors.New("animated figure lost its normal stream")
+		}
+		for i, n := range normals {
+			value := [3]float32{n.X, n.Y, n.Z}
+			if p.normalSource[i] != value {
+				moved = true
+				p.normalSource[i] = value
+			}
+		}
+		if moved {
+			return uploadSpatialDeformed(p, sh, slot)
+		}
+		return nil
+	}
+	if moved {
+		var e C.x5_win_error
+		if C.x5_unit_mesh_update(p.mesh, (*C.float)(unsafe.Pointer(unsafe.SliceData(p.points))), C.size_t(len(p.points)), &e) == 0 {
+			return errors.New(C.GoString(&e.text[0]))
+		}
+	}
+	return nil
+}
+
 func uploadSpatialDeformed(p *spatialPart, sh *nap.RestShape, slot int) error {
 	n := len(p.points)
 	if p.mesh == nil || p.resident != nil || n == 0 || len(sh.Positions) != n {

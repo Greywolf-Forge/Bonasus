@@ -174,14 +174,20 @@ func spatialMipLevelsWords(code string, extra int, mipCount uint32, words curren
 		fn := fmt.Sprintf("vec4 %s_authored(vec2 uv){%svec2 p=vec2(textureSize(%s,0))*uv;float lod=0.5*log2(max(max(dot(dFdx(p),dFdx(p)),dot(dFdy(p),dFdy(p))),1e-20));return textureLod(%s,uv,max(floor(lod+0.5),0.));}\n", prefix, tuned, sampler, sampler)
 		return before + fn + "void fragment()" + fragment
 	}
-
-	within := "filter_linear"
-	if words.min == 1 {
-		within = "filter_nearest"
-	}
 	colorHint := ""
 	if strings.Contains(code, sampler+":source_color,") {
 		colorHint = "source_color,"
+	}
+	reader := authoredMipReader(extra, mipCount, words, sampler, prefix, wrap, clampAxis, colorHint, false)
+	return before + reader + "void fragment()" + fragment
+}
+
+func authoredMipReader(extra int, mipCount uint32, words currentOrdinaryFilterWords, sampler, prefix, wrap, clampAxis, colorHint string, gradients bool) string {
+	count := extra + 1
+	nearestLevel := words.mip == 1
+	within := "filter_linear"
+	if words.min == 1 {
+		within = "filter_nearest"
 	}
 	var names, fn strings.Builder
 	for i := 1; i < count; i++ {
@@ -220,12 +226,20 @@ func spatialMipLevelsWords(code string, extra int, mipCount uint32, words curren
 		}
 		fn.WriteString("}\n")
 	}
-	fn.WriteString("vec4 authored(vec2 uv){")
+	if gradients {
+		fn.WriteString("vec4 authored(vec2 uv,vec2 dx,vec2 dy){")
+	} else {
+		fn.WriteString("vec4 authored(vec2 uv){")
+	}
 	if words.mip == 0 {
 		fn.WriteString("return at_mip(0,uv);}")
 	} else {
-		fn.WriteString(samplingLevelTaps(last, nearestLevel))
-		fmt.Fprintf(&fn, "vec2 p=vec2(textureSize(albedo_tex,0))*uv;float lod=clamp(0.5*log2(max(max(dot(dFdx(p),dFdx(p)),dot(dFdy(p),dFdy(p))),1e-20)),0.,%.1f);", float64(last))
+		if gradients {
+			fmt.Fprintf(&fn, "vec2 size=vec2(textureSize(albedo_tex,0));vec2 x=dx*size;vec2 y=dy*size;float lod=clamp(0.5*log2(max(max(dot(x,x),dot(y,y)),1e-20)),0.,%.1f);", float64(last))
+		} else {
+			fn.WriteString(samplingLevelTaps(last, nearestLevel))
+			fmt.Fprintf(&fn, "vec2 p=vec2(textureSize(albedo_tex,0))*uv;float lod=clamp(0.5*log2(max(max(dot(dFdx(p),dFdx(p)),dot(dFdy(p),dFdy(p))),1e-20)),0.,%.1f);", float64(last))
+		}
 		if nearestLevel {
 			fn.WriteString("return at_mip(int(floor(lod+0.5)),uv);}")
 		} else {
@@ -233,7 +247,7 @@ func spatialMipLevelsWords(code string, extra int, mipCount uint32, words curren
 		}
 	}
 	body := strings.NewReplacer("albedo_tex", sampler, "albedo_mip_", prefix+"_mip_", "at_mip", prefix+"_at_mip", "authored", prefix+"_authored").Replace(fn.String())
-	return before + names.String() + body + "\nvoid fragment()" + fragment
+	return names.String() + body + "\n"
 }
 
 func bindSpatialTexture(part *spatialPart, name string, tex cachedTexture) error {

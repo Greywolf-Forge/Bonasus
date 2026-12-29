@@ -215,11 +215,15 @@ func currentOrdinaryEnvironmentTexture(pool *GeometryResidency, source *nap.Curr
 
 func currentResidentSourceTextureValue(resident *residentSourceTexture) (cachedTexture, error) {
 	switch {
-	case resident.rendererFormat == sourceTextureRendererBGR565 && resident.nativeFormat != godotSourceTextureRGBA8:
+	case resident.errorTexture:
 
-		if !resident.errorTexture || resident.nativeFormat != godotSourceTextureRGB565 ||
+		if resident.rendererFormat != sourceTextureRendererBGR565 || resident.nativeFormat != godotSourceTextureRGB565 ||
 			resident.levels != 1 || len(resident.extra) != 0 {
 			return cachedTexture{}, unboundCurrentEnvironment("BGR565 borrow requires its actual one-level source error representation")
+		}
+	case resident.rendererFormat == sourceTextureRendererBGR565:
+		if resident.nativeFormat != godotSourceTextureRGBA8 {
+			return cachedTexture{}, unboundCurrentEnvironment("ordinary BGR565 borrow requires converted RGBA8")
 		}
 	case resident.rendererFormat <= sourceTextureRendererBGRA32,
 		resident.rendererFormat >= sourceTextureRendererDXT1 && resident.rendererFormat <= sourceTextureRendererDXT5:

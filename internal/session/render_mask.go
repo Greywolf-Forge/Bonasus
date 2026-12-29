@@ -14,6 +14,7 @@ import (
 type worldRenderState struct {
 	namedInputs      *currentNamedShaderInputs
 	spatialFrame     entitySpatialFrameState
+	entityRefusals   map[entityRefusal]struct{}
 	modelAux         *entityModelAux
 	spatial          *presentation.EntitySpatialOwner
 	spatialEpoch     uint32

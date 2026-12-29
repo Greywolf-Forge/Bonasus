@@ -11,10 +11,10 @@
     "tagged": false
   },
   "and1091": {
-    "tag": "gc-2",
-    "source": "763712ca1251f7722974f3272454723e676874ddc6bd612aac216ef4aee50d89",
+    "tag": "gc-4",
+    "source": "7e21521c726b012ef09bd4dbe72cf77742291bc5baa4887e51c9eb20d23a0fb9",
     "entries": "5f21592064abab02f14dff8f153aca48142e6b9f00a8464dabcfc455e5003511",
-    "windows": "885fce9ffa4de161c3602e968edc24845a65aee1c22507a956052d395516fb66",
+    "windows": "7830398fe7823a10185acf1a8ed06bcde3fe73baf64362b6376d55b6d554f717",
     "features": {
       "linux": [
         "X5_HOST_TAG_AND=1",
@@ -99,5 +99,26 @@
       "windows": []
     },
     "tagged": false
+  },
+  "com134": {
+    "tag": "gc-4",
+    "source": "3446722b30e0107c62d13e9c763f2c5c22feb0dab0658135b4376ddaa7721611",
+    "entries": "5f21592064abab02f14dff8f153aca48142e6b9f00a8464dabcfc455e5003511",
+    "windows": null,
+    "features": {
+      "linux": [
+        "X5_HOST_TAG_AND=1",
+        "X5_AND1091=1",
+        "C2C_BUILD",
+        "LOG_AI",
+        "QC_MASTERY_VICTORY",
+        "USE_RAPID_XML",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER"
+      ]
+    },
+    "tagged": true
   }
 }

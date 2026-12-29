@@ -199,6 +199,7 @@ func runGlobals(path string, host *services, open openGlobalsProvider, use func(
 			host.privateLeaderProcess = &privateLeaderheadProcess{leader: -1}
 		}
 		if host.particleProcess == nil {
+			host.graphicsCRT.Seed(1)
 			host.particleProcess = presentation.NewParticleProcess(&host.graphicsCRT)
 		}
 		if host.plotGraphicsProcess == nil {

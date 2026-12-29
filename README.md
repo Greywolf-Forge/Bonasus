@@ -4,12 +4,12 @@
 
 [English](#english) · [Polski](#polski) · [Mods / Mody](#mods--mody) · [GameCores](https://github.com/Greywolf-Forge/Bonasus-Gamecores)
 
-| Bonasus 0.1.1-alpha | Download / Pobierz | Run / Uruchom |
+| Bonasus 0.1.2-alpha | Download / Pobierz | Run / Uruchom |
 | --- | --- | --- |
-| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/Bonasus-0.1.1-alpha-linux-x64.tar.gz) | `Bonasus` |
-| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/Bonasus-0.1.1-alpha-windows-x64.zip) | `Bonasus.exe` |
+| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.2-alpha/Bonasus-0.1.2-alpha-linux-x64.tar.gz) | `Bonasus` |
+| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.2-alpha/Bonasus-0.1.2-alpha-windows-x64.zip) | `Bonasus.exe` |
 
-[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.1-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.1-alpha/SHA256SUMS)
+[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.2-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.2-alpha/SHA256SUMS)
 
 ## English
 
@@ -76,12 +76,19 @@ mapę, turę i kroki potrzebne do odtworzenia błędu. Usuń prywatne dane z log
 | RFC Dawn of Civilization | 1.18.4 | Dawn of Civilization |
 | Rise of Mankind – A New Dawn | r1091, r1093 | A New Dawn |
 | Realism Invictus | 3.81, 4.0 | RI 3.81 / RI 4.0 |
+| [Chronicles of Mankind](https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4) | 1.3.4 · Linux x64 | CoM 1.3.4 |
 
 Keep the original DLLs. Bonasus uses their contents to select a compatible
 GameCore. A New Dawn r1091 and r1093 share the same library.
+For Chronicles of Mankind 1.3.4, use the linked installer instructions and
+your own 1.3.3 media. The installer writes a file identifying the rules.
+The 1.3.3 media lack some of the newer building models and icons.
 
 Zachowaj oryginalne pliki DLL. Bonasus dobiera GameCore na podstawie ich
 zawartości. Wersje r1091 i r1093 A New Dawn korzystają z tej samej biblioteki.
+W przypadku Chronicles of Mankind 1.3.4 kliknij nazwę moda w tabeli.
+Instalator korzysta z Twoich plików 1.3.3 i zapisuje oznaczenie wersji reguł.
+W plikach 1.3.3 brakuje części modeli i ikon nowych budynków.
 
 ---
 

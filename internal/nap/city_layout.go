@@ -10,11 +10,13 @@ import (
 )
 
 type CityPart struct {
-	Root   int
-	Label  string
-	Shadow bool
-	Local  lsystem.DefinitionTransform
-	Shapes []CityShape
+	Root        int
+	Label       string
+	Shadow      bool
+	Local       lsystem.DefinitionTransform
+	Shapes      []CityShape
+	MotionIssue string
+	motion      *cityChannels
 
 	belowRoot *lsystem.DefinitionTransform
 }
@@ -35,6 +37,7 @@ type CityShape struct {
 	Shape  *RestShape
 	Local  lsystem.DefinitionTransform
 	Hidden bool
+	motion *cityShapeMotion
 
 	LocalEffects bool
 }
@@ -46,7 +49,23 @@ func cityIdentity() lsystem.DefinitionTransform {
 	return lsystem.DefinitionTransform{Rotation: [9]float32{1, 0, 0, 0, 1, 0, 0, 0, 1}, Scale: 1}
 }
 
-func (r *Rig) CityParts(target string, named, generic bool) ([]CityPart, bool, error) {
+func (p *Pose) citySkin(index int, profile *SkinCPUProjection) (*RestShape, error) {
+	skin := p.rig.skins[index]
+	sh := &p.Shapes[index]
+	sh.Data = p.sourceShapeData(index)
+	if skin.indexed != nil {
+		if err := p.materializeGeometry(index, matrixRawIdentity()); err != nil {
+			return nil, err
+		}
+	} else if err := p.deformOrdinarySkin(profile, skin, sh); err != nil {
+		return nil, err
+	}
+	sh.Data.Vertices, sh.Data.Normals = sh.Positions, sh.Normals
+	sh.Coordinates = ShapeModelLocal
+	return sh, nil
+}
+
+func (r *Rig) CityParts(target string, named, generic bool, profile *SkinCPUProjection) ([]CityPart, bool, error) {
 
 	if r == nil || r.geometry == nil || len(r.geometry.Walk.Roots) == 0 {
 		return nil, false, errors.New("city model requires its loaded scene root")
@@ -124,6 +143,7 @@ func (r *Rig) CityParts(target string, named, generic bool) ([]CityPart, bool, e
 		}
 		return v, nil
 	}
+	var pose *Pose
 	makePart := func(record int, shadow bool) (CityPart, error) {
 		part := CityPart{Root: record, Shadow: shadow, Label: records[record].Name}
 		v, e := extracted(record, &part)
@@ -162,10 +182,20 @@ func (r *Rig) CityParts(target string, named, generic bool) ([]CityPart, bool, e
 				}
 			}
 			if j, ok := shapeIndex[n.i]; ok {
+				shape := &r.shapes[j]
 				if r.skins[j] != nil {
-					return part, fmt.Errorf("City shape #%d requires active skin source", n.i)
+					if pose == nil {
+						pose = r.Instance()
+						if err := pose.applyGraph(nil); err != nil {
+							return part, err
+						}
+					}
+					shape, e = pose.citySkin(j, profile)
+					if e != nil {
+						return part, fmt.Errorf("City shape #%d: %w", n.i, e)
+					}
 				}
-				part.Shapes = append(part.Shapes, CityShape{Shape: &r.shapes[j], Local: local, Hidden: hidden, LocalEffects: localEffects})
+				part.Shapes = append(part.Shapes, CityShape{Shape: shape, Local: local, Hidden: hidden, LocalEffects: localEffects})
 			}
 			if !node(n.i) {
 				continue
@@ -202,5 +232,7 @@ func (r *Rig) CityParts(target string, named, generic bool) ([]CityPart, bool, e
 	if e != nil {
 		return nil, false, e
 	}
-	return append(out, part), true, nil
+	out = append(out, part)
+	r.bindCityMotion(out, shapeIndex, profile)
+	return out, true, nil
 }

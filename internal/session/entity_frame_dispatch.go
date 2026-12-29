@@ -142,12 +142,7 @@ func (h *services) dispatchUnitSpatial(p gamecore.Provider, publication *present
 	if frame.ResidentTravel.ObserveZoom && mode < 4 && !state.retainSelection {
 		pan.excluded = new(presentation.SpatialExclusions)
 	}
-	err = state.dispatch(owner, pan, readViews, func() (float32, error) {
-		if !h.unitFrame.initialized {
-			return 0, errors.New("unit frame state is missing")
-		}
-		return h.unitFrame.frameDelta, nil
-	}, unitSpatialPoseCalls{host: h, provider: p}, func(record entitySpatialDrawRecord[presentation.EntitySpatialModel]) error {
+	drawModel := func(record entitySpatialDrawRecord[presentation.EntitySpatialModel]) error {
 		if record.view < 0 || record.view >= len(state.views) {
 			return errors.New("draw record lost its camera")
 		}
@@ -220,6 +215,18 @@ func (h *services) dispatchUnitSpatial(p gamecore.Provider, publication *present
 			})
 			return nil
 		})
+	}
+	frameCalls := unitSpatialPoseCalls{host: h, provider: p}
+	err = state.dispatch(owner, pan, readViews, func() (float32, error) {
+		if !h.unitFrame.initialized {
+			return 0, errors.New("unit frame state is missing")
+		}
+		return h.unitFrame.frameDelta, nil
+	}, frameCalls, func(record entitySpatialDrawRecord[presentation.EntitySpatialModel]) error {
+		if err := drawModel(record); err != nil {
+			return frameCalls.refused(record.model, "DRAW", err)
+		}
+		return nil
 	})
 	publication.Views = append(publication.Views[:0], state.views...)
 	if err != nil {

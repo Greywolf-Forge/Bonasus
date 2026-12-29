@@ -76,15 +76,19 @@ func (s *CurrentTree) PrepareCurrentBaseTexturePublication(object int) {
 	s.prepareCurrentTexturePublication(object, nil, 0)
 }
 
+func (s *CurrentTree) prepareUnitMaps(object int, receiver CurrentDrawTextureReceiver) error {
+	return s.prepareCurrentTexturePublication(object, receiver, 0, 2, 6, 3, 4)
+}
+
 func (s *CurrentTree) PrepareCurrentUnitTexturePublication(object int) {
-	s.prepareCurrentTexturePublication(object, nil, 0, 6)
+	s.prepareUnitMaps(object, nil)
 }
 
 func (s *CurrentTree) PrepareCurrentPrivateTexturePublication(object int, receiver CurrentDrawTextureReceiver) error {
 	if receiver == nil {
 		return unsupportedCurrent("private texture publication requires its DRAW receiver")
 	}
-	return s.prepareCurrentTexturePublication(object, receiver, 0, 6)
+	return s.prepareUnitMaps(object, receiver)
 }
 
 func (s *CurrentTree) prepareCurrentTexturePublication(object int, receiver CurrentDrawTextureReceiver, slots ...int) error {

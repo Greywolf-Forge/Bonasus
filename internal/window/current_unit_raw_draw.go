@@ -405,17 +405,7 @@ func (w *Window) bindCurrentNamedVertices(l *Land, operands currentUnitNamedSkin
 	}
 	if program.rawSkin.fog {
 
-		var publication *nap.CurrentSourceTextureObservation
-		if world := l.source; world != nil {
-			if effect := world.FogEffect(); effect != nil {
-				value, err := effect.TextureEffect()
-				if err != nil {
-					return 0, err
-				}
-				publication = value.SourceTexture
-			}
-		}
-		texture, err := program.pool.currentUnitShaderTextureWithPublication(shape, 1, publication)
+		texture, err := w.currentUnitFogTexture(program.pool, shape, 1, l.source)
 		if err != nil {
 			return 0, err
 		}

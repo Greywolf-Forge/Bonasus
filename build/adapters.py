@@ -21,6 +21,10 @@ PACKAGES = ("gamecore", "script", "session")
 DOWNLOADS = "https://github.com/Greywolf-Forge/Bonasus-Gamecores/releases/download"
 
 
+def profiles_for(target):
+    return [name for name, spec in PROFILES.items() if target in spec["features"]]
+
+
 def digest(file):
     with file.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -165,7 +169,7 @@ def adapter(args, name):
 def prepare(args):
     with tempfile.TemporaryDirectory(dir=args.work) as tmp:
         temp = Path(tmp)
-        for profile in PROFILES:
+        for profile in profiles_for(args.target):
             sdk(profile, args.target, args.sdk, temp, args.fetch)
         dst = args.work / "sdk"
         (temp / "sdk").rename(dst)
@@ -174,7 +178,7 @@ def prepare(args):
 def build_adapters(args):
     slots = {}
     pins = ["#ifdef X5_ADAPTER"]
-    for i, name in enumerate(PROFILES):
+    for i, name in enumerate(profiles_for(args.target)):
         for key in adapter(args, name):
             slots[key] = slots.get(key, 0) | 1 << i
         dll = args.work / "runtime/adapters" / adapter_name(name, args.target)

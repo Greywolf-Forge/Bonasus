@@ -47,6 +47,7 @@ type nativeCityStructure struct {
 	secondary                []*currentRigidLight
 	prepared                 *preparedCityStructure
 	figure                   spatialFigure
+	motions                  []cityPartAnimation
 	fog                      *C.x5_texture
 	report                   CityStructureReport
 	incomplete               bool
@@ -74,7 +75,7 @@ func cityBodyShader(g nap.CityShape, shadow bool, sp *spatialPart, fw, fh int) (
 		if err != nil {
 			return "", 0, err
 		}
-		return tileShader(code, fw, fh, false), slot, nil
+		return emitMapSpatialAt(code, fw, fh, false, false, true, "", "", false, "VERTEX"), slot, nil
 	}
 	return citySunShader(sh, sp, cull, fw, fh)
 }
@@ -109,15 +110,18 @@ func (l *Land) makeCityStructure(src *preparedCityStructure, class int) (native 
 		}
 	}()
 	u := l.units
-	origin := src.input.BodyOrigin
-	plot := src.input.PlotSize
 	included := map[string]bool{}
 	for _, part := range m.Parts {
 		if part.Path != "" && !included[part.Path] {
 			included[part.Path] = true
 			n.report.Art = append(n.report.Art, part.Path)
 		}
-		for _, geometry := range part.Source.Shapes {
+		if part.Source.MotionIssue != "" {
+			n.report.Partial = append(n.report.Partial, part.Path+": "+part.Source.MotionIssue)
+			n.incomplete = true
+		}
+		var anim cityPartAnimation
+		for j, geometry := range part.Source.Shapes {
 			if geometry.Hidden {
 				continue
 			}
@@ -125,12 +129,9 @@ func (l *Land) makeCityStructure(src *preparedCityStructure, class int) (native 
 			if len(shape.Data.Vertices) == 0 || len(shape.Data.TriangleIndices) == 0 {
 				continue
 			}
-			world, e := lsystem.ComposeInstanceTransform(part.Local, geometry.Local, lsystem.DefinitionPrecision24)
+			world, e := cityShapeTransform(src.input, part.Local, geometry.Local)
 			if e != nil {
 				return nil, e
-			}
-			for axis := range world.Translation {
-				world.Translation[axis] += origin[axis]
 			}
 			shape, e = l.window.sceneShaderView(shape)
 			if e != nil {
@@ -161,12 +162,7 @@ func (l *Land) makeCityStructure(src *preparedCityStructure, class int) (native 
 				return nil, e
 			}
 			sp.points = make([][3]float32, len(shape.Data.Vertices))
-			for k, v := range shape.Data.Vertices {
-				at := lsystem.InstancePoint(world, [3]float32{v.X, v.Y, v.Z}, lsystem.DefinitionPrecision24)
-				sp.points[k] = [3]float32{float32(l.report.Width)*.5 + at[0]/plot, at[2] / plot, float32(l.report.Height)*.5 - at[1]/plot}
-				u.minY = min(u.minY, sp.points[k][1])
-				u.maxY = max(u.maxY, sp.points[k][1])
-			}
+			l.placeCityVertices(sp.points, shape.Data.Vertices, world, src.input.PlotSize)
 			n.figure.parts = append(n.figure.parts, sp)
 			current := &n.figure.parts[len(n.figure.parts)-1]
 			if e = l.createSpatialPart(shape, current, tex, code, slot); e != nil {
@@ -189,6 +185,17 @@ func (l *Land) makeCityStructure(src *preparedCityStructure, class int) (native 
 			}
 			n.report.Shapes++
 			n.report.Triangles += len(shape.Data.TriangleIndices) / 3
+			if geometry.Moving() {
+				if anim.motion == nil {
+					anim.motion, anim.root = part.Source.NewMotion(l.particleProcess), part.Local
+				}
+				anim.shapes = append(anim.shapes, cityAnimatedShape{
+					source: j, part: len(n.figure.parts) - 1, slot: slot, material: shape, world: world,
+				})
+			}
+		}
+		if anim.motion != nil {
+			n.motions = append(n.motions, anim)
 		}
 	}
 	return n, nil
@@ -212,14 +219,23 @@ func cityBodyDisplayed(mask presentation.RenderMask, displayed bool) bool {
 	return displayed && mask.Shows(0x200008) && mask&0xc0 != 0
 }
 
-func (l *Land) PrepareCityLayouts(owner *CityStructures, rows []presentation.WorldCity, clocks *presentation.CityEntityTimes, random *graphicscrt.Stream) {
+func (l *Land) PrepareCityLayouts(owner *CityStructures, rows []presentation.WorldCity, clocks *presentation.CityEntityTimes, random *graphicscrt.Stream) error {
 	l.spatial.cities = owner
 	if len(rows) == 0 && owner.city == nil {
-		return
+		return nil
 	}
 	if owner.city == nil {
+		pool, err := l.window.SharedGeometryResidency()
+		if err != nil {
+			return err
+		}
+		profile, err := pool.SkinCPUProjection()
+		if err != nil {
+			return err
+		}
 		owner.city = make(map[uint64]*preparedCityStructure)
 		owner.repo.Catalog = l.window.textures.catalog
+		owner.repo.SkinCPU = profile
 	}
 	for id := range owner.city {
 		if _, ok := clocks.Read(id); !ok {
@@ -255,6 +271,7 @@ func (l *Land) PrepareCityLayouts(owner *CityStructures, rows []presentation.Wor
 		}
 		owner.city[row.Serial] = prepared
 	}
+	return nil
 }
 
 func (l *Land) SetCityStructures(owner *CityStructures, rows []presentation.WorldCity, mask presentation.RenderMask, clocks *presentation.CityEntityTimes) ([]lsystem.CityLayoutResult, error) {
@@ -312,6 +329,9 @@ func (l *Land) SetCityStructures(owner *CityStructures, rows []presentation.Worl
 					return nil, fmt.Errorf("City map fog: %w", err)
 				}
 			}
+		}
+		if err := l.projectFigureImages(&n.figure, row.X, row.Y); err != nil {
+			return nil, err
 		}
 		n.fog, n.fogState = u.fog, u.fogState
 		reports = append(reports, n.report)

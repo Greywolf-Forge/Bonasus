@@ -2,11 +2,9 @@
 package nap
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 )
 
 func (a *CurrentAssets) SetRefusedModelReport(report func(file string, cause error)) {
@@ -110,34 +108,4 @@ func (a *CurrentAssets) refuseKF(result *CurrentKFSource, cause error) (*Current
 	a.refused[f.key] = &refusedModel{file: f.key, reason: stopped.cause.Error()}
 	a.refusedReport(f.key, stopped.cause)
 	return nil, nil
-}
-
-func emptyModelData() []byte {
-	b := []byte(nifHeaderPrefix + "20.0.0.4\n")
-	word := func(values ...uint32) {
-		for _, v := range values {
-			b = binary.LittleEndian.AppendUint32(b, v)
-		}
-	}
-	short := func(v uint16) { b = binary.LittleEndian.AppendUint16(b, v) }
-	one, none := math.Float32bits(1), uint32(0xffffffff)
-	word(0x14000004)
-	b = append(b, 1)
-	word(0, 1)
-	short(1)
-	word(uint32(len("NiNode")))
-	b = append(b, "NiNode"...)
-	short(0)
-	word(0)
-	word(0, 0)
-	word(none)
-	short(0x000c)
-	word(0, 0, 0)
-	word(one, 0, 0, 0, one, 0, 0, 0, one)
-	word(one)
-	word(0)
-	word(none)
-	word(0, 0)
-	word(1, 0)
-	return b
 }

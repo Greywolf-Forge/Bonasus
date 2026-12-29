@@ -693,6 +693,12 @@ func (p *Pose) materializeShape(index int) error {
 	if skin := r.skins[index]; p.ordinarySkinCPU != nil && skin != nil && skin.indexed == nil {
 		return p.materializeOrdinarySkinCPU(skin, shape, world)
 	}
+	return p.materializeGeometry(index, world)
+}
+
+func (p *Pose) materializeGeometry(index int, world affine) error {
+	r := p.rig
+	shape := &p.Shapes[index]
 	var indexed []weightedVertex
 	if skin := r.skins[index]; skin != nil && skin.indexed != nil {
 		var err error

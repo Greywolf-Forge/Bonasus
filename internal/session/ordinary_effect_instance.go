@@ -37,6 +37,7 @@ type ordinaryEffectConstruction struct {
 	retire      func(*ordinaryEffectModel) error
 	projectile  func(*ordinaryEffectInstance, any) error
 	isolation   *ordinaryEffectIsolation
+	missing     *ordinaryEffectFileObserver
 }
 
 func constructTriggeredOrdinaryEffect(request TriggeredEffect, calls ordinaryEffectConstruction) (*ordinaryEffectInstance, error) {
@@ -75,18 +76,26 @@ func constructOrdinaryEffectAt(request TriggeredEffect, input lsystem.Definition
 	called := false
 	if calls.isolation != nil {
 		entered = calls.isolation.check()
-		if acquire != nil {
-			actual := acquire
-			acquire = func(path string, flags uint32) (*nap.CurrentAsset, error) {
-				var err error
-				output, err = actual(path, flags)
-				called = true
-				return output, err
-			}
+	}
+	if acquire != nil && (calls.isolation != nil || calls.missing != nil) {
+		actual := acquire
+		acquire = func(path string, flags uint32) (*nap.CurrentAsset, error) {
+			var err error
+			output, err = actual(path, flags)
+			called = true
+			return output, err
 		}
 	}
 	if err := model.load(acquire, calls.loadKFM, request.Path); err != nil {
-		return isolateOrdinaryEffectPreparation(instance, request, calls.isolation, entered, called, output, err)
+		if !called || output != nil {
+			return instance, err
+		}
+		if missing := calls.missing; missing != nil && nap.CurrentEffectFileMissing(err, request.Path) {
+			return retireEmptyOrdinaryEffect(instance, request.ID, err, missing.check, func() error {
+				return missing.observe(request, err)
+			})
+		}
+		return isolateOrdinaryEffectPreparation(instance, request, calls.isolation, entered, err)
 	}
 	if err := model.finishLoadedModel(request.UpdateRate, calls.assets, calls.attach); err != nil {
 		return instance, err

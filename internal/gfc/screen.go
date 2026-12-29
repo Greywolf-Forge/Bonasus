@@ -1980,10 +1980,10 @@ func (o *Owner) screenCall(handle uint64, method string, a []any, text *string, 
 			}
 		}
 
-		if w.Kind == "Panel" && !w.AutoPlaced {
+		if (w.Kind == "Panel" && !w.AutoPlaced) || w.bitmapAt {
 			r, err := fixedDescriptorRect(w.Rect)
 			if err != nil {
-				return 0, fmt.Errorf("panel %q: %w", w.Name, err)
+				return 0, fmt.Errorf("%s %q: %w", w.Kind, w.Name, err)
 			}
 			w.Rect = r
 		}

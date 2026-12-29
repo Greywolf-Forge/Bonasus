@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
+	"bonasusx5/internal/assets"
 	"bonasusx5/internal/gamecore"
 )
 
@@ -68,6 +70,10 @@ func checkInstallation(args []string, out io.Writer) (err error) {
 	if evidence.Terminal != gamecore.TerminalComplete {
 		return errors.New("GameCore did not close cleanly")
 	}
-	_, err = fmt.Fprintln(out, "BTS", c.ApplicationExecutable(), "\nMod", c.ModName(), "\nDLL", src.SHA256, "\nGameCore", evidence.SHA256After)
+	kind := "DLL"
+	if strings.EqualFold(src.Path, assets.SourceRulesName) {
+		kind = "SDK"
+	}
+	_, err = fmt.Fprintln(out, "BTS", c.ApplicationExecutable(), "\nMod", c.ModName(), "\n"+kind, src.SHA256, "\nGameCore", evidence.SHA256After)
 	return err
 }

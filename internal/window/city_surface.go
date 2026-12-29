@@ -47,7 +47,8 @@ type canvasActor struct {
 	draws []*C.x5_canvas_world
 }
 type cityActor struct {
-	order uint64
+	images []*cityActor
+	order  uint64
 	canvasActor
 	cameraHidden bool
 	hovered      bool
@@ -342,6 +343,12 @@ func (l *Land) cityModel(a *cityActor) error {
 }
 
 func (l *Land) sampleCityGlow(a *cityActor) error {
+	for _, im := range a.images {
+		im.hovered = a.hovered
+		if err := l.sampleCityGlow(im); err != nil {
+			return err
+		}
+	}
 	if a.glow == nil {
 		return nil
 	}
@@ -353,38 +360,129 @@ func (l *Land) sampleCityGlow(a *cityActor) error {
 	a.report.GlowAlpha = alpha
 	return nil
 }
+func (a *cityActor) release(w *Window) error {
+	e := a.canvasActor.release(w)
+	for _, im := range a.images {
+		e = errors.Join(e, im.canvasActor.release(w))
+	}
+	a.images = nil
+	return e
+}
+
+func (l *Land) newCityActor(city presentation.WorldCity) (*cityActor, error) {
+	b := city.Billboard
+	u := l.units
+	s := scene{w: l.window}
+	a := &cityActor{source: city, report: CityBarReport{Serial: city.Serial, City: b.Name, ModelSHA: b.ModelSHA, X: city.X, Y: city.Y}}
+	u.cityOrder++
+	a.order = u.cityOrder
+	a.node = u.newCityCanvas(&s)
+	s.set(a.node, "set_texture_filter", 4)
+	if s.err != nil {
+		return nil, errors.Join(s.err, a.release(l.window))
+	}
+	if e := l.cityModel(a); e != nil {
+		return nil, errors.Join(e, a.release(l.window))
+	}
+	return a, nil
+}
+
 func (l *Land) placeCity(a *cityActor) error {
 	q := a.source
-	u := l.units
 	if q.PlotSize <= 0 || l.scale <= 0 {
 		return errors.New("invalid city billboard camera")
 	}
 	projection := l.DisplayProjection()
-	s := scene{w: l.window}
-	var x, y, scale float32
+	used := 0
+	place := func(x, y, scale float32, visible bool) error {
+		im := a
+		if used > 0 {
+			if used > len(a.images) {
+				next, err := l.newCityActor(q)
+				if err != nil {
+					return err
+				}
+				a.images = append(a.images, next)
+			}
+			im = a.images[used-1]
+			im.source = q
+		}
+		used++
+		return l.placeCityCanvas(im, x, y, scale, visible)
+	}
 	if frame := projection.Perspective; frame != nil && l.capture == nil {
-		var visible bool
 		origin, front := q.BillboardOrigin, true
 		if projection.Globe != nil {
 			origin, front = projection.Globe.MapPoint(origin[0], origin[1])
 		}
+		var x, y, scale float32
+		var visible bool
 		if front {
 			x, y, scale, visible = frame.ProjectCityBar(origin, q.Billboard)
 		}
-		if !visible {
-			if !a.cameraHidden {
-				s.set(a.node, "set_visible", false)
-				if s.err != nil {
-					return s.err
+		if projection.Globe == nil {
+			for shift := range l.mapped.extraImages(q.X, q.Y) {
+				cx, cy, k, ok := frame.ProjectCityBar(shiftedMapPoint(origin, shift, q.PlotSize), q.Billboard)
+				if !ok || !a.overlapsCanvas(cx, cy, k, l.units) {
+					continue
 				}
-				a.cameraHidden = true
+				if used == 0 && visible && a.overlapsCanvas(x, y, scale, l.units) {
+					if err := place(x, y, scale, true); err != nil {
+						return err
+					}
+				}
+				if err := place(cx, cy, k, true); err != nil {
+					return err
+				}
 			}
-			a.report.Center, a.report.Scale = [2]float32{}, 0
-			a.report.Visible, a.report.CenterInView = false, false
-			return nil
+		}
+		if used == 0 {
+			if err := place(x, y, scale, visible); err != nil {
+				return err
+			}
 		}
 	} else {
-		x, y, scale = l.orthoCityBar(q, projection)
+		x, y, scale := l.orthoCityBar(q, projection)
+		if err := place(x, y, scale, true); err != nil {
+			return err
+		}
+	}
+	for len(a.images) >= used {
+		i := len(a.images) - 1
+		old := a.images[i]
+		a.images[i] = nil
+		a.images = a.images[:i]
+		if err := old.release(l.window); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *cityActor) overlapsCanvas(x, y, k float32, u *unitScene) bool {
+	x0, x1, y0, y1 := x, x, y, y
+	for _, v := range a.hitVertices {
+		px, py := x+v.X*k, y+v.Y*k
+		x0, x1 = min(x0, px), max(x1, px)
+		y0, y1 = min(y0, py), max(y1, py)
+	}
+	return x1 >= 0 && y1 >= 0 && x0 < float32(u.width) && y0 < float32(u.height)
+}
+
+func (l *Land) placeCityCanvas(a *cityActor, x, y, scale float32, visible bool) error {
+	u := l.units
+	s := scene{w: l.window}
+	if !visible {
+		if !a.cameraHidden {
+			s.set(a.node, "set_visible", false)
+			if s.err != nil {
+				return s.err
+			}
+			a.cameraHidden = true
+		}
+		a.report.Center, a.report.Scale = [2]float32{}, 0
+		a.report.Visible, a.report.CenterInView = false, false
+		return nil
 	}
 	if a.cameraHidden {
 		s.set(a.node, "set_visible", true)
@@ -436,7 +534,6 @@ func (l *Land) DrawWorldCities(src []presentation.WorldCity, width, height int, 
 	if u.cities == nil {
 		u.cities = make(map[uint64]*cityActor)
 	}
-	s := scene{w: l.window}
 	live := make(map[uint64]bool, len(src))
 	var reports []CityBarReport
 	for _, city := range src {
@@ -453,17 +550,10 @@ func (l *Land) DrawWorldCities(src []presentation.WorldCity, width, height int, 
 			a = nil
 		}
 		if a == nil {
-			b := city.Billboard
-			a = &cityActor{source: city, report: CityBarReport{Serial: city.Serial, City: b.Name, ModelSHA: b.ModelSHA, X: city.X, Y: city.Y}}
-			u.cityOrder++
-			a.order = u.cityOrder
-			a.node = u.newCityCanvas(&s)
-			s.set(a.node, "set_texture_filter", 4)
-			if s.err != nil {
-				return nil, s.err
-			}
-			if e := l.cityModel(a); e != nil {
-				return nil, errors.Join(e, a.release(l.window))
+			var err error
+			a, err = l.newCityActor(city)
+			if err != nil {
+				return nil, err
 			}
 			u.cities[city.Serial] = a
 		}
@@ -568,9 +658,15 @@ func (l *Land) CityBarAt(x, y int) uint64 {
 		return 0
 	}
 	var hit *cityActor
-	for _, a := range l.units.cities {
+	visit := func(a *cityActor) {
 		if a.contains(x, y) && (hit == nil || a.order > hit.order) {
 			hit = a
+		}
+	}
+	for _, a := range l.units.cities {
+		visit(a)
+		for _, im := range a.images {
+			visit(im)
 		}
 	}
 	if hit == nil {

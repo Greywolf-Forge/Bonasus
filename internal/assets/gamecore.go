@@ -28,13 +28,14 @@ func (c *Catalog) ModGameCore() (Source, string, error) {
 	if l.name != c.modName {
 		return Source{}, "", errors.New("selected mod has no asset root")
 	}
-	dll, err := l.rulesDLL()
+	dll, err := l.rulesFile(true)
 	return dll.Source, dll.SHA256, err
 }
 
 const (
-	packagedELF = "libCvGameCoreDLL.so"
-	packagedPE  = "X5GameCore.dll"
+	packagedELF     = "libCvGameCoreDLL.so"
+	packagedPE      = "X5GameCore.dll"
+	SourceRulesName = "BonasusGameCore.source"
 )
 
 func packagedProvider(name string) bool {
@@ -117,18 +118,18 @@ func (c *Catalog) GameCorePair() (RulesFile, string, error) {
 		if mod.name != c.modName {
 			return RulesFile{}, "", errors.New("selected mod has no asset root")
 		}
-		dll, native, err := mod.gameCoreFiles()
+		dll, native, err := mod.gameCoreFiles(true)
 		if err != nil || dll.SHA256 != "" || native != "" {
 			return dll, native, err
 		}
 	}
-	dll, native, err := base.gameCoreFiles()
+	dll, native, err := base.gameCoreFiles(false)
 	dll.Base = true
 	return dll, native, err
 }
 
-func (l *layer) gameCoreFiles() (RulesFile, string, error) {
-	dll, err := l.rulesDLL()
+func (l *layer) gameCoreFiles(allowSource bool) (RulesFile, string, error) {
+	dll, err := l.rulesFile(allowSource)
 	if err != nil {
 		return RulesFile{}, "", err
 	}
@@ -141,13 +142,17 @@ func (l *layer) gameCoreFiles() (RulesFile, string, error) {
 	}
 	native := filepath.Join(l.root.Name(), NativeGameCoreName)
 	if !st.Mode().IsRegular() || dll.SHA256 == "" {
-		return RulesFile{}, "", fmt.Errorf("%s requires a regular native file alongside CvGameCoreDLL.dll", native)
+		return RulesFile{}, "", fmt.Errorf("%s requires a regular native file alongside CvGameCoreDLL.dll or %s", native, SourceRulesName)
 	}
 	return dll, native, nil
 }
 
-func (l *layer) rulesDLL() (RulesFile, error) {
+func (l *layer) rulesFile(allowSource bool) (RulesFile, error) {
 	actual, err := storedPath(l.root, "CvGameCoreDLL.dll")
+	source := allowSource && isMissing(err)
+	if source {
+		actual, err = storedPath(l.root, SourceRulesName)
+	}
 	if isMissing(err) {
 		return RulesFile{}, nil
 	}
@@ -167,12 +172,15 @@ func (l *layer) rulesDLL() (RulesFile, error) {
 		return RulesFile{}, fmt.Errorf("%s/%s is not a regular GameCore file", l.name, actual)
 	}
 	hash := sha256.New()
+	if source {
+		io.WriteString(hash, "bonasus.gamecore.source.v1\x00")
+	}
 	n, err := io.Copy(hash, f)
 	if err != nil {
 		return RulesFile{}, err
 	}
 	return RulesFile{Source: Source{Layer: l.name, Path: actual, Size: n},
-		SHA256: hex.EncodeToString(hash.Sum(nil)), PE32: windowsDLL(f, n)}, nil
+		SHA256: hex.EncodeToString(hash.Sum(nil)), PE32: !source && windowsDLL(f, n)}, nil
 }
 
 func windowsDLL(f *os.File, size int64) bool {

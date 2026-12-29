@@ -232,12 +232,16 @@ func (p *InlinePlayback) sampleCurrentTransform(index int, caller float32, cache
 	if err != nil || !valid {
 		return err
 	}
+	return p.publishInlineTransform(ch, output)
+}
+
+func (p *InlinePlayback) publishInlineTransform(ch *inlineChannel, output KFTransform) error {
 	node, present := p.nodes[ch.node]
 	if !present {
 		record := &p.source.rig.geometry.Walk.Records[ch.node]
 		node = PoseNode{Local: *record.Local, Hidden: record.Flags&1 != 0}
 	}
-	if err = applyRawTransform(&node, output); err != nil {
+	if err := applyRawTransform(&node, output); err != nil {
 		return err
 	}
 	p.nodes[ch.node] = node

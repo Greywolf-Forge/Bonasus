@@ -18,6 +18,7 @@ import (
 
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/silvestris"
+	"bonasusx5/internal/terrain"
 )
 
 type unitProgramInput struct {
@@ -459,25 +460,50 @@ func (p *GeometryResidency) currentUnitShaderTextureWithPublication(shape *nap.R
 	if err := p.check(); err != nil {
 		return cachedTexture{}, err
 	}
+	source, err := currentUnitShaderSource(shape, slot)
+	if err != nil || source == nil {
+		return cachedTexture{}, err
+	}
+	return currentOrdinaryEnvironmentTexture(p, currentSourceTextureInPublication(source, publication))
+}
+
+func currentUnitShaderSource(shape *nap.RestShape, slot int) (*nap.CurrentSourceTextureObservation, error) {
 	if slot < 0 {
-		return cachedTexture{}, errors.New("negative physical shader-map index")
+		return nil, errors.New("negative physical shader-map index")
 	}
 	if shape == nil || shape.Texturing == nil || slot >= len(shape.Texturing.ShaderTextures) {
-		return cachedTexture{}, nil
+		return nil, nil
 	}
 	descriptor := &shape.Texturing.ShaderTextures[slot].Texture
 	if !descriptor.Enabled {
-		return cachedTexture{}, nil
+		return nil, nil
 	}
 	source, known, err := descriptor.ObserveCurrentSourceTexture()
 	if err != nil {
-		return cachedTexture{}, err
+		return nil, err
 	}
 	if !known {
-		return cachedTexture{}, &nap.UnsupportedCurrent{Operation: "ShaderMap SourceTexture has not reached its physical constructor/Link"}
+		return nil, &nap.UnsupportedCurrent{Operation: "ShaderMap SourceTexture has not reached its physical constructor/Link"}
 	}
-	if source == nil {
-		return cachedTexture{}, nil
+	return source, nil
+}
+
+func (w *Window) currentUnitFogTexture(pool *GeometryResidency, shape *nap.RestShape, slot int, world *terrain.Surface) (cachedTexture, error) {
+	if world.IsCaptureFog() {
+		source, err := currentUnitShaderSource(shape, slot)
+		if err != nil || source == nil {
+			return cachedTexture{}, err
+		}
+		return w.constantTexture("\x00lit capture fog", [4]byte{255, 255, 255, 255})
 	}
-	return currentOrdinaryEnvironmentTexture(p, currentSourceTextureInPublication(source, publication))
+
+	var publication *nap.CurrentSourceTextureObservation
+	if effect := world.FogEffect(); effect != nil {
+		value, err := effect.TextureEffect()
+		if err != nil {
+			return cachedTexture{}, err
+		}
+		publication = value.SourceTexture
+	}
+	return pool.currentUnitShaderTextureWithPublication(shape, slot, publication)
 }

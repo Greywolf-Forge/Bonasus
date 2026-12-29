@@ -8,6 +8,8 @@ import (
 	"flag"
 	"path/filepath"
 	"strconv"
+
+	"bonasusx5/internal/presentationdiag"
 )
 
 func bindPlayerAudio(f *flag.FlagSet) (server *string, observeUnitSound *bool) {
@@ -16,14 +18,29 @@ func bindPlayerAudio(f *flag.FlagSet) (server *string, observeUnitSound *bool) {
 	return
 }
 
+func bindPlayerFailurePolicy(f *flag.FlagSet) *string {
+	return f.String("failure-policy", presentationdiag.Strict.String(), "presentation admission: strict parity or qualified degrade")
+}
+
 func appendPlayerOverrides(args []string, f *flag.FlagSet) []string {
 	f.Visit(func(option *flag.Flag) {
 		switch option.Name {
-		case "audio-server", "observe-unit-sound", "renderer", "language":
+		case "audio-server", "observe-unit-sound", "renderer", "language", "failure-policy":
 			args = append(args, "--"+option.Name+"="+option.Value.String())
 		}
 	})
 	return args
+}
+
+func checkCampaignFailurePolicy(f *flag.FlagSet, graphical bool) error {
+	if !flagSetExplicitly(f, "failure-policy") {
+		return nil
+	}
+	if !graphical {
+		return errors.New("--failure-policy requires --window")
+	}
+	_, err := presentationdiag.ParsePolicy(f.Lookup("failure-policy").Value.String())
+	return err
 }
 
 func selectCampaignRenderer(f *flag.FlagSet, window bool) error {

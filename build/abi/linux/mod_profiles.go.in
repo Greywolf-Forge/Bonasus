@@ -21,4 +21,9 @@ func init() {
         adapter: "ri5681", operations: dataOperation | applicationOperation | campaignOperation,
         actions: [4]ActionEnumPrefix{{56, "62834baa963bb7da82f0b7b4f46028fe19392561085f171310f8e84256f5bfc1"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {21, "223f3404c8b099fab7a76a71ea5c39837a2402e8426807a8acd1d913a7bf0fe8"}},
     })
+    ports = append(ports, rulesPair{
+        retail: "e4be29cb17c3105b6e227c7f9b80d22384599d87556e605f3d0bd1108360c3e7", image: "dda413c5b01c8c43e8e6324423660ed7a4e9a25b75d96c1256977502876c2511",
+        adapter: "com134", operations: taggedSetupOperation | campaignOperation, scripts: &revolutionPort,
+        actions: [4]ActionEnumPrefix{{73, "6c6757636e662d5b75a0461b385870437bd64b17f4f14917d11f173e71362c3f"}, {64, "a001e2ec3be1f4ccf592aaf5d94ba1907aaf657efd967c1716e10cbd22731f78"}, {17, "c28c62e80a8514d7820d7c866abe1432724a69858c925868ff2b4c2430b81345"}, {27, "e1913a9844bf25f606d947395b2c89f8760476ff5552792c78a3fa01b8136e15"}},
+    })
 }

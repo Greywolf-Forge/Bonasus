@@ -64,8 +64,9 @@ def package(a, modules):
     version = (ROOT / "VERSION").read_text().strip()
     files = dependencies(a.runtime, a.target)
     host = "X5Host.exe" if windows else "bonasusx5"
-    engine = {host: a.work / "runtime" / host, "defaults/gamecore-mods.json": BASE / "gamecore-mods.json"}
-    for profile in modules["PROFILES"]:
+    engine = {host: a.work / "runtime" / host,
+              "defaults/gamecore-mods.json": BASE / "abi" / a.target / "gamecore-mods.json"}
+    for profile in modules["profiles_for"](a.target):
         name = "adapters/" + modules["adapter_name"](profile, a.target)
         engine[name] = a.work / "runtime" / name
     docs = {

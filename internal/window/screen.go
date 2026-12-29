@@ -43,8 +43,12 @@ func (s *scene) prepareHiddenLeaf(v gfc.ScreenWidget, report *SceneReport) error
 	if v.Kind == "ActionText" {
 		return s.prepareHiddenPoint(v)
 	}
+	attach := s.attachButtonArt
+	if v.Kind == "Image" {
+		attach = s.attachBitmap
+	}
 	resolve := func(art string) error {
-		info, err := s.attachButtonArt(nil, art)
+		info, err := attach(nil, art)
 		if err == nil {
 			report.Textures = append(report.Textures, info)
 		}
@@ -555,7 +559,7 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 			}
 		case "Image":
 			node = s.add(parent.node, "TextureRect")
-			info, err := s.attachButtonArt(node, v.Art)
+			info, err := s.attachBitmap(node, v.Art)
 			if err != nil {
 				s.err = err
 				return

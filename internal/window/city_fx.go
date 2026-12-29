@@ -164,8 +164,16 @@ func (l *Land) createCityFX(a *cityFXActor, instance *presentation.CityRigid) (m
 		}
 		part.points = make([][3]float32, len(sh.Positions))
 		convertPositions(src, sh, part.points, l)
-		if e = l.createSpatialPart(sh, part, tex, mapSpatialShader(code, l.units.fogWidth, l.units.fogHeight, false, part.colors != nil), slot); e != nil {
+
+		code = emitMapSpatialAt(code, l.units.fogWidth, l.units.fogHeight, false, part.colors != nil, true,
+			"uniform vec3 city_origin;\n", "", false, "mat3(MODEL_MATRIX)*VERTEX+city_origin")
+		if e = l.createSpatialPart(sh, part, tex, code, slot); e != nil {
 			return m, e
+		}
+		s := scene{w: l.window}
+		s.set(part.material, "set_shader_parameter", "city_origin", l.figureOrigin(src))
+		if s.err != nil {
+			return m, s.err
 		}
 		m.report.Shapes++
 		m.report.Triangles += len(sh.Data.TriangleIndices) / 3
@@ -319,8 +327,16 @@ func (l *Land) SetCityFX(cities []presentation.WorldCity, width, height int, mas
 	return nil
 }
 
-func (l *Land) cityInFrustum(city presentation.WorldCity) bool {
-	return l.worldSphereInFrustum(city.Origin, city.ProxyRadius, city.PlotSize)
+func (l *Land) cityImageInFrustum(city presentation.WorldCity) (vec3, bool) {
+	if l.worldSphereInFrustum(city.Origin, city.ProxyRadius, city.PlotSize) {
+		return vec3{}, true
+	}
+	for shift := range l.mapped.extraImages(city.X, city.Y) {
+		if l.worldSphereInFrustum(shiftedMapPoint(city.Origin, shift, city.PlotSize), city.ProxyRadius, city.PlotSize) {
+			return shift, true
+		}
+	}
+	return vec3{}, false
 }
 func (l *Land) worldSphereInFrustum(origin [3]float32, radius, plotSize float32) bool {
 	if l.mapped != nil && l.mapped.frame != nil {
@@ -365,14 +381,26 @@ func (l *Land) AdvanceCityFX(times *presentation.CityEntityTimes) error {
 			if s.err != nil {
 				return s.err
 			}
+			if err := l.projectFigureImages(&body.figure, a.source.X, a.source.Y); err != nil {
+				return err
+			}
 		}
-		drawable := displayed && l.cityInFrustum(a.source)
+		var imageShift vec3
+		drawable := displayed
+		if displayed {
+			imageShift, drawable = l.cityImageInFrustum(a.source)
+		}
 		var at float32
 		if drawable {
 			var e error
 			at, e = times.AdvancePose(serial)
 			if e != nil {
 				return e
+			}
+			if body := u.structures[serial]; body != nil && len(body.motions) != 0 {
+				if e = l.sampleCityStructure(body, at, imageShift); e != nil {
+					return fmt.Errorf("city %d building pose: %w", serial, e)
+				}
 			}
 			if e = a.effects.Sample(at, &u.inlineTime); e != nil {
 				return e
@@ -408,7 +436,8 @@ func (l *Land) AdvanceCityFX(times *presentation.CityEntityTimes) error {
 					for i := range m.figure.parts {
 						part := &m.figure.parts[i]
 						if part.node != nil {
-							s.set(part.node, "set_visible", drawn && !m.figure.mesh.Shapes[i].Hidden)
+							part.visible = drawn && !m.figure.mesh.Shapes[i].Hidden
+							s.set(part.node, "set_visible", part.visible)
 						}
 					}
 					if s.err != nil {
@@ -417,6 +446,9 @@ func (l *Land) AdvanceCityFX(times *presentation.CityEntityTimes) error {
 				}
 				m.visibilityKnown = true
 				m.report.Drawn = drawn
+				if err := l.projectFigureImages(&m.figure, a.source.X, a.source.Y); err != nil {
+					return err
+				}
 			}
 			a.report = append(a.report, m.report)
 		}

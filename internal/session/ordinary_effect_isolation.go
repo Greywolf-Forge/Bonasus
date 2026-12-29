@@ -11,6 +11,11 @@ type ordinaryEffectIsolation struct {
 	check   func() error
 	observe func(ordinaryEffectPreparationRefusal) error
 }
+
+type ordinaryEffectFileObserver struct {
+	check   func() error
+	observe func(TriggeredEffect, error) error
+}
 type ordinaryEffectPreparationRefusal struct {
 	id          int
 	preparation nap.CurrentAssetPreparationRefusalInfo
@@ -71,8 +76,8 @@ func ordinaryEmptyConstructor(e *ordinaryEffectInstance, id int) bool {
 	return m.animation == nil && m.rootOwner.Borrow().IsNull() && m.root == -1 && m.asset == nil && m.origin == nil && m.tree == nil && m.source == nil && m.fields == fields && m.renderClass == 28 && m.defaultSize == -1 && m.spatial == nil && m.spatialOwner == nil && m.canonicalSun.IsNull() && m.visible == nil && m.readVisibilityDD == nil && !m.retiring && !m.retired && m.metadata.CutTrees() == nil && !m.metadata.HasContourGeometry() && !m.metadata.HasNodes()
 }
 
-func isolateOrdinaryEffectPreparation(e *ordinaryEffectInstance, request TriggeredEffect, c *ordinaryEffectIsolation, entered error, called bool, output *nap.CurrentAsset, cause error) (*ordinaryEffectInstance, error) {
-	if c == nil || !called || output != nil {
+func isolateOrdinaryEffectPreparation(e *ordinaryEffectInstance, request TriggeredEffect, c *ordinaryEffectIsolation, entered error, cause error) (*ordinaryEffectInstance, error) {
+	if c == nil {
 		return e, cause
 	}
 	info, certified := nap.CurrentAssetPreparationIsolation(cause)
@@ -82,10 +87,16 @@ func isolateOrdinaryEffectPreparation(e *ordinaryEffectInstance, request Trigger
 	if entered != nil {
 		return e, errors.Join(cause, entered)
 	}
-	if err := c.check(); err != nil {
+	return retireEmptyOrdinaryEffect(e, request.ID, cause, c.check, func() error {
+		return c.observe(ordinaryEffectPreparationRefusal{id: request.ID, preparation: info})
+	})
+}
+
+func retireEmptyOrdinaryEffect(e *ordinaryEffectInstance, id int, cause error, check, observe func() error) (*ordinaryEffectInstance, error) {
+	if err := check(); err != nil {
 		return e, errors.Join(cause, err)
 	}
-	if !ordinaryEmptyConstructor(e, request.ID) {
+	if !ordinaryEmptyConstructor(e, id) {
 		return e, errors.Join(cause, errors.New("ordinary diagnostic refusal exceeded its empty constructor prefix"))
 	}
 	model := e.model
@@ -96,13 +107,13 @@ func isolateOrdinaryEffectPreparation(e *ordinaryEffectInstance, request Trigger
 	if e.model != nil || !model.retired || model.retiring {
 		return e, errors.Join(cause, errors.New("ordinary diagnostic model retirement did not complete"))
 	}
-	if err := c.check(); err != nil {
+	if err := check(); err != nil {
 		return e, errors.Join(cause, err)
 	}
-	if err := c.observe(ordinaryEffectPreparationRefusal{id: request.ID, preparation: info}); err != nil {
+	if err := observe(); err != nil {
 		return e, errors.Join(cause, err)
 	}
-	if err := c.check(); err != nil {
+	if err := check(); err != nil {
 		return e, errors.Join(cause, err)
 	}
 	return nil, nil

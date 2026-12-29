@@ -986,10 +986,15 @@ _asset_imports = {}
 
 class _AssetSys(_types.ModuleType):
 
+    maxint = (1 << 31) - 1
+
+
     def __getattr__(self, name):
         return getattr(sys, name)
 
     def __setattr__(self, name, value):
+        if name == 'maxint':
+            return super().__setattr__(name, value)
         setattr(sys, name, value)
 
     def getdefaultencoding(self):

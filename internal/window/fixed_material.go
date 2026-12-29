@@ -31,6 +31,18 @@ type fixedMap struct {
 	mips          uint32
 }
 
+func fixedTextureMap(d nap.NIFTextureDescriptorRaw, sets int, texture cachedTexture) fixedMap {
+	set := d.UVSet
+	if sets == 1 {
+		set = 0
+	}
+	if int(set) >= sets {
+		return fixedMap{}
+	}
+	return fixedMap{present: true, filter: d.Filter, clamp: d.Clamp, set: set,
+		levels: len(texture.levels), mips: texture.mipCount}
+}
+
 type fixedProgram struct {
 	maps                           [fixedMaps]fixedMap
 	apply                          uint32
@@ -518,12 +530,15 @@ func (c currentDrawContext) fixedInputs(pool *GeometryResidency, inputs currentR
 			if err != nil {
 				return p, in, err
 			}
-			if texture.ref == nil || int(descriptor.UVSet) >= len(shape.Data.UVSets) {
+			if texture.ref == nil {
+				continue
+			}
+			m := fixedTextureMap(descriptor, len(shape.Data.UVSets), texture)
+			if !m.present {
 				continue
 			}
 			in.maps[slot] = fixedReaderInputs{descriptor, texture}
-			p.maps[slot] = fixedMap{present: true, filter: descriptor.Filter, clamp: descriptor.Clamp, set: descriptor.UVSet,
-				levels: len(texture.levels), mips: texture.mipCount}
+			p.maps[slot] = m
 		}
 	}
 	vertex := nap.VertexColorMode{Light: 1}

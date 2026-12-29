@@ -187,17 +187,26 @@ func (w *Window) loadModelTexture(stream, token string) (cachedTexture, error) {
 }
 
 func (w *Window) missingModelTexture(stream, token string) (cachedTexture, error) {
-	process := w.rendererIssuer
-	if process == nil || !strings.EqualFold(path.Ext(stream), ".nif") || token == "" {
+	if w.rendererIssuer == nil || !strings.EqualFold(path.Ext(stream), ".nif") || token == "" {
 		return cachedTexture{}, fmt.Errorf("%s from %s: %w", token, stream, fs.ErrNotExist)
 	}
+	return w.missingTexture(stream, token)
+}
+
+func (w *Window) missingTexture(stream, token string) (cachedTexture, error) {
 	key := "\x00missing:" + stream + "\x00" + token
 	if tex, ok := w.textures.byPath[key]; ok {
 		return tex, nil
 	}
-	pixels, err := process.MissingModelTexturePixels(stream, token)
+	var pixels *nap.CurrentPixelData
+	var err error
+	if stream == "" {
+		pixels, err = w.rendererIssuer.MissingBitmapPixels(token)
+	} else {
+		pixels, err = w.rendererIssuer.MissingModelTexturePixels(stream, token)
+	}
 	if err != nil {
-		return cachedTexture{}, fmt.Errorf("%s from %s: %w", token, stream, err)
+		return cachedTexture{}, fmt.Errorf("diagnostic texture %q: %w", token, err)
 	}
 	observed, err := pixels.Observe()
 	if err != nil {
@@ -222,14 +231,17 @@ func (w *Window) sampledTexture(texture cachedTexture) (cachedTexture, error) {
 	if texture.ref != nil {
 		return texture, nil
 	}
+	return w.constantTexture("\x00unset sampler", [4]byte{0, 0, 0, 255})
+}
+
+func (w *Window) constantTexture(key string, texel [4]byte) (cachedTexture, error) {
 	if w == nil || w.textures.byPath == nil {
 		return cachedTexture{}, &nap.UnsupportedCurrent{Operation: "unset sampler has no live texture cache"}
 	}
-	const key = "\x00unset sampler"
 	if tex, ok := w.textures.byPath[key]; ok {
 		return tex, nil
 	}
-	ref, err := w.uploadNativeTexture(1, 1, godotSourceTextureRGBA8, 1, []byte{0, 0, 0, 255})
+	ref, err := w.uploadNativeTexture(1, 1, godotSourceTextureRGBA8, 1, texel[:])
 	if err != nil {
 		return cachedTexture{}, err
 	}
@@ -508,6 +520,24 @@ func (s *scene) attachButtonArt(node nodeRef, spec string) (SceneTexture, error)
 	info.Region = []uint32{uint32(col-1) * tile, uint32(row-1) * tile, tile, tile}
 	return info, nil
 }
+
+func (s *scene) attachBitmap(node nodeRef, spec string) (SceneTexture, error) {
+	info, err := s.attachButtonArt(node, spec)
+	var miss *textureOpenMiss
+	if err == nil || !errors.As(err, &miss) || s.w.rendererIssuer == nil {
+		return info, err
+	}
+	source, parseErr := selectButtonArtSource(spec)
+	if parseErr != nil || source.Atlas || !strings.EqualFold(path.Ext(source.Path), ".dds") {
+		return info, err
+	}
+	t, e := s.w.missingTexture("", source.Path)
+	if e != nil {
+		return SceneTexture{}, errors.Join(err, e)
+	}
+	return s.bindTexture(node, t)
+}
+
 func (s *scene) attachTexture(node nodeRef, path string) (SceneTexture, error) {
 	if s.err != nil {
 		return SceneTexture{}, s.err
@@ -516,6 +546,10 @@ func (s *scene) attachTexture(node nodeRef, path string) (SceneTexture, error) {
 	if err != nil {
 		return SceneTexture{}, fmt.Errorf("GFC image %q: %w", path, err)
 	}
+	return s.bindTexture(node, t)
+}
+
+func (s *scene) bindTexture(node nodeRef, t cachedTexture) (SceneTexture, error) {
 	var failure C.x5_win_error
 	if node != nil && C.x5_texture_bind(s.w.native, unsafe.Pointer(node), t.ref, &failure) == 0 {
 		return SceneTexture{}, errors.New(C.GoString(&failure.text[0]))

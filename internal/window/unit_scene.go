@@ -149,6 +149,7 @@ type spatialPart struct {
 	currentAuxiliaryMipBindings [3]int
 }
 type spatialFigure struct {
+	images       []figureImage
 	current      *currentUnitFigure
 	resource     loadedGround
 	rest, active *nap.Clip
@@ -735,11 +736,14 @@ func (l *Land) EndFigures() error {
 	}
 	return l.updateUnitCamera()
 }
+func (l *Land) figureOrigin(v UnitFigure) vec3 {
+	k := 1 / v.PlotSize
+	return vec3{float32(l.report.Width)/2 + v.Point[0]*k, v.Point[2] * k, float32(l.report.Height)/2 - v.Point[1]*k}
+}
 func (l *Land) placeFigure(f *spatialFigure) error {
 	v := f.src
-	k := 1 / v.PlotSize
-	offset := vec3{float32(l.report.Width)/2 + v.Point[0]*k, v.Point[2] * k, float32(l.report.Height)/2 - v.Point[1]*k}
-	scale := v.Scale * k
+	offset := l.figureOrigin(v)
+	scale := v.Scale * (1 / v.PlotSize)
 	s := scene{w: l.window}
 	for i := range f.parts {
 		part := &f.parts[i]
@@ -1270,42 +1274,23 @@ func (l *Land) updateSpatialParts(a *spatialFigure) error {
 			return s.err
 		}
 		moved := convertPositions(a.src, sh, part.points, l)
-
-		if part.currentLight != nil && part.normalSource != nil && part.unitMech == nil {
-			if len(sh.Normals) != len(part.normalSource) {
-				return errors.New("animated figure lost its normal stream")
-			}
-			for j, n := range sh.Normals {
-				normal := [3]float32{n.X, n.Y, n.Z}
-				if normal != part.normalSource[j] {
-					moved = true
-					part.normalSource[j] = normal
-				}
-			}
-			if moved {
-				slot := 0
-				if part.mapping != nil {
-					slot = part.mapping.slot
-				} else if sh.Texturing == nil {
-					slot = -1
-				}
-				if err := uploadSpatialDeformed(part, sh, slot); err != nil {
-					return err
-				}
-			}
-			continue
+		slot := 0
+		if part.mapping != nil {
+			slot = part.mapping.slot
+		} else if sh.Texturing == nil {
+			slot = -1
 		}
-		if !moved {
-			continue
-		}
-		var e C.x5_win_error
-		if C.x5_unit_mesh_update(part.mesh, (*C.float)(unsafe.Pointer(unsafe.SliceData(part.points))), C.size_t(len(part.points)), &e) == 0 {
-			return errors.New(C.GoString(&e.text[0]))
+		if err := part.uploadPose(sh, slot, moved, sh.Normals); err != nil {
+			return err
 		}
 	}
 	return s.err
 }
 func (f *spatialFigure) release(w *Window, detach bool) {
+	if detach {
+		f.releaseImages(w, 0)
+	}
+	f.images = nil
 	if f.current != nil {
 		f.current.dropSpare(w, detach)
 		f.current.releaseTargets()

@@ -33,7 +33,7 @@ func (s *entitySpatialFrameState) dispatch(
 	pan spatialPan,
 	readImages func() ([]presentation.WorldFrame, error),
 	readDelta func() (float32, error),
-	calls entitySpatialPoseCalls[presentation.EntitySpatialModel],
+	calls entitySpatialFrameCalls[presentation.EntitySpatialModel],
 	draw func(entitySpatialDrawRecord[presentation.EntitySpatialModel]) error,
 ) error {
 	if s == nil || owner == nil {
@@ -94,7 +94,10 @@ func (s *entitySpatialFrameState) dispatch(
 			}
 			s.draws, err = appendEntitySpatialPose(s.draws, model, index, eye, delta, calls)
 			if err != nil {
-				return err
+
+				if err = calls.refused(model, "POSE", err); err != nil {
+					return err
+				}
 			}
 		}
 	}
