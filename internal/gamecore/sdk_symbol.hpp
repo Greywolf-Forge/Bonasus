@@ -4,9 +4,22 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#if __has_include("x5_sdk_bindings.inc")
+#include <algorithm>
+#include <string_view>
+#endif
 
 namespace x5abi {
 inline void *image_export(void *module, void *base, const char *name) {
+#if __has_include("x5_sdk_bindings.inc")
+    struct Binding { std::string_view operation; const char *entry; };
+    static constexpr Binding bindings[] = {
+#include "x5_sdk_bindings.inc"
+    };
+    auto it = std::lower_bound(std::begin(bindings), std::end(bindings), std::string_view(name),
+        [](const Binding& b, std::string_view key) { return b.operation < key; });
+    if (it != std::end(bindings) && it->operation == name) name = it->entry;
+#endif
     auto *address = lookup(module, name);
     if (!address_in_image(address, base)) throw std::runtime_error(name);
     return address;

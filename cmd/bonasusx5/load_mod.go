@@ -33,7 +33,7 @@ func needsIsolatedPlayer(c *assets.Catalog) (bool, error) {
 	if campaignRun == nil || c.ModName() == "" || os.Getenv("X5_CAMPAIGN_DIR") != "" {
 		return false, nil
 	}
-	_, rules, _, err := c.GameCoreFiles()
+	_, rules, _, err := gamecore.MountedFiles(c)
 	if err != nil {
 		return false, err
 	}
@@ -124,6 +124,45 @@ func runIsolatedPlayer(loader playLoader, catalog *assets.Catalog, profile strin
 	return campaignRun(args, out, entry)
 }
 
+func localConsentPage(skin *window.MainStart, a gamecore.AuthorBuild, labels menuLabels) window.ChoicePage {
+	digest := func(s string) string { return s[:32] + "\n" + s[32:] }
+	detail := labels.ui.Text("CORE_TRUST_NOTICE") + "\n\nGameCore · SHA-256\n" + digest(a.Image()) +
+		"\n\n" + a.Adapter() + " · SHA-256\n" + digest(a.AdapterPin())
+	return window.ChoicePage{MapSelector: skin, MapDescription: true, Title: labels.ui.Text("CORE_LOCAL"),
+		Back: labels.Back, Accept: labels.Next, Rows: []window.ChoiceRow{
+			{Label: labels.Cancel, Title: a.Label(), Detail: detail},
+			{Label: labels.ui.Text("CORE_TRUST"), Title: a.Label(), Detail: detail},
+		}}
+}
+
+func (m *modDownloads) useAuthor(w *window.Window, skin *window.MainStart, i int, a gamecore.AuthorBuild, l menuLabels) error {
+	row := &m.rows[i]
+	if row.AuthorKey == a.Key() {
+		row.chosen = true
+		return nil
+	}
+	if !a.Approved() {
+		choice, err := w.Choose(localConsentPage(skin, a, l))
+		if err != nil || choice != 1 {
+			return err
+		}
+	}
+	rules := row.rules
+	options, err := menuWork(w, func(ctx context.Context) (gamecore.MenuOptions, error) {
+		if err := a.Activate(ctx, rules); err != nil {
+			return gamecore.MenuOptions{}, err
+		}
+		return gamecore.InspectMenu(rules, "", false)
+	})
+	if err != nil {
+		_, e := w.Choose(window.ChoicePage{MenuPanel: skin, Title: rules.Name, Back: l.Back, Message: err.Error()})
+		return e
+	}
+	row.MenuOptions, row.chosen, row.failed = options, true, ""
+	m.refresh()
+	return nil
+}
+
 func chooseMod(w *window.Window, skin *window.MainStart, loader playLoader, c *assets.Catalog, personal, title string, l menuLabels) (target string, accepted bool, err error) {
 	active, executable := c.ModName(), c.ApplicationExecutable() != ""
 	rows, e := menuWork(w, func(ctx context.Context) ([]modLibrary, error) {
@@ -149,18 +188,31 @@ func chooseMod(w *window.Window, skin *window.MainStart, loader playLoader, c *a
 		}
 		if packages.picking {
 			packages.picking = false
-			versions := skin.ModSelector(packages.versionPage(i, l))
+			versions := packages.versionPage(i, l)
+			versions.MapSelector, versions.MapDescription = skin, true
 			v, e := chooseMap(w, versions, trace)
 			if e != nil {
 				return "", false, e
 			}
-			if v >= 0 {
+			if first := len(packages.rows[i].versions); v >= first {
+				a := packages.rows[i].Authors[v-first]
+				if e := packages.useAuthor(w, skin, i, a, l); e != nil {
+					return "", false, e
+				}
+			} else if v >= 0 {
 				packages.use(i, versions.Rows[v].Value)
 			}
 			page.Selected = i
 			continue
 		}
 		row := page.Rows[i]
+		if problem := packages.rows[i].err; problem != nil {
+			if _, e := w.Choose(window.ChoicePage{MenuPanel: skin, Title: row.Label, Back: l.Back, Message: problem.Error()}); e != nil {
+				return "", false, e
+			}
+			page.Selected = i
+			continue
+		}
 
 		if strings.EqualFold(row.Value, active) {
 			return active, true, nil

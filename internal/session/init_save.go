@@ -41,45 +41,6 @@ func (in *initInput) fail(err error) C.int {
 	return 0
 }
 
-func admitInitAllocations(b []byte) error {
-	r := save.NewReader(b)
-	if _, err := r.Take(8); err != nil {
-		return err
-	}
-	for i := 0; i < 4; i++ {
-		if _, err := r.StringBytes(true); err != nil {
-			return err
-		}
-	}
-	if _, err := r.Take(1 + 7*4); err != nil {
-		return err
-	}
-	options, err := r.Word()
-	if err != nil {
-		return err
-	}
-	if _, err := r.Word(); err != nil {
-		return err
-	}
-	if int32(options) < 0 {
-		return errors.New("negative custom map option count")
-	}
-	if _, err := r.Take(uint64(options) * 4); err != nil {
-		return fmt.Errorf("custom map option extent: %w", err)
-	}
-	victories, err := r.Word()
-	if err != nil {
-		return err
-	}
-	if int32(victories) < 0 {
-		return errors.New("negative victory count")
-	}
-	if _, err := r.Take(uint64(victories)); err != nil {
-		return fmt.Errorf("victory extent: %w", err)
-	}
-	return nil
-}
-
 //export x5_save_bytes
 func x5_save_bytes(owner C.uintptr_t, dest unsafe.Pointer, size C.size_t, booleans C.int) C.int {
 	in := cgo.Handle(owner).Value().(*initInput)
@@ -183,15 +144,17 @@ func readInitOnProvider(p gamecore.Provider, input *initInput, info *SaveInfo) e
 }
 
 func readSavedInit(path string, raw []byte) (SaveInfo, []byte, error) {
-	return readSavedInitWith(path, raw, gamecore.WithCoreDataProvider)
+	return readSavedInitWith(path, nil, raw, gamecore.WithCoreDataProvider)
 }
 
-func readSavedInitWith(path string, raw []byte, open openGlobalsProvider) (info SaveInfo, fields []byte, err error) {
-	if err := admitInitAllocations(raw); err != nil {
-		return info, nil, fmt.Errorf("SDK InitCore allocation spans: %w", err)
-	}
+func readSavedInitWith(path string, catalog *assets.Catalog, raw []byte, open openGlobalsProvider) (info SaveInfo, fields []byte, err error) {
 	input := &initInput{reader: save.NewReader(raw)}
-	info.Globals, err = runGlobals(path, nil, open, func(p gamecore.Provider) error {
+
+	host := &services{xmlService: xmlService{catalog: catalog, codePage: xmlhost.CommonACP}}
+	info.Globals, err = runGlobals(path, host, open, func(p gamecore.Provider) error {
+		if err := p.InitLayout().AdmitAllocations(raw); err != nil {
+			return fmt.Errorf("SDK InitCore allocation spans: %w", err)
+		}
 		return readInitOnProvider(p, input, &info)
 	})
 	if err != nil {
@@ -202,7 +165,7 @@ func readSavedInitWith(path string, raw []byte, open openGlobalsProvider) (info 
 }
 
 func VerifySave(path string, e *save.Envelope) (SaveInfo, error) {
-	return verifiedSave(path, e, "", gamecore.WithCoreDataProvider)
+	return verifiedSave(path, nil, e, "", gamecore.WithCoreDataProvider)
 }
 
 func CopySave(path string, snapshot []byte, maxWorld int64, destination string) (*save.Envelope, SaveInfo, error) {
@@ -213,7 +176,7 @@ func CopySave(path string, snapshot []byte, maxWorld int64, destination string) 
 	if err != nil {
 		return nil, SaveInfo{}, err
 	}
-	info, err := verifiedSave(path, e, destination, gamecore.WithCoreDataProvider)
+	info, err := verifiedSave(path, nil, e, destination, gamecore.WithCoreDataProvider)
 	if err != nil {
 		return nil, info, err
 	}
@@ -221,26 +184,43 @@ func CopySave(path string, snapshot []byte, maxWorld int64, destination string) 
 }
 
 func VerifyMountedSave(path string, catalog *assets.Catalog, e *save.Envelope, destination string) (SaveInfo, error) {
+	return verifyMounted(path, catalog, e, destination, nil)
+}
+
+func VerifyCampaignSave(catalog *assets.Catalog, e *save.Envelope, selected *gamecore.Selection) (SaveInfo, error) {
+	if selected == nil {
+		return SaveInfo{}, errors.New("missing private campaign selection")
+	}
+	return verifyMounted("", catalog, e, "", selected)
+}
+
+func verifyMounted(path string, catalog *assets.Catalog, e *save.Envelope, destination string, selected *gamecore.Selection) (SaveInfo, error) {
 	if catalog == nil || e == nil {
 		return SaveInfo{}, errors.New("missing mounted catalog or decoded save")
 	}
 	if err := checkSavedMod(e, catalog, xmlhost.CommonACP); err != nil {
 		return SaveInfo{}, err
 	}
-	path, open, err := mountedProvider(catalog, path, true, false)
+	var open gamecore.ProviderOpener
+	var err error
+	if selected == nil {
+		path, open, err = mountedProvider(catalog, path, true, false)
+	} else {
+		path, open, err = localCampaignProvider(catalog, selected)
+	}
 	if err != nil {
 		return SaveInfo{}, err
 	}
-	return verifiedSave(path, e, destination, open)
+	return verifiedSave(path, catalog, e, destination, open)
 }
 
-func verifiedSave(path string, e *save.Envelope, destination string, open openGlobalsProvider) (SaveInfo, error) {
+func verifiedSave(path string, catalog *assets.Catalog, e *save.Envelope, destination string, open openGlobalsProvider) (SaveInfo, error) {
 	if e == nil {
 		return SaveInfo{}, errors.New("missing decoded save")
 	}
 	snapshot := *e
 	snapshot.InitCore = bytes.Clone(e.InitCore)
-	info, fields, err := readSavedInitWith(path, snapshot.InitCore, open)
+	info, fields, err := readSavedInitWith(path, catalog, snapshot.InitCore, open)
 	if err == nil {
 		err = snapshot.Verify(fields)
 	}

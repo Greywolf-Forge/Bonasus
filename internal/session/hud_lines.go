@@ -25,6 +25,11 @@ const hudVisibleRows = 6
 func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func() (int32, error), format func(HUDMessage) (string, error)) (string, bool, error) {
 	h := &owner.hud
 	changed := false
+	if h.clearEvents {
+		changed = len(l.lines) != 0
+		l.lines = nil
+		h.clearEvents = false
+	}
 	if !busy {
 		l.ticks++
 		live := l.lines[:0]

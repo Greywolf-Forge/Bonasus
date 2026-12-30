@@ -79,7 +79,7 @@ func setInterpreter(f *os.File, name string) error {
 
 func entryMode(name string) (os.FileMode, func(*os.File, string) error) {
 	switch name {
-	case "bonasusx5", "bin/bwrap", "bin/fc-match", "bin/fc-scan", "bin/ffmpeg":
+	case "bonasus", "bin/bwrap", "bin/fc-match", "bin/fc-scan", "bin/ffmpeg":
 		return 0500, prepareImage
 	case loader:
 		return 0500, nil

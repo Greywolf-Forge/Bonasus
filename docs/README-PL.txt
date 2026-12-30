@@ -1,4 +1,4 @@
-Bonasus 0.1.3-alpha  |  Linux x64 i eksperymentalny Windows x64
+Bonasus 0.1.4-alpha  |  Linux x64 i eksperymentalny Windows x64
 Greywolf Forge
 
 Pierwsze uruchomienie
@@ -43,8 +43,30 @@ Jeśli katalogu nie udało się pobrać, spróbuj ponownie lub wybierz
 zainstalowany lokalnie GameCore. Po aktualizacji możesz wybrać starszą
 wersję biblioteki. Zatwierdź wybrany mod przyciskiem OK.
 
+Dla Advanced Civ i Better BTS AI w menu Wczytaj mod wybierz wersję dla
+18 lub 48 cywilizacji. Możesz zachować obie. Przy wczytywaniu zapisu użyj
+tej, z którą rozpocząłeś grę. Jeśli kopiujesz bibliotekę ręcznie do Assets,
+dobierz ją do oryginalnej DLL. Obie wersje RevolutionDCM zainstaluj
+w osobnych folderach. BUFFY służy do gry offline bez certyfikacji
+Hall of Fame i Game of the Month.
+
+Autor moda może dołączyć własny GameCore zgodny z wbudowanym adapterem.
+W menu Wczytaj mod wybierz wersję lokalną. GameCore wykonuje kod natywny.
+Przed zatwierdzeniem sprawdź źródło biblioteki i sumę SHA-256. Po zmianie
+pliku ponownie sprawdź zgodność zapisów i potwierdź wybraną wersję.
+Aby pominąć połączenia z katalogiem i sprawdzanie aktualizacji, uruchom
+Bonasusa z --offline jako pierwszą opcją. Wcześniej zainstaluj wymagane
+biblioteki. Instrukcja dla autorów modów jest dostępna pod adresem
+https://github.com/Greywolf-Forge/Bonasus-Gamecores/blob/gc-7/SDK/Build.md
+
 Profile w tej alfie
 
+  BUFFY 3.19.005                      BUFFY-3.19.005
+  Advanced Civ 1.13                    AdvCiv
+  K-Mod 1.46                           K-Mod
+  Better BTS AI 1.01                   Better BTS AI
+  RevolutionDCM 2.90                   RevolutionDCM
+  RevolutionDCM 3.00, próbna r701      RevolutionDCM 3.00
   BUG 4.4 bez BULL                     GameCore BTS 3.19
   BULL 1.2 z BUG 4.4                   BUG Mod 4.4
   RFC Dawn of Civilization 1.18.4      RFC Dawn of Civilization
@@ -99,6 +121,13 @@ a dziennik sesji w ~/.local/state/BonasusX5/session-*/game.log.
 Na Windows szukaj zapisów w Dokumentach, w folderze
 BonasusX5\My Games\Beyond the Sword\Saves. Dzienniki znajdziesz
 w %LOCALAPPDATA%\BonasusX5\Logs.
+
+Gdy okno gry przestaje odpowiadać, sprawdź najnowszy plik Bonasus-*.log
+w tym folderze. Wpisy BonasusWatch podają czas i etap pracy. Kanał win32
+zapisuje ocenę okna przez Windows. Kanał window śledzi postęp obsługi okna.
+Jeśli możesz, dołącz cały log od startu po sprawdzeniu jego treści. Opóźnienie
+może też oznaczać dłuższe ładowanie. Jeśli gra ruszy, podaj czas oczekiwania,
+ostatnią czynność oraz używany renderer (Vulkan lub OpenGL).
 
 Pomoc
 

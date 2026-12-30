@@ -42,13 +42,21 @@ extern "C" int x5_portrait_primary_v1(void *mod,void *base,int from_civ,int id,i
     });
 }
 
+static bool rosterReady(const x5world::Session& s) {
+#ifdef X5_ROSTER_READY
+    return s.get<bool(*)()>("_ZN10CvPlayerAI21areStaticsInitializedEv")();
+#else
+    return *s.get<CvPlayerAI**>("_ZN10CvPlayerAI10m_aPlayersE") != nullptr;
+#endif
+}
+
 
 
 static x5_live_unit_portrait_source livePortraitSource(const x5world::Session &s, int32_t owner, int32_t id) {
     const int slots = s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals14getMAX_PLAYERSEv")(s.gc);
     if (owner < 0 || owner >= slots || id < 0)
         throw std::runtime_error("invalid unit portrait owner or ID");
-    if (!*s.get<CvPlayerAI**>("_ZN10CvPlayerAI10m_aPlayersE"))
+    if (!rosterReady(s))
         throw std::runtime_error("SDK player roster is not initialized");
     const auto *u = s.get<CvUnit*(*)(IDInfo)>("_Z7getUnit6IDInfo")(IDInfo(PlayerTypes(owner),id));
     if (!u || s.get<int(*)(const CvUnit*)>("_ZNK6CvUnit19getGroupDefinitionsEv")(u) <= 0)
@@ -81,7 +89,7 @@ extern "C" int x5_unit_portrait_v1(void *mod, void *base, int kind, int32_t owne
             domain = DomainTypes(source.domain);
         }else if(kind==X5_PORTRAIT_UNIT_TYPE){
             int slots=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals14getMAX_PLAYERSEv")(s.gc);
-            if(!*s.get<CvPlayerAI**>("_ZN10CvPlayerAI10m_aPlayersE"))throw std::runtime_error("SDK player roster is not initialized");
+            if(!rosterReady(s))throw std::runtime_error("SDK player roster is not initialized");
             auto player=s.get<CvPlayerAI&(*)(PlayerTypes)>("_ZN10CvPlayerAI15getPlayerNonInlE11PlayerTypes");
             auto currentEra=s.get<EraTypes(*)(const CvPlayer*)>("_ZNK8CvPlayer13getCurrentEraEv");
             auto &game=s.get<CvGameAI&(*)(CvGlobals*)>("_ZN9CvGlobals7getGameEv")(s.gc);

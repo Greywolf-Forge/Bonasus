@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
 
 	"bonasusx5/internal/assets"
@@ -402,19 +401,24 @@ func (l *lexer) advance() error {
 		start := l.pos
 		l.pos++
 		if c == '"' {
+			start = l.pos
+			var value strings.Builder
 			for l.pos < len(l.text) {
 				b := l.text[l.pos]
 				l.pos++
-				if b == '\\' && l.pos < len(l.text) {
+				if b == '\n' || b == '\r' || b == 0 {
+					return errors.New("invalid character in theme string")
+				}
+				if b == '\\' && l.pos < len(l.text) && (l.text[l.pos] == '"' || l.text[l.pos] == '\\') {
+					value.WriteString(l.text[start : l.pos-1])
+					value.WriteByte(l.text[l.pos])
 					l.pos++
+					start = l.pos
 					continue
 				}
 				if b == '"' {
-					s, e := strconv.Unquote(l.text[start:l.pos])
-					if e != nil {
-						return e
-					}
-					l.t = token{quoted, s, l.line}
+					value.WriteString(l.text[start : l.pos-1])
+					l.t = token{quoted, value.String(), l.line}
 					return nil
 				}
 			}

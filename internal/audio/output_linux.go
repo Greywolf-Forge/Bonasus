@@ -69,7 +69,7 @@ func openPlayback(address string) (*playbackDevice, error) {
 	if loop == nil {
 		return nil, errors.New("cannot allocate playback mainloop")
 	}
-	name := C.CString("BonasusX5 audio")
+	name := C.CString("Bonasus")
 	defer C.free(unsafe.Pointer(name))
 	conn := C.pa_context_new(C.pa_mainloop_get_api(loop), name)
 	if conn == nil {

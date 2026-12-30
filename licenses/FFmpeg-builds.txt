@@ -1,4 +1,4 @@
-FFmpeg in Bonasus 0.1.3-alpha
+FFmpeg in Bonasus 0.1.4-alpha
 
 Bonasus uses FFmpeg for local video and audio playback. The shared
 libraries for game audio and video and the separate command used to play

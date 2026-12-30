@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"bonasusx5/internal/hostenv"
 )
 
 func Redirect(req *http.Request, via []*http.Request) error {
@@ -22,6 +24,9 @@ func Redirect(req *http.Request, via []*http.Request) error {
 }
 
 func Download(ctx context.Context, address string, limit int64, dst io.Writer) error {
+	if hostenv.Offline() {
+		return errors.New("downloads disabled by --offline")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return err

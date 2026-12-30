@@ -64,6 +64,10 @@ func launch(args []string) error {
 	if err != nil {
 		return err
 	}
+	offline := game[0] == "--offline"
+	if offline {
+		game = game[1:]
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -80,7 +84,7 @@ func launch(args []string) error {
 	if err = os.MkdirAll(data.Logs(), 0700); err != nil {
 		return err
 	}
-	log, err := os.CreateTemp(data.Logs(), "BonasusX5-*.log")
+	log, err := os.CreateTemp(data.Logs(), "Bonasus-*.log")
 	if err != nil {
 		return err
 	}
@@ -96,13 +100,16 @@ func launch(args []string) error {
 	start := func(runtimeDir string) error {
 		hostArgs := append([]string{"play-installed"}, game...)
 		env := append(hostEnv(os.Environ()), hostenv.PackageVersion+"="+version)
-		return platform.RunPlayer(filepath.Join(runtimeDir, "X5Host.exe"), runtimeDir, hostArgs, env, out)
+		if offline {
+			env = append(env, hostenv.OfflineKey+"=1")
+		}
+		return platform.RunPlayer(filepath.Join(runtimeDir, "Bonasus.exe"), runtimeDir, hostArgs, env, out)
 	}
 	if len(image) == 0 {
 		err = start(filepath.Join(dir, playerdata.RuntimeDirectory))
 	} else {
 		err = portable.WithRuntime(image, exe, data.Local, func(dir string) error {
-			if game[0] == "--check" {
+			if game[0] == "--check" || offline {
 				return start(dir)
 			}
 			return playerupdate.Run(context.Background(), dir, exe, version, func() error { return start(dir) })

@@ -17,7 +17,7 @@ bool AddSiblingNodeBefore(FXml* xml, TCHAR* pszNewNode) override { reject("unsup
 bool AddSiblingNodeAfter(FXml* xml, TCHAR* pszNewNode) override { reject("unsupported SDK XML method AddSiblingNodeAfter"); return {}; }
 bool WriteXml(FXml* xml, TCHAR* pszXmlFile) override { reject("unsupported SDK XML method WriteXml"); return {}; }
 bool SetInsertedNodeAttribute(FXml* xml, TCHAR* pszAttributeName, TCHAR* pszAttributeValue) override { reject("unsupported SDK XML method SetInsertedNodeAttribute"); return {}; }
-int GetLastNodeTextSize(FXml* xml) override { reject("unsupported SDK XML method GetLastNodeTextSize"); return {}; }
+int GetLastNodeTextSize(FXml* xml) override { std::string value; return text(xml,value)?static_cast<int>(value.size()):0; }
 bool GetLastNodeText(FXml* xml, TCHAR* pszText) override { return narrow(xml,X5_NODE_TEXT,pszText); }
 bool GetLastNodeValue(FXml* xml, std::string& pszText) override { return text(xml,pszText); }
 bool GetLastNodeValue(FXml* xml, std::wstring& pszText) override { return text(xml,pszText); }

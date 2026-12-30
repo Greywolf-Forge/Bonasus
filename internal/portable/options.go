@@ -12,12 +12,13 @@ import (
 
 type options struct {
 	root, mod, load, notices, renderer string
-	check, version                     bool
+	check, version, offline            bool
 }
 
 const defaultRenderer = "vulkan"
 
 func (o *options) bindGame(f *flag.FlagSet) {
+	f.BoolVar(&o.offline, "offline", false, "tylko pliki lokalne, bez katalogu i aktualizacji")
 	f.StringVar(&o.mod, "mod", "", "nazwa katalogu moda w Mods")
 	f.Func("renderer", "wybierz vulkan (domyślnie) lub opengl", func(value string) error {
 		switch value {

@@ -10,7 +10,6 @@ import "C"
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"sort"
 	"unsafe"
 
@@ -18,10 +17,19 @@ import (
 	"bonasusx5/internal/terrain"
 )
 
-func (h *services) routeTable(p gamecore.Provider) (*terrain.RouteTable, error) {
-	if h.plots.routes != nil {
-		return h.plots.routes, nil
+type routeModels struct {
+	table *terrain.RouteTable
+	err   error
+}
+
+func (h *services) prepareRouteModels(p gamecore.Provider) {
+	if h.plots.routes == nil {
+		t, err := h.buildRouteTable(p)
+		h.plots.routes = &routeModels{table: t, err: err}
 	}
+}
+
+func (h *services) buildRouteTable(p gamecore.Provider) (*terrain.RouteTable, error) {
 	var count, types C.int
 	var f C.x5_failure
 	if C.x5_route_counts(p.Handle, p.Base, &types, &count, &f) == 0 {
@@ -58,25 +66,13 @@ func (h *services) routeTable(p gamecore.Provider) (*terrain.RouteTable, error) 
 		if ok, known := found[path]; known {
 			return ok, nil
 		}
-		f, _, e := h.catalog.Open(path)
-		if e != nil {
-			if errors.Is(e, fs.ErrNotExist) {
-				found[path] = false
-				return false, nil
-			}
-			return false, e
+		ok, err := h.catalog.MountedAssetExists(path)
+		if err == nil {
+			found[path] = ok
 		}
-		if e = f.Close(); e != nil {
-			return false, e
-		}
-		found[path] = true
-		return true, nil
+		return ok, err
 	}
-	table, e := terrain.NewRouteTable(int(types), rows, exists)
-	if e == nil {
-		h.plots.routes = table
-	}
-	return table, e
+	return terrain.NewRouteTable(int(types), rows, exists)
 }
 func (h *services) routeSource(p gamecore.Provider, v *PlotVisual, ptr unsafe.Pointer, neighbors bool) (C.x5_route_plot, error) {
 	var src C.x5_route_plot
@@ -90,10 +86,11 @@ func (h *services) routeSource(p gamecore.Provider, v *PlotVisual, ptr unsafe.Po
 	return src, nil
 }
 func (h *services) loadRoute(p gamecore.Provider, v *PlotVisual, ptr unsafe.Pointer) error {
-	t, e := h.routeTable(p)
-	if e != nil {
-		return e
+	h.prepareRouteModels(p)
+	if err := h.plots.routes.err; err != nil {
+		return err
 	}
+	t := h.plots.routes.table
 	src, e := h.routeSource(p, v, ptr, true)
 	if e != nil {
 		return e

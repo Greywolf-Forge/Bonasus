@@ -197,5 +197,9 @@ func InitializePlotGraphics(p gamecore.Provider) (err error) {
 		}
 	}
 	s.current = nil
-	return checkCensus()
+	if err := checkCensus(); err != nil {
+		return err
+	}
+	h.prepareRouteModels(p)
+	return nil
 }

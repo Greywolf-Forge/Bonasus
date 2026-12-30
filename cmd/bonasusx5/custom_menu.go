@@ -59,9 +59,10 @@ func menuPreviewProfile(c *assets.Catalog, language int32, path string) (session
 	return conf, func() { os.RemoveAll(cache) }, nil
 }
 
-func runCustomPreview(args []string, out io.Writer) error {
+func runCustomPreview(args []string, out io.Writer) (err error) {
 	f := flag.NewFlagSet("inspect-setup", flag.ContinueOnError)
 	f.SetOutput(out)
+	reportFD := reportFlag(f)
 	playNow := f.Bool("play-now-options", false, "inspect option tables only for maps available in Play Now")
 	core := f.String("gamecore", "", "frozen provider")
 	mod := f.String("mod", "", "active mod")
@@ -74,6 +75,14 @@ func runCustomPreview(args []string, out io.Writer) error {
 	civ, e := parseInstallationFlags(f, args)
 	if e != nil {
 		return e
+	}
+	if *reportFD >= 0 {
+		report, e := openReportFD(*reportFD)
+		if e != nil {
+			return e
+		}
+		defer func() { err = errors.Join(err, report.Close()) }()
+		out = report
 	}
 	if f.NArg() != 0 || *core == "" || civ == "" {
 		return errors.New("inspect-setup requires --gamecore and --civ4")
@@ -129,13 +138,23 @@ func previewError(raw []byte, cause error) error {
 func menuPreview[T any](ctx context.Context, args []string) (v T, err error) {
 	cmd := exec.CommandContext(ctx, platform.Self(), args...)
 	cmd.Env = hostenv.Child()
-	raw, e := cmd.Output()
+	report, e := platform.Temporary("bonasusx5-preview")
 	if e != nil {
-		var x *exec.ExitError
-		if errors.As(e, &x) {
-			return v, previewError(raw, fmt.Errorf("%s: %w: %s", args[0], e, x.Stderr))
-		}
 		return v, e
+	}
+	defer report.Close()
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	childErr := platform.RunReport(cmd, report)
+	const budget = 256 << 20
+	raw, readErr := io.ReadAll(io.NewSectionReader(report, 0, budget+1))
+	if len(raw) > budget {
+		readErr = errors.New("menu preview report exceeds byte budget")
+	}
+	if readErr != nil {
+		return v, errors.Join(childErr, readErr)
+	}
+	if childErr != nil {
+		return v, previewError(raw, fmt.Errorf("%s: %w", args[0], childErr))
 	}
 	e = json.Unmarshal(raw, &v)
 	return v, e

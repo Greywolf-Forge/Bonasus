@@ -56,7 +56,8 @@ func OpenNextScreen(p gamecore.Provider) (row *PendingPopup, err error) {
 		previous := h.python.call
 		h.python.call = func(module, method string, args unsafe.Pointer, kind CallbackKind) (PythonResult, error) {
 			result, e := previous(module, method, args, kind)
-			if module == "CvScreensInterface" && method == name && kind == VoidCall && e == nil && result.Called {
+			if module == "CvScreensInterface" && method == name && (kind == VoidCall || kind == ScalarCall) &&
+				e == nil && result.Called && !result.Raised {
 				called = true
 			}
 			return result, e

@@ -31,6 +31,7 @@ import (
 	"bonasusx5/internal/gfc/theme"
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/platform"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/processinput"
 	"bonasusx5/internal/silvestris"
@@ -227,7 +228,14 @@ func WithWindow(cfg Config, use func(*Window) error) error {
 		return errors.New("invalid window configuration")
 	}
 	return withNativeWindow(cfg, func(w *Window) error {
-		if e := w.initializeCurrentSamplerSRGBForNewDevice(w.RendererIdentity, w.currentShaderCapabilities); e != nil {
+		identity := func() (RendererIdentity, error) {
+			actual, err := w.RendererIdentity()
+			if err == nil {
+				playwatch.Device(actual.Adapter)
+			}
+			return actual, err
+		}
+		if e := w.initializeCurrentSamplerSRGBForNewDevice(identity, w.currentShaderCapabilities); e != nil {
 			return e
 		}
 
@@ -317,10 +325,13 @@ func withNativeWindow(cfg Config, use func(*Window) error) (err error) {
 	if cfg.Fullscreen {
 		fullscreen = 1
 	}
+	playwatch.OpenWindow(platform.ThreadID(), cfg.Backend == RendererForwardPlus)
+	defer playwatch.CloseWindow()
 	native := C.x5_window_open_v3(C.x5_library_file(f.Fd()), name, C.int(cfg.Width), C.int(cfg.Height), fullscreen, C.int(cfg.Backend), &failure)
 	if native == nil {
 		return errors.New(C.GoString(&failure.text[0]))
 	}
+	playwatch.Screen.Mark(playwatch.Setup)
 	if cfg.Backend == RendererForwardPlus && silvestris.X2() {
 		C.x5_window_keep_spatial_shaders(native)
 	}
@@ -335,6 +346,7 @@ func withNativeWindow(cfg Config, use func(*Window) error) (err error) {
 	}
 	w.currentLightOwner = newCurrentLightDeviceOwner(w)
 	defer func() {
+		playwatch.Screen.Mark(playwatch.Closing)
 		err = errors.Join(err, w.closeSourceRendererFrame())
 		if w.sourceRendererFrameBusy() {
 			err = errors.Join(err, errors.New("SOURCE command scope survived Window teardown"))
@@ -439,7 +451,14 @@ func (w *Window) PollInput() (err error) {
 func (w *Window) pollInput() error {
 	var f C.x5_win_error
 	var ok C.int
-	callErr := w.withNativeCall(func() { ok = C.x5_window_poll_input_v1(w.native, &f) })
+	callErr := w.withNativeCall(func() {
+		scope := playwatch.Display.Enter(playwatch.Poll)
+		ok = C.x5_window_poll_input_v1(w.native, &f)
+		if ok != 0 {
+			playwatch.Polled()
+		}
+		scope.Leave()
+	})
 	if ok == 0 {
 		return w.stopNativeControls(errors.Join(errors.New(C.GoString(&f.text[0])), callErr))
 	}
@@ -552,6 +571,7 @@ func (w *Window) stepTimed(iteration *time.Duration, observed, reached *NativeIt
 	callErr := w.withNativeCall(func() {
 		w.nativeIterating = true
 		defer func() { w.nativeIterating = false }()
+		scope := playwatch.Display.Enter(playwatch.Iteration)
 		var nativeEnter time.Time
 		if observed != nil {
 			nativeEnter = time.Now()
@@ -568,6 +588,10 @@ func (w *Window) stepTimed(iteration *time.Duration, observed, reached *NativeIt
 				Leave: nativeLeave, NativeOK: ok != 0, NativeStop: stop != 0}
 			*observed = *reached
 		}
+		if ok != 0 {
+			playwatch.Iterated()
+		}
+		scope.Leave()
 	})
 	w.nativeButtonEdge = nil
 	if iteration != nil {
@@ -592,6 +616,7 @@ func (w *Window) stepTimed(iteration *time.Duration, observed, reached *NativeIt
 	if stop != 0 {
 		return true, nil
 	}
+	defer playwatch.Display.Enter(playwatch.Controls).Leave()
 	if err := w.finishButtonRelease(); err != nil {
 		return false, err
 	}
@@ -606,6 +631,7 @@ func (w *Window) stepTimed(iteration *time.Duration, observed, reached *NativeIt
 		if sample, known := presentation.ObserveProcessPresentationSeconds(); known {
 			w.modelSeconds = sample
 		}
+		playwatch.Display.Mark(playwatch.Advance)
 		if e := w.advanceModels(now); e != nil {
 			return false, e
 		}
@@ -615,23 +641,28 @@ func (w *Window) stepTimed(iteration *time.Duration, observed, reached *NativeIt
 		if err := w.advanceFlags(now); err != nil {
 			return false, err
 		}
+		playwatch.Display.Mark(playwatch.Movie)
 		if err := w.advanceVideos(now); err != nil {
 			return false, err
 		}
+		playwatch.Display.Mark(playwatch.Controls)
 		if w.menuCaption != nil {
 			if err := w.menuCaption.update(w); err != nil {
 				return false, err
 			}
 		}
 		if w.menuScene != nil && !w.menuScene.frozen {
+			playwatch.Display.Mark(playwatch.MenuScene)
 			if e := w.menuScene.advance(w, now); e != nil {
 				return false, e
 			}
 		}
+		playwatch.Display.Mark(playwatch.Movie)
 		if err := w.advanceMovies(now); err != nil {
 			return false, err
 		}
 	}
+	playwatch.Display.Mark(playwatch.Controls)
 	if err := w.updatePullDown(); err != nil {
 		return false, err
 	}

@@ -301,11 +301,8 @@ struct x5_window : NativeSurface {
 };
 
 namespace {
-std::string service_string(x5_window &w, const char *service, const char *method, size_t capacity) {
-    x5_window::Value value(w);
-    auto receiver = w.service(service);
-    require(receiver != nullptr, service);
-    w.run(receiver, method, nullptr, 0, value);
+constexpr const char *text_driver = "fallback";
+std::string checked_string(x5_window &w, x5_window::Value &value, const char *method, size_t capacity) {
     require(w.type(value.data) == GDEXTENSION_VARIANT_TYPE_STRING, method);
     auto convert = w.symbol<GDExtensionInterfaceGetVariantToTypeConstructor>(
         "get_variant_to_type_constructor")(GDEXTENSION_VARIANT_TYPE_STRING);
@@ -321,6 +318,21 @@ std::string service_string(x5_window &w, const char *service, const char *method
     std::string out(static_cast<size_t>(n), '\0');
     require(utf8(text, out.data(), n) == n, method);
     return out;
+}
+std::string service_string(x5_window &w, const char *service, const char *method, size_t capacity) {
+    x5_window::Value value(w);
+    auto receiver = w.service(service);
+    require(receiver != nullptr, service);
+    w.run(receiver, method, nullptr, 0, value);
+    return checked_string(w, value, method, capacity);
+}
+void check_text_driver(x5_window &w) {
+    x5_window::Value primary(w), name(w);
+    w.run(w.service("TextServerManager"), "get_primary_interface", nullptr, 0, primary);
+    w.run_on(primary, w.intern("get_short_name"), "get_short_name", nullptr, 0, name);
+    const auto actual = checked_string(w, name, "get_short_name", 64);
+    if (actual != text_driver)
+        throw std::runtime_error("unexpected Godot text driver: " + actual + ", expected " + text_driver);
 }
 x5_renderer_identity renderer_identity(x5_window &w) {
     x5_renderer_identity out{};
@@ -374,11 +386,13 @@ extern "C" x5_window *x5_window_open_v3(x5_library_file fd, const char *project,
             w->destroy = reinterpret_cast<decltype(w->destroy)>(
                 library_symbol(w->library, "libgodot_destroy_godot_instance"));
             require(create && w->destroy, "LibGodot lacks factory");
-            std::vector<std::string> args{"bonasusx5",
+            std::vector<std::string> args{"bonasus",
                                           "--quiet",
                                           "--disable-crash-handler",
                                           "--audio-driver",
                                           "Dummy",
+                                          "--text-driver",
+                                          text_driver,
                                           "--path",
                                           project,
                                           "--display-driver",
@@ -400,6 +414,7 @@ extern "C" x5_window *x5_window_open_v3(x5_library_file fd, const char *project,
             require(w->instance != nullptr, "LibGodot creation failed");
             w->bind();
             require(w->lifecycle("start"), "GodotInstance.start failed");
+            check_text_driver(*w);
             const auto actual = renderer_identity(*w);
             require(actual.backend == backend, "actual renderer differs from explicit request; fallback refused");
             w->rendering_backend = actual.backend;

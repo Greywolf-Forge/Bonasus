@@ -30,7 +30,7 @@ func playerCore(root, adjacent string, check bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if check || os.Getenv(coreOfferDone) == "1" {
+	if check || hostenv.Offline() || os.Getenv(coreOfferDone) == "1" {
 		if path == "" {
 			return "", fmt.Errorf("BTS 3.19 GameCore is missing. Start Bonasus to download it or install the bts319 package manually at %s", adjacent)
 		}

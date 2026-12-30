@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"syscall"
 
 	"bonasusx5/internal/platform"
@@ -147,26 +146,18 @@ func inspectSave(args []string, out io.Writer) (err error) {
 	maxFile := flags.Int64("file-budget", 128<<20, "maximum snapshot bytes")
 	maxWorld := flags.Int64("world-budget", 256<<20, "maximum inflated world bytes")
 	snapshotFD := flags.Int("snapshot-fd", -1, "inherited read-only snapshot for an internal save verification")
-	reportFD := -1
-	flags.Func("report-fd", "inherited writable regular-file descriptor for the JSON report; diagnostics keep standard I/O", func(value string) error {
-		fd, e := strconv.Atoi(value)
-		if e != nil || fd < 3 {
-			return errors.New("--report-fd requires an inherited descriptor >= 3")
-		}
-		reportFD = fd
-		return nil
-	})
+	reportFD := reportFlag(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *nativeTagged && (*installation == "" || *mod == "" || *provider != "" || *restore || *through != "" || *destination != "") {
 		return errors.New("--native-tagged-setup requires --civ4-root and --mod without a separate provider, copy or restore")
 	}
-	if reportFD >= 0 {
+	if *reportFD >= 0 {
 		if *maxWorld <= 0 || *maxWorld == math.MaxInt64 {
 			return errors.New("invalid inspect-save report byte budget")
 		}
-		report, e := openSaveReportFD(reportFD)
+		report, e := openReportFD(*reportFD)
 		if e != nil {
 			return e
 		}
@@ -206,7 +197,7 @@ func inspectSave(args []string, out io.Writer) (err error) {
 	var data []byte
 	var info os.FileInfo
 	if *snapshotFD != -1 {
-		if *snapshotFD < 3 || reportFD < 3 || *snapshotFD == reportFD || *path != platform.VerifierInput {
+		if *snapshotFD < 3 || *reportFD < 3 || *snapshotFD == *reportFD || *path != platform.VerifierInput {
 			return errors.New("invalid save verification handles")
 		}
 		input := os.NewFile(uintptr(*snapshotFD), "verified save")

@@ -4,12 +4,12 @@
 
 [English](#english) · [Polski](#polski) · [Mods / Mody](#mods--mody) · [GameCores](https://github.com/Greywolf-Forge/Bonasus-Gamecores)
 
-| Bonasus 0.1.3-alpha | Download / Pobierz | Run / Uruchom |
+| Bonasus 0.1.4-alpha | Download / Pobierz | Run / Uruchom |
 | --- | --- | --- |
-| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.3-alpha/Bonasus-0.1.3-alpha-linux-x64.tar.gz) | `Bonasus` |
-| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.3-alpha/Bonasus-0.1.3-alpha-windows-x64.zip) | `Bonasus.exe` |
+| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/Bonasus-0.1.4-alpha-linux-x64.tar.gz) | `Bonasus` |
+| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/Bonasus-0.1.4-alpha-windows-x64.zip) | `Bonasus.exe` |
 
-[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.3-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.3-alpha/SHA256SUMS)
+[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.4-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/SHA256SUMS)
 
 ## English
 
@@ -89,10 +89,20 @@ mapę, turę i kroki potrzebne do odtworzenia błędu. Usuń prywatne dane z log
 | Rhye’s and Fall of Civilization | BTS 3.19 | RFC |
 | The Road to War | BTS 3.19 | RtW |
 | BULL + BUG | 1.2 + 4.4 | BULL |
+| BUFFY | 3.19.005 | BUFFY · offline |
+| Advanced Civ | 1.13 | 18 / 48 |
+| K-Mod | 1.46 | K-Mod |
+| Better BTS AI | 1.01 | 18 / 48 |
+| RevolutionDCM | 2.90 / 3.00 preview | r687 / r701 |
 | RFC Dawn of Civilization | 1.18.4 | Dawn of Civilization |
 | Rise of Mankind – A New Dawn | r1091, r1093 | A New Dawn |
 | Realism Invictus | 3.81, 4.0, 4.01 | RI 3.81 / RI 4.0 / RI 4.01 |
 | [Chronicles of Mankind](https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4) | 1.3.4 | CoM 1.3.4 |
+
+Choose **18 or 48 civilizations** in **Load a Mod** for Advanced Civ and
+Better BTS AI. Both libraries can stay installed. Resume a save with the
+variant you started with. BUFFY is for offline play without HoF or GOTM
+certification. Install the two RevolutionDCM versions in separate folders.
 
 Keep the original DLLs. Bonasus uses their contents to select a compatible
 GameCore. A New Dawn r1091 and r1093 share the same library.
@@ -100,11 +110,33 @@ For Chronicles of Mankind 1.3.4, use the linked installer instructions and
 your own 1.3.3 media. The installer writes a file identifying the rules.
 The 1.3.3 media lack some of the newer building models and icons.
 
+W menu **Wczytaj mod** wybierz **18 lub 48 cywilizacji** dla Advanced Civ
+i Better BTS AI. Możesz zachować obie biblioteki. Wznów zapis z tym samym
+wariantem. BUFFY służy do gry offline bez certyfikacji HoF i GOTM.
+Dwie wersje RevolutionDCM zainstaluj w osobnych katalogach.
+
 Zachowaj oryginalne pliki DLL. Bonasus dobiera GameCore na podstawie ich
 zawartości. Wersje r1091 i r1093 A New Dawn korzystają z tej samej biblioteki.
 W przypadku Chronicles of Mankind 1.3.4 kliknij nazwę moda w tabeli.
 Instalator korzysta z Twoich plików 1.3.3 i zapisuje oznaczenie wersji reguł.
 W plikach 1.3.3 brakuje części modeli i ikon nowych budynków.
+
+### Local GameCores / Własne GameCore
+
+Mod authors can [build a local GameCore](https://github.com/Greywolf-Forge/Bonasus-Gamecores/blob/gc-7/SDK/Build.md#lokalne-gamecore--local-gamecores)
+for a compatible K-Mod 1.46 or Better BTS AI 1.01 derivative. You can use
+the official player without registering the mod. Select the local build
+in **Load a Mod**. The library runs native code. Check who supplied it
+and verify the SHA-256 before accepting. With all required files installed,
+use `--offline` as the first option to skip online checks.
+
+Autorzy modów zgodnych z K-Mod 1.46 lub Better BTS AI 1.01 mogą
+[zbudować własny GameCore](https://github.com/Greywolf-Forge/Bonasus-Gamecores/blob/gc-7/SDK/Build.md#lokalne-gamecore--local-gamecores)
+i używać oficjalnego programu bez rejestracji moda. Wersję lokalną wybierz
+w menu **Wczytaj mod**. Biblioteka wykonuje kod natywny. Przed zatwierdzeniem
+sprawdź jej pochodzenie i sumę SHA-256. Po instalacji wszystkich potrzebnych
+plików możesz wyłączyć połączenia z katalogiem i sprawdzanie aktualizacji,
+podając `--offline` jako pierwszą opcję.
 
 ---
 

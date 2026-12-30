@@ -20,6 +20,9 @@ using byte = unsigned char;
 #include "FDataStreamBase.h"
 #include "stream.hpp"
 #include "CvRandom.h"
+#if __has_include("x5_adapter_methods.inc")
+#include "x5_adapter_methods.inc"
+#endif
 
 #if defined(X5_AND1091) != defined(X5_HOST_TAG_AND)
 #error "Use the matching SDK adapter compilation profile"

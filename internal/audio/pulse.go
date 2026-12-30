@@ -37,7 +37,7 @@ func PulseInventory(ctx context.Context, address string) (*Devices, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	name, server := C.CString("BonasusX5 voice device inventory"), C.CString(address)
+	name, server := C.CString("Bonasus"), C.CString(address)
 	defer C.free(unsafe.Pointer(name))
 	defer C.free(unsafe.Pointer(server))
 	loop := C.pa_mainloop_new()

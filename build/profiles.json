@@ -63,6 +63,128 @@
     },
     "tagged": false
   },
+  "buffy005": {
+    "tag": "gc-7",
+    "source": "0594b7a0622e7f192e5dc634f15ddb62df8695f751ca8f1cd283588312142f1e",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "bffa9a40a129aa057dc4622e05d1abe49d05a91435e6adada03adc64f38fb9fe",
+    "features": {
+      "linux": [
+        "_BUFFY",
+        "_MOD_GWARM",
+        "_MOD_SENTRY"
+      ],
+      "windows": [
+        "_BUFFY",
+        "_MOD_GWARM",
+        "_MOD_SENTRY"
+      ]
+    },
+    "tagged": false
+  },
+  "adv113": {
+    "tag": "gc-7",
+    "source": "c210c59b18d5ccd011f449835cb45b659a4d6139e91dbfd83abf861a7af20386",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "845ad44523e886bdb53e235bf9cfe9a7387e32af84d623f7a342fa4503704b85",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "adv113wide": {
+    "tag": "gc-7",
+    "source": "24ee229329e264c2f794f6b4c69356327c40b32d909413a45449220af7378e1e",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "cd6a64ad8ab8e1e274ae2e5b63f04036c47a71162a9b6edff2e5a167dcee7572",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "kmod146": {
+    "tag": "gc-7",
+    "source": "830484a34b4785b006afaf881da8c06e1297408eace8605a0bfcf9f6b8bb77b7",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "bf7c08eacbc87724ce496e1e4287087700d719527873a3c97463fe8296b64c03",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "bbai101": {
+    "tag": "gc-7",
+    "source": "8e1071a74e74dd289b4907c7bfaebf2a2d0b8f392137284a6df802c8412bf137",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "2d5e060e8ab9910319d9504e01142b2dda21ac52dcf2bae3e97e5213f07d71e3",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "bbai101wide": {
+    "tag": "gc-7",
+    "source": "baf55d9dafc62eee7e7de5adfd100ff0ca2e83bf9960052717b2043f5a291a2e",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "5005110fe5268adf44d404574965daeb08679884d7feedfa238685a739d6ed29",
+    "features": {
+      "linux": [],
+      "windows": []
+    },
+    "tagged": false
+  },
+  "revdcm290": {
+    "tag": "gc-7",
+    "source": "5fdcfb3b46e8422cc92746ec5972245336f00e60b348243b0ee2216026677a30",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "b8ea0e353eb362b1adedadd09afe07e4ab79bb29bb537d2c7bd3e1aef197269c",
+    "features": {
+      "linux": [
+        "_MOD_SENTRY",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER"
+      ],
+      "windows": [
+        "_MOD_SENTRY",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER"
+      ]
+    },
+    "tagged": false
+  },
+  "revdcm300": {
+    "tag": "gc-7",
+    "source": "1db72674d9f81f5e9c5973aa30fe151495c5012bddd615bcf2c3150ee389be3d",
+    "entries": "ccb03d2a80810481366a2d1d954051dd855a6f72f23742d38ce71f0050982c0b",
+    "windows": "e528103aa2d01b3a9365897e5865dd660eea34e70aadd75865d7771e91d8af62",
+    "features": {
+      "linux": [
+        "KMOD_PATH_FINDER",
+        "_MOD_SENTRY",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER"
+      ],
+      "windows": [
+        "KMOD_PATH_FINDER",
+        "_MOD_SENTRY",
+        "_MOD_FRACTRADE",
+        "_MOD_GOVWORKERS",
+        "_MOD_GWARM",
+        "_MOD_SHAM_SPOILER"
+      ]
+    },
+    "tagged": false
+  },
   "doc328824c5": {
     "tag": "gc-2",
     "source": "f78b73ee0eb7af1013cde68bf1a0e918ef67330505f4054a28514f1685ba0a34",

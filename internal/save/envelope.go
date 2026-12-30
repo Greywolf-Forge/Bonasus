@@ -63,16 +63,27 @@ func ReadHeader(snapshot []byte) (Header, error) {
 	return c.header()
 }
 
+func ValidVersion(version uint32, mod bool) bool {
+	return version > 0 && version <= math.MaxInt32 && (mod || version >= 300 && version < 400)
+}
+
+func (h Header) CheckSDKVersion(version int32) error {
+	if version <= 0 || h.Version != uint32(version) && (!ValidVersion(h.Version, false) || !ValidVersion(uint32(version), false)) {
+		return fmt.Errorf("save version %d does not match the mounted SDK SAVE_VERSION %d", h.Version, version)
+	}
+	return nil
+}
+
 func (c *cursor) header() (Header, error) {
 	var h Header
 	h.Version = c.word()
 	if c.err != nil {
 		return Header{}, c.err
 	}
-	if h.Version < 300 || h.Version >= 400 {
+	h.RequiredMod = c.field()
+	if !ValidVersion(h.Version, len(h.RequiredMod) > 0) {
 		return Header{}, fmt.Errorf("unsupported BTS save version %d", h.Version)
 	}
-	h.RequiredMod = c.field()
 	h.ModDigest = c.field()
 	h.ChecksumWord = c.word()
 	for i := range h.LockFields {

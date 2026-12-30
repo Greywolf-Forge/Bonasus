@@ -1,6 +1,8 @@
 package save
 
 import (
+	"bonasusx5/internal/playwatch"
+
 	"compress/zlib"
 	"crypto/md5"
 	"encoding/binary"
@@ -86,7 +88,7 @@ func (c *worldChunks) Write(b []byte) (int, error) {
 }
 
 func Encode(out io.Writer, e *Envelope, contribution []byte) error {
-	if out == nil || e == nil || e.Version < 300 || e.Version >= 400 || len(e.InitCore) == 0 || len(e.World) == 0 {
+	if out == nil || e == nil || !ValidVersion(e.Version, len(e.RequiredMod) > 0) || len(e.InitCore) == 0 || len(e.World) == 0 {
 		return errors.New("invalid BTS save inputs")
 	}
 	if len(contribution) == 0 || len(contribution) > len(e.InitCore) {
@@ -161,6 +163,7 @@ func captureWriter(capture func() (*Envelope, []byte, error)) func(io.Writer) er
 			return err
 		}
 		defer clear(checksum)
+		defer playwatch.File.Enter(playwatch.SaveWrite).Leave()
 		return Encode(w, envelope, checksum)
 	}
 }

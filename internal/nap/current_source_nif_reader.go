@@ -43,7 +43,7 @@ func (r *currentSourceNIFReader) read(a *CurrentAssets, file io.Reader, size int
 	if err := r.stream.clearSourceFooter(); err != nil {
 		return r.hold(err)
 	}
-	data, err := io.ReadAll(file)
+	data, err := readSourceFile(file, size)
 	if err != nil {
 		return r.hold(err)
 	}

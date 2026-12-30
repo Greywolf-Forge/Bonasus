@@ -83,6 +83,7 @@ func (h *services) convertPostDefines(p gamecore.Provider) (map[string]DefineRef
 }
 
 func (h *services) checkActionInputs(p gamecore.Provider, preMenu bool) error {
+	h.actionExtensions = p.ActionExtensions()
 	if (C.x5_actions_pre_menu_v1() != 0) != preMenu {
 		return nil
 	}
@@ -113,7 +114,7 @@ func (h *services) checkActionInputs(p gamecore.Provider, preMenu bool) error {
 		digest := sha256.New()
 		for _, file := range files {
 			var c xmlhost.Cursor
-			if e := c.LoadWithCodePage(h.catalog, file, h.codePage); e != nil {
+			if e := c.LoadInfo(h.catalog, file, h.codePage, h.actionExtensions); e != nil {
 				return e
 			}
 			if !c.Locate("Civ4" + s.record + "s/" + s.record + "s/" + s.record) {
@@ -176,7 +177,7 @@ func (h *services) checkActionInputs(p gamecore.Provider, preMenu bool) error {
 
 func readPostMenuGlobals(p gamecore.Provider, h *services) (r PostMenuResult, err error) {
 
-	if h.campaignCache != "" {
+	if h.campaignCache != "" || p.InitBeforeActions() {
 		if err = h.prepareInitCores(p); err != nil {
 			return r, err
 		}

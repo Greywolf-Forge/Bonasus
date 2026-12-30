@@ -37,15 +37,19 @@ public:
 #undef X5_STRING
     char *ReadString() override {unsupported();return nullptr;}
     wchar_t *ReadWideString() override {unsupported();return nullptr;}
+#ifndef X5_STREAM_WRITE
+#define X5_STREAM_WRITE Write
+#endif
 #define X5_NUMERIC(T) \
     void Read(T *p) override {values(p,1,0);} \
     void Read(int n,T p[]) override {values(p,n,0);} \
-    void Write(T v) override {values(&v,1,1);} \
-    void Write(int n,const T p[]) override {values(p,n,1);}
+    void X5_STREAM_WRITE(T v) override {values(&v,1,1);} \
+    void X5_STREAM_WRITE(int n,const T p[]) override {values(p,n,1);}
     X5_NUMERIC(char) X5_NUMERIC(unsigned char) X5_NUMERIC(bool)
     X5_NUMERIC(short) X5_NUMERIC(unsigned short)
     X5_NUMERIC(int) X5_NUMERIC(unsigned) X5_NUMERIC(float) X5_NUMERIC(double)
 #undef X5_NUMERIC
+#undef X5_STREAM_WRITE
 #ifdef X5_AND1091
 
     template<class T> void longs(T *data, int count, bool writing) {

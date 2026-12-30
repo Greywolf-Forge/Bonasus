@@ -2,6 +2,10 @@
 
 #include "info_bridge.hpp"
 #include "xml_context.hpp"
+#include "globals/menu_stages.inc"
+#ifdef X5_RETAINED_XML_LOADER
+void x5_load_session_menu(void *module, void *base, CvGlobals *gc);
+#endif
 #include <cstdio>
 using namespace x5info;
 
@@ -159,7 +163,11 @@ extern "C" int x5_load_pre_menu_v1(void *module,void *base,x5_pre_menu *out,x5_f
         if (count.human || count.ai) throw std::runtime_error("retained SDK playable civilization counters");
         if (!terrains(gc).empty() || !techs(gc).empty())
             throw std::runtime_error("SDK pre-menu Info arrays already populated");
+#ifdef X5_RETAINED_XML_LOADER
+        x5_load_session_menu(module,base,gc);
+#else
         load_family(module,base,"_ZN16CvXMLLoadUtility18LoadPreMenuGlobalsEv");
+#endif
         scope.check();
         auto civs=symbol<std::vector<CvCivilizationInfo*>&(*)(CvGlobals*)>(module,base,"_ZN9CvGlobals19getCivilizationInfoEv");
         auto human=symbol<bool(*)(const CvCivilizationInfo*)>(module,base,"_ZNK18CvCivilizationInfo10isPlayableEv");

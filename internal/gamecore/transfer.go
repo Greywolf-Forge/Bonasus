@@ -16,7 +16,6 @@ import (
 	"os"
 	"runtime"
 	"runtime/cgo"
-	"slices"
 	"unsafe"
 
 	"bonasusx5/internal/platform"
@@ -100,6 +99,13 @@ func CheckMenuRules(rules, native string) error {
 	return checkAdapter(identifyRules(rules))
 }
 
+func (s Selection) CheckMenu() error {
+	if s.Authored() {
+		return s.checkAuthor()
+	}
+	return CheckMenuRules(s.Rules, s.Native)
+}
+
 func checkRules(rules, native string, op operation, preflight bool) error {
 	pair := identifyRules(rules)
 	allowed := pair.operations&op != 0
@@ -158,7 +164,38 @@ func CampaignProvider(rules string) (ProviderOpener, error) {
 	}, nil
 }
 
-func withPinnedProvider(path string, use func(Provider) error, pins ...string) (result ProviderEvidence, err error) {
+func (s Selection) Campaign() (ProviderOpener, error) {
+	if !s.Authored() {
+		return CampaignProvider(s.Rules)
+	}
+	if err := s.checkAuthor(); err != nil {
+		return nil, err
+	}
+	return func(path string, use func(Provider) error) (ProviderEvidence, error) {
+		return withAdmittedProvider(path, use, func(digest string) (string, error) {
+			if path != s.Native || digest != s.local.pkg.Image {
+				return "", fmt.Errorf("file differs from approved local GameCore %s", s.local.Key())
+			}
+			if err := s.checkAuthor(); err != nil {
+				return "", err
+			}
+			return s.local.pair.image, nil
+		})
+	}, nil
+}
+
+func withPinnedProvider(path string, use func(Provider) error, pins ...string) (ProviderEvidence, error) {
+	return withAdmittedProvider(path, use, func(digest string) (string, error) {
+		for _, pin := range pins {
+			if ApprovedImage(pin, path, digest) {
+				return pin, nil
+			}
+		}
+		return "", fmt.Errorf("unqualified GameCore SHA-256 %s", digest)
+	})
+}
+
+func withAdmittedProvider(path string, use func(Provider) error, admit func(string) (string, error)) (result ProviderEvidence, err error) {
 	result.Terminal = TerminalNotStarted
 	if use == nil {
 		return result, errors.New("missing provider client")
@@ -179,9 +216,9 @@ func withPinnedProvider(path string, use func(Provider) error, pins ...string) (
 	if err != nil {
 		return result, err
 	}
-	index := slices.IndexFunc(pins, func(pin string) bool { return ApprovedImage(pin, path, result.SHA256Before) })
-	if index < 0 {
-		return result, fmt.Errorf("unqualified GameCore SHA-256 %s", result.SHA256Before)
+	contract, err := admit(result.SHA256Before)
+	if err != nil {
+		return result, err
 	}
 	defer func() {
 		after, hashErr := hashFile(f)
@@ -197,7 +234,7 @@ func withPinnedProvider(path string, use func(Provider) error, pins ...string) (
 	}()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if err = bindAdapter((Provider{ImageSHA256: pins[index]}).profile()); err != nil {
+	if err = bindAdapter((Provider{ImageSHA256: contract}).profile()); err != nil {
 		return result, err
 	}
 	var diag [512]C.char
@@ -219,7 +256,7 @@ func withPinnedProvider(path string, use func(Provider) error, pins ...string) (
 		return result, err
 	}
 	result.Provider = Mapping{Path: actual, DeviceMajor: uint64(mapped.major), DeviceMinor: uint64(mapped.minor), Inode: uint64(mapped.inode)}
-	return result, use(Provider{ImageSHA256: result.SHA256Before, contract: pins[index], Handle: C.x5_v1_handle(core), Base: C.x5_v1_base(core), core: unsafe.Pointer(core), identity: new(byte)})
+	return result, use(Provider{ImageSHA256: result.SHA256Before, contract: contract, Handle: C.x5_v1_handle(core), Base: C.x5_v1_base(core), core: unsafe.Pointer(core), identity: new(byte)})
 }
 
 func TransferRandom(path string, input io.Reader, output io.Writer) (result Observation, err error) {

@@ -21,7 +21,13 @@ type HUDMessage struct {
 type hudState struct {
 	log                *TurnLog
 	force              bool
+	clearEvents        bool
 	pending, published []HUDMessage
+}
+
+func (s *hudState) clearEventMessages() {
+	s.published = nil
+	s.clearEvents = true
 }
 
 //export x5_hud_target
@@ -174,6 +180,8 @@ func x5_hud_control(token C.uintptr_t, op, flag C.int) C.int {
 		if err := h.flushHUD(); err != nil {
 			h.fail(err)
 		}
+	case C.X5_HUD_CLEAR_EVENTS:
+		h.hud.clearEventMessages()
 	}
 	return 0
 }

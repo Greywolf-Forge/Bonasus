@@ -19,7 +19,8 @@ enum {
   X5_HUD_FLUSH,
   X5_HUD_DIRTY_LOG,
   X5_HUD_TOGGLE_LOG,
-  X5_HUD_SHOW_LOG
+  X5_HUD_SHOW_LOG,
+  X5_HUD_CLEAR_EVENTS
 };
 typedef struct {
   int32_t recipient, force, turn, length, type, color, x, y, offscreen,

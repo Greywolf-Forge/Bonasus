@@ -281,7 +281,7 @@ func (a *CurrentAssets) loadKFMFile(f *currentKFMAcquisition) error {
 	}
 
 	f.phase = "KFM: retain file data"
-	l.data, err = io.ReadAll(reader)
+	l.data, err = readSourceFile(reader, opened.Size)
 	if err != nil {
 		return err
 	}

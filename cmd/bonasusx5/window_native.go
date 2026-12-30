@@ -114,8 +114,12 @@ func presentationProject(cfg window.Config) (string, error) {
 	if (cfg.ViewportWidth != 0) != (cfg.ViewportHeight != 0) || cfg.ViewportWidth < 0 || cfg.ViewportHeight < 0 {
 		return "", errors.New("invalid presentation viewport size")
 	}
-	project := fmt.Sprintf("config_version=5\n[application]\nconfig/name=\"BonasusX5\"\nboot_splash/show_image=false\nboot_splash/bg_color=Color(0, 0, 0, 1)\nrun/main_scene=\"res://main.tscn\"\n[rendering]\nrenderer/rendering_method=%q\n", method)
-	project += "[display]\n"
+	userDir := "godot/app_userdata/BonasusX5"
+	if runtime.GOOS == "windows" {
+		userDir = "Godot/app_userdata/BonasusX5"
+	}
+	project := fmt.Sprintf("config_version=5\n[application]\nconfig/name=\"Bonasus\"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name=%q\nboot_splash/show_image=false\nboot_splash/bg_color=Color(0, 0, 0, 1)\nrun/main_scene=\"res://main.tscn\"\n[rendering]\nrenderer/rendering_method=%q\n", userDir, method)
+	project += "textures/streaming/enabled=false\n[display]\n"
 	if cfg.ViewportWidth > 0 {
 		project += fmt.Sprintf("window/size/viewport_width=%d\nwindow/size/viewport_height=%d\n", cfg.ViewportWidth, cfg.ViewportHeight)
 	}

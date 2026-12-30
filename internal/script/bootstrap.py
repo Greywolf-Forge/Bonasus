@@ -602,6 +602,25 @@ class _BoundMethod(_FunctionName):
         return obj if isinstance(obj, type) else type(obj)
 
 
+class _UnboundMethod(_FunctionName):
+    def __init__(self, func, owner):
+        super().__init__(func)
+        self.im_func = func
+        self.im_class = owner
+        self.im_self = None
+
+
+def _method_attribute(lookup, owner, name, *default):
+    value = lookup(owner, name, *default)
+    if lookup is builtins.getattr and isinstance(owner, type) and isinstance(value, types.FunctionType):
+        for cls in owner.__mro__:
+            if name in vars(cls):
+                if vars(cls)[name] is value:
+                    return _UnboundMethod(value, owner)
+                break
+    return _function_attributes(value)
+
+
 def _function_attributes(receiver):
     if isinstance(receiver, types.FunctionType):
         return _FunctionName(receiver)
@@ -636,6 +655,19 @@ class _LegacyAttributes(ast.NodeTransformer):
     def visit_Attribute(self, node):
         self.generic_visit(node)
         if node.attr in _FUNCTION_ATTRIBUTES:
+            field = node.value
+            if node.attr != 'func_name' and isinstance(node.ctx, ast.Load):
+                if isinstance(field, ast.Attribute):
+                    helper = ast.Name('_x5.method.attribute', ast.Load())
+                    get = ast.Name('_x5.getattr', ast.Load())
+                    node.value = ast.copy_location(ast.Call(helper, [get, field.value, ast.Constant(field.attr)], []), field)
+                    return node
+                if (isinstance(field, ast.Call) and isinstance(field.func, ast.Name)
+                        and field.func.id == 'getattr' and len(field.args) in (2, 3)
+                        and not field.keywords and not any(isinstance(v, ast.Starred) for v in field.args)):
+                    helper = ast.Name('_x5.method.attribute', ast.Load())
+                    node.value = ast.copy_location(ast.Call(helper, [field.func, *field.args], []), field)
+                    return node
             helper = ast.Name('_x5.function.attributes', ast.Load())
             node.value = ast.copy_location(ast.Call(helper, [node.value], []), node.value)
         elif node.attr == 'next' and isinstance(node.ctx, ast.Load):
@@ -1711,7 +1743,7 @@ def _translate(names, origin, source):
             bindings.extend(('_x5.order', '_x5.comparison.operand'))
         if attributes:
             tree = _LegacyAttributes().visit(tree)
-            bindings.extend(('_x5.class.slots', '_x5.iterator.next',
+            bindings.extend(('_x5.class.slots', '_x5.iterator.next', '_x5.method.attribute', '_x5.getattr',
                              '_x5.function.attributes', '_x5.dict.attribute'))
         if indexing:
             tree = _ExceptionIndexes().visit(tree)
@@ -1737,6 +1769,7 @@ def _runtime_helper(name):
         '_x5.order': _legacy_order, '_x5.comparison.operand': _ComparisonOperand,
         '_x5.class.slots': _asset_slots, '_x5.iterator.next': _iterator_next,
         '_x5.function.attributes': _function_attributes,
+        '_x5.method.attribute': _method_attribute, '_x5.getattr': builtins.getattr,
         '_x5.dict.attribute': _legacy_dict_attribute, '_x5.index': _exception_index,
         '_x5.div': _classic_div, '_x5.idiv': _inplace_div, '_x5.slice': slice,
         '_x5.unicode.literal': _Unicode,

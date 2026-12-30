@@ -18,6 +18,7 @@ import (
 	"bonasusx5/internal/gametext"
 	"bonasusx5/internal/gfc"
 	"bonasusx5/internal/nap"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/script"
 	"bonasusx5/internal/session"
@@ -112,6 +113,7 @@ func startPlayerApplication(w *window.Window, core string, c *assets.Catalog, cr
 	}
 	go func() {
 		defer close(a.done)
+		defer playwatch.Simulation.Enter(playwatch.Bootstrap).Leave()
 		defer func() {
 
 			a.detachWorld()
@@ -144,6 +146,7 @@ func startPlayerApplication(w *window.Window, core string, c *assets.Catalog, cr
 			return nil
 		}
 		_, a.err = script.WithApplication(core, c, conf, func(r *script.Runtime) error { return configurePlay(r, a.link) }, func(r *script.Runtime, p gamecore.Provider, t *gametext.Catalog) error {
+			playwatch.Simulation.Mark(playwatch.Idle)
 			if e := session.SetApplicationMenu(p, direct == nil); e != nil {
 				return e
 			}
@@ -314,6 +317,11 @@ func (a *menuApplication) showScript(w *window.Window, profile, server string, o
 }
 
 func (a *menuApplication) show(w *window.Window, profile, server string, startup bool, screen menuScreen) (err error) {
+	phase := playwatch.Menu
+	if startup {
+		phase = playwatch.Intro
+	}
+	defer playwatch.Screen.Enter(phase).Leave()
 	display, e := w.Display()
 	if e != nil {
 		return e
@@ -518,14 +526,18 @@ func (a *menuApplication) show(w *window.Window, profile, server string, startup
 				}
 				hideCursor = false
 				w.SetMovieAudio(a.link.movieAudio.Load())
+				scope := playwatch.Screen.Enter(playwatch.Studio)
 				req.result <- studio.Play(w)
+				scope.Leave()
 
 				last = time.Now()
 				tick.Reset(menuFramePeriod)
 				continue
 			}
 
+			scope := playwatch.Display.Enter(playwatch.MenuScene)
 			sceneErr := w.OpenMenuScene(req.path)
+			scope.Leave()
 			if sceneErr != nil {
 				w.CloseMenuScene()
 			} else {

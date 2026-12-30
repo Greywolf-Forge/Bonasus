@@ -1,4 +1,4 @@
-Bonasus 0.1.3-alpha  |  Linux x64 and experimental Windows x64
+Bonasus 0.1.4-alpha  |  Linux x64 and experimental Windows x64
 Greywolf Forge
 
 First launch
@@ -42,8 +42,29 @@ the catalogue has no compatible library. If the catalogue is unreachable,
 try again or use a locally installed GameCore. You can switch back to an
 older library after updating. Confirm the selected mod with OK.
 
+For Advanced Civ and Better BTS AI, select the 18 or 48 civilization
+version in Load a Mod. The installed versions can coexist. Resume each
+save with its original variant. If you copy a library into Assets by
+hand, match the variant of the original DLL. Use separate folders for
+the two RevolutionDCM releases. BUFFY is for offline play and has no
+Hall of Fame or Game of the Month certification.
+
+A mod can also include a local GameCore for a compatible built-in
+adapter. Select the local version in Load a Mod. A GameCore runs native
+code. Check the author and SHA-256 before accepting it. After an update
+you may need to approve the new file and check save compatibility.
+To skip online checks, start Bonasus with --offline as the first option.
+Install the required libraries beforehand. Mod author instructions
+https://github.com/Greywolf-Forge/Bonasus-Gamecores/blob/gc-7/SDK/Build.md
+
 Profiles in this alpha
 
+  BUFFY 3.19.005                     BUFFY-3.19.005
+  Advanced Civ 1.13                   AdvCiv
+  K-Mod 1.46                          K-Mod
+  Better BTS AI 1.01                  Better BTS AI
+  RevolutionDCM 2.90                  RevolutionDCM
+  RevolutionDCM 3.00 preview r701      RevolutionDCM 3.00
   Standalone BUG 4.4                  BTS 3.19 GameCore
   BULL 1.2 with BUG 4.4               BUG Mod 4.4
   RFC Dawn of Civilization 1.18.4     RFC Dawn of Civilization
@@ -94,6 +115,14 @@ The session log is ~/.local/state/BonasusX5/session-*/game.log.
 
 On Windows, look in Documents under BonasusX5\My Games\Beyond the Sword\Saves.
 Find logs in %LOCALAPPDATA%\BonasusX5\Logs.
+
+If the game window stops responding, check the latest Bonasus-*.log file
+in that folder. BonasusWatch entries show the time and stage of work.
+The win32 channel records how Windows sees the window. The window channel
+tracks the game's own progress. Review the log before sharing it. Include
+the full log from startup if possible.
+A delay can also be a long load. If the game resumes, include the wait time,
+your last action and the renderer in use (Vulkan or OpenGL).
 
 Getting help
 

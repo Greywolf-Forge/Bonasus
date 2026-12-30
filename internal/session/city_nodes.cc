@@ -33,7 +33,8 @@ extern "C" void* x5_city_list_find(void* store,int32_t owner,int32_t id) {
     return nullptr;
 }
 extern "C" void x5_city_list_remove(void* store,void* node) {
-    static_cast<List*>(store)->deleteNode(static_cast<Node*>(node));
+    auto *entry=static_cast<Node*>(node);
+    static_cast<List*>(store)->deleteNode(entry);
 }
 extern "C" void x5_city_node_id(void* node,int32_t* owner,int32_t* id) {
     auto& data=static_cast<Node*>(node)->m_data;

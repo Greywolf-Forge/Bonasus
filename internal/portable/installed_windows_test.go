@@ -17,6 +17,8 @@ func TestWindowsLauncherOptions(t *testing.T) {
 	for _, test := range []struct{ args, want []string }{
 		{nil, []string{"--renderer", "vulkan"}},
 		{[]string{"--check"}, []string{"--check"}},
+		{[]string{"--check", "--mod", "North", "--offline"}, []string{"--offline", "--check", "--mod", "North"}},
+		{[]string{"--offline", file}, []string{"--offline", "--renderer", "vulkan", "--load", path}},
 		{[]string{"--mod", "Test", "--check"}, []string{"--check", "--mod", "Test"}},
 		{[]string{file}, []string{"--renderer", "vulkan", "--load", path}},
 		{[]string{"--mod", "Realism Invictus", "--renderer=opengl", file},

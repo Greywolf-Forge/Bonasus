@@ -16,6 +16,15 @@ import (
 	"testing"
 )
 
+func TestPortableOffline(t *testing.T) {
+	for _, args := range [][]string{{"--offline"}, {"--check", "--offline", "--mod", "Example"}} {
+		o, err := parse(args, io.Discard)
+		if err != nil || !o.offline {
+			t.Fatal(args, err)
+		}
+	}
+}
+
 func TestPortableGameRenderer(t *testing.T) {
 	for _, tt := range []struct {
 		args []string
@@ -220,5 +229,14 @@ func TestPortableRoot(t *testing.T) {
 		if _, err = parse(args, io.Discard); err == nil {
 			t.Fatalf("ambiguous request: %q", args)
 		}
+	}
+}
+
+func TestExecutablePayload(t *testing.T) {
+	if mode, prepare := entryMode("bonasus"); mode != 0500 || prepare == nil {
+		t.Fatal("missing host permissions or interpreter")
+	}
+	if mode, prepare := entryMode("bonasusx5"); mode != 0400 || prepare != nil {
+		t.Fatal("obsolete payload should be inert")
 	}
 }

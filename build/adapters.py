@@ -106,22 +106,35 @@ def export_table(objects, profile, build, windows, nm):
     return entries
 
 
+def adapter_options(args, name, source):
+    windows = args.target == "windows"
+    abi = BASE / "abi" / name
+    headers = args.work / "sdk" / name
+    flags = ["-std=c++17", "-O1", "-g0", "-fmax-errors=6", "-Wno-template-body",
+             "-Wno-deprecated-declarations", "-DX5_SHARED_SDK_SCOPE=1", "-DFINAL_RELEASE=1",
+             "-D_USRDLL", "-DNDEBUG",
+             f"-ffile-prefix-map={ROOT}=.", f"-ffile-prefix-map={args.work}=build",
+             f"-ffile-prefix-map={args.pybind}=pybind11", f"-ffile-prefix-map={args.pyinclude}=python"]
+    flags += ["-Wa,-mbig-obj"] if windows else ["-pthread", "-fPIC", "-fno-gnu-unique"]
+    if source == ROOT / "internal/gamecore/image_windows.cpp":
+        return flags
+    flags += ["-isystem", headers, f"-I{abi / args.target}", f"-I{abi}", f"-I{args.pybind}", f"-I{args.pyinclude}"]
+    if (headers / "CvInfo_All.h").is_file():
+        flags.extend(["-include", "CvInfos.h"])
+    flags += ["-D" + key for key in PROFILES[name]["features"][args.target]]
+    if source.name == "reader.cpp":
+        flags.append(f"-I{ROOT}/internal/gamecore")
+    if (abi / "save").is_dir() and source.name in ("saved_game.cc", "saved_map.cc", "saved_team.cc", "saved_player.cc"):
+        flags.append("-DX5_SDK_SAVE_SCHEMA=1")
+    return flags
+
+
 def adapter(args, name):
     windows = args.target == "windows"
     build = args.work / "objects" / name
     build.mkdir(parents=True, exist_ok=True)
-    abi = BASE / "abi" / name
-    headers = args.work / "sdk" / name
     compiler = shlex.split(os.environ.get("CXX", args.cross + "g++"))
-    flags = ["-std=c++17", "-O1", "-g0", "-fmax-errors=6", "-Wno-template-body",
-             "-Wno-deprecated-declarations", "-DX5_SHARED_SDK_SCOPE=1", "-DFINAL_RELEASE=1",
-             "-D_USRDLL", "-DNDEBUG", "-isystem", headers, f"-I{abi / args.target}", f"-I{abi}",
-             f"-I{args.pybind}", f"-I{args.pyinclude}",
-             f"-ffile-prefix-map={ROOT}=.", f"-ffile-prefix-map={args.work}=build",
-             f"-ffile-prefix-map={args.pybind}=pybind11", f"-ffile-prefix-map={args.pyinclude}=python"]
-    flags += ["-Wa,-mbig-obj"] if windows else ["-pthread", "-fPIC", "-fno-gnu-unique"]
     spec = PROFILES[name]
-    flags += ["-D" + key for key in spec["features"][args.target]]
     inputs = [p for p, extra in sources() if not extra or spec["tagged"]]
     if windows:
         inputs.append(ROOT / "internal/gamecore/image_windows.cpp")
@@ -130,12 +143,8 @@ def adapter(args, name):
 
     def compile_one(source):
         obj = build / f"{source.parent.name}-{source.stem}.o"
-        extra = []
-        if source.name == "reader.cpp":
-            extra = [f"-I{ROOT}/internal/gamecore"]
-        if (abi / "save").is_dir() and source.name in ("saved_game.cc", "saved_map.cc", "saved_team.cc", "saved_player.cc"):
-            extra.append("-DX5_SDK_SAVE_SCHEMA=1")
-        subprocess.run([*compiler, *flags, *extra, "-o", obj, "-c", source.name],
+        flags = adapter_options(args, name, source)
+        subprocess.run([*compiler, *flags, "-o", obj, "-c", source.name],
                        cwd=source.parent, check=True)
         return obj
 

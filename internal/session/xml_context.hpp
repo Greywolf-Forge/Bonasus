@@ -7,19 +7,18 @@ enum class Contract { GlobalText, GlobalDefines, GlobalTypes, BasicInfos, Option
 
 
 
-class ReadScope {
-    inline static thread_local ReadScope *active_{};
-    x5abi::SDKScope sdk_;
+class ReadContext {
+    inline static thread_local ReadContext *active_{};
     const char *first_error_{};
     Contract contract_;
 public:
-    explicit ReadScope(Contract value) : contract_(value) {
+    explicit ReadContext(Contract value) : contract_(value) {
         if (active_) throw std::runtime_error("nested SDK XML read");
         active_=this;
     }
-    ~ReadScope() {active_=nullptr;}
-    ReadScope(const ReadScope&)=delete;
-    ReadScope& operator=(const ReadScope&)=delete;
+    ~ReadContext() {active_=nullptr;}
+    ReadContext(const ReadContext&)=delete;
+    ReadContext& operator=(const ReadContext&)=delete;
     static bool allows(Contract contract) noexcept {
         return active_ && active_->contract_==contract;
     }
@@ -30,5 +29,10 @@ public:
     void check() const {
         if (first_error_) throw std::runtime_error(first_error_);
     }
+};
+class ReadScope final : public ReadContext {
+    x5abi::SDKScope sdk_;
+public:
+    using ReadContext::ReadContext;
 };
 }

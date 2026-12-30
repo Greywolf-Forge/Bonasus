@@ -78,6 +78,9 @@ func checkUpdates(w *window.Window, page window.ChoicePage, title string, labels
 	page.Ready, page.PointedRow, page.Mapped = nil, nil, nil
 	page.Title = title
 	d := updateDialog{w.Choose, page, labels.Cancel, labels.ui}
+	if hostenv.Offline() {
+		return d.message("Bonasus", d.ui.Text("CORE_OFFLINE_MODE"))
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return d.failure(err)

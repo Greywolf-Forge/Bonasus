@@ -11,7 +11,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math"
 	"slices"
 	"unsafe"
@@ -65,15 +64,12 @@ func (h *services) waveModels(shape int) ([]string, error) {
 	var paths []string
 	for i := 1; ; i++ {
 		path := fmt.Sprintf("Art/Terrain/waves/CoastWave%d_%02d.nif", shape, i)
-		r, _, err := h.catalog.Open(path)
-		if errors.Is(err, fs.ErrNotExist) {
-			break
-		}
+		found, err := h.catalog.MountedAssetExists(path)
 		if err != nil {
 			return nil, err
 		}
-		if err = r.Close(); err != nil {
-			return nil, err
+		if !found {
+			break
 		}
 		paths = append(paths, path)
 	}

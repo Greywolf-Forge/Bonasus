@@ -40,7 +40,7 @@ func ChangeStamp(file *os.File, info os.FileInfo) (int64, error) {
 }
 func RunReport(cmd *exec.Cmd, report *os.File) error {
 	cmd.ExtraFiles = append(cmd.ExtraFiles, report)
-	cmd.Args = append(cmd.Args, "--report-fd", "4")
+	cmd.Args = append(cmd.Args, "--report-fd", fmt.Sprint(2+len(cmd.ExtraFiles)))
 	return cmd.Run()
 }
 

@@ -45,6 +45,7 @@ type Profile struct {
 	CRTProcess       *CRTProcessInput
 	XMLTrace         io.Writer
 	CampaignCache    string
+	LocalCampaign    *gamecore.Selection
 }
 
 type BootstrapResult struct {
@@ -94,7 +95,9 @@ func withStartup(path string, catalog *assets.Catalog, profile Profile, start fu
 	}
 	var open gamecore.ProviderOpener
 	var e error
-	if profile.CampaignCache != "" {
+	if profile.LocalCampaign != nil {
+		path, open, e = localCampaignProvider(catalog, profile.LocalCampaign)
+	} else if profile.CampaignCache != "" {
 		_, rules, image, err := gamecore.MountedFiles(catalog)
 		if err != nil {
 			return r, err
@@ -319,21 +322,41 @@ func (r *BootstrapResult) load(p gamecore.Provider, host *services, profile Prof
 }
 
 func CheckApplicationRules(c *assets.Catalog) error {
-	src, rules, native, err := gamecore.MountedFiles(c)
+	s, err := gamecore.Resolve(c)
 	if err != nil {
 		return err
 	}
-	if err = gamecore.CheckMenuRules(rules, native); err != nil {
+	if err = s.CheckMenu(); err != nil {
+		src := s.Source
 		return fmt.Errorf("%s/Assets/%s beside %s: %w", src.Layer, assets.NativeGameCoreName, src.Path, err)
 	}
 	return nil
 }
 
-func mountedProvider(c *assets.Catalog, fallback string, dataOnly, preflight bool) (string, gamecore.ProviderOpener, error) {
-	src, rules, native, err := gamecore.MountedFiles(c)
+func localCampaignProvider(c *assets.Catalog, selected *gamecore.Selection) (string, gamecore.ProviderOpener, error) {
+	if selected == nil || !selected.Authored() || !filepath.IsAbs(os.Getenv("X5_CAMPAIGN_DIR")) {
+		return "", nil, errors.New("local GameCore requires a private campaign")
+	}
+	current, err := gamecore.Resolve(c)
 	if err != nil {
 		return "", nil, err
 	}
+	if !current.Authored() || selected.Native != current.Native || selected.SaveKey != current.SaveKey {
+		return "", nil, errors.New("local GameCore changed since campaign startup")
+	}
+	open, err := current.Campaign()
+	return current.Native, open, err
+}
+
+func mountedProvider(c *assets.Catalog, fallback string, dataOnly, preflight bool) (string, gamecore.ProviderOpener, error) {
+	s, err := gamecore.Resolve(c)
+	if err != nil {
+		return "", nil, err
+	}
+	if s.Authored() {
+		return "", nil, errors.New("local GameCore is only available to its private campaign")
+	}
+	src, rules, native := s.Source, s.Rules, s.Native
 	if err = gamecore.CheckRules(rules, native, dataOnly, preflight); err != nil {
 		return "", nil, fmt.Errorf("%s/Assets/%s beside %s: %w", src.Layer, assets.NativeGameCoreName, src.Path, err)
 	}

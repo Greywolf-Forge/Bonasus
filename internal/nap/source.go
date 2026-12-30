@@ -2,6 +2,7 @@ package nap
 
 import (
 	"bonasusx5/internal/assets"
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -47,8 +48,17 @@ func sourceBytes(c *assets.Catalog, name string) ([]byte, AssetRef, error) {
 	return sourceBytesFromReader(f, src)
 }
 
+func readSourceFile(r io.Reader, size int64) ([]byte, error) {
+	if size < bytes.MinRead || size > 8<<20 {
+		return io.ReadAll(r)
+	}
+	b := bytes.NewBuffer(make([]byte, 0, int(size)+bytes.MinRead))
+	_, err := b.ReadFrom(r)
+	return b.Bytes(), err
+}
+
 func sourceBytesFromReader(f io.ReadCloser, src assets.Source) ([]byte, AssetRef, error) {
-	data, err := io.ReadAll(f)
+	data, err := readSourceFile(f, src.Size)
 	if err = errors.Join(err, f.Close()); err != nil {
 		return nil, AssetRef{}, err
 	}

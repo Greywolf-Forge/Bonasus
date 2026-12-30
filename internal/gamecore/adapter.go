@@ -88,6 +88,15 @@ func checkAdapter(pair rulesPair) error {
 	return f.Close()
 }
 
+func localAdapterPin(pair rulesPair) (string, error) {
+	f, _, err := openAdapter(pair)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return hashFile(f)
+}
+
 func bindAdapter(pair rulesPair) error {
 	resident.Lock()
 	defer resident.Unlock()

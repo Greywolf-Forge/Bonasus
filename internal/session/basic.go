@@ -43,10 +43,14 @@ func (c *xmlCursor) locate(path string) C.int {
 	if !c.owner.admittingInfos {
 		return 1
 	}
+	builds := path == "Civ4BuildInfos/BuildInfos/BuildInfo"
+	if builds {
+		c.Cursor.UseElementRows("FeatureStructs")
+	}
 
 	for row := c.Cursor; ; {
 		if !row.IsComment() {
-			if path == "Civ4BuildInfos/BuildInfos/BuildInfo" {
+			if builds {
 				if err := c.owner.validateFeatureStructs(row); err != nil {
 					c.owner.fail(err)
 					return 0
@@ -80,15 +84,14 @@ func (host *services) validateFeatureStructs(row xmlhost.Cursor) error {
 		return nil
 	}
 	remaining := row.NumChildren()
-	if !row.ChildByTag("FeatureStruct") {
+	if remaining != row.ChildrenByTag("FeatureStruct") {
+		return errors.New("unexpected element in SDK FeatureStructs")
+	}
+	if !row.Child() {
 		return nil
 	}
-	for remaining > 0 {
-		remaining--
+	for {
 		tag := row
-		if tag.IsComment() {
-			return errors.New("comment among positional SDK FeatureStruct rows")
-		}
 		if !tag.ChildByTag("FeatureType") {
 			return errors.New("missing FeatureType in SDK FeatureStruct")
 		}

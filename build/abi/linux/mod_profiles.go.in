@@ -5,48 +5,135 @@ func init() {
         retail: "5e4711f089ba07ae769ca8eb517596086d29b3204b293a243f4b4226b7d01abc", image: "ee19831af721a7fec361681e7466f2465a7b82eebd5de5972262adb7994c0d02",
         adapter: "bull182", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{47, "85323711f44404513da0d4809d7c89bf31d6842819eb88b6c7b8923714bb8ebc"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
     })
     ports = append(ports, rulesPair{
         retail: "328824c5b879a9b130560df38e1e1af152fa65a0fabdcf7452bbdfddb72ced85", image: "daf8b0dc27ec08f42ec09e514db1aed457a322c3e2f40626bb66c76d6dbb3ebe",
         adapter: "doc328824c5", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{55, "69146c2a3ff220be8110c50f0864db20527b9fe2bdff71de9b3be1c26dd5d458"}, {64, "6239b1be7b8c7b3c57520637ad10315ca880c4506c45e197b303e0b82b9c8945"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
     })
     ports = append(ports, rulesPair{
         retail: "6e98b61c916c1e09bf5b0e7c9f2b4daa0a5391623e0b3ddab4435f131e79118a", image: "fff9cf7f88b5384aa31c537f740b7d28c5c3167214e2dacd0b74e85d0617879d",
         adapter: "ri5563", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{52, "86565aacdba5685522153aa27bb6ba11feb0a8da941590ee90c964d07be3e785"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {21, "223f3404c8b099fab7a76a71ea5c39837a2402e8426807a8acd1d913a7bf0fe8"}},
     })
     ports = append(ports, rulesPair{
         retail: "7619afc7fc882fe168c620f055a5f478c20b4e58ba72fa4e5168ba9afc6b53bf", image: "b32f15fc7b3be21dca23f5ec3b0680861d9b7b0078b99cfec527d68e22fdba43",
         adapter: "ri5681", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{56, "62834baa963bb7da82f0b7b4f46028fe19392561085f171310f8e84256f5bfc1"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {21, "223f3404c8b099fab7a76a71ea5c39837a2402e8426807a8acd1d913a7bf0fe8"}},
     })
     ports = append(ports, rulesPair{
         retail: "8a80cceb348c99e9d6599aec6dcbd6bec90417182c62fdfc8b0d1d2dff46f42a", image: "2d1bc8e0adf730ee67865ee8991de28c013cd9ae698d2eeb8322e5ba00d19099",
         adapter: "ri5685", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{56, "62834baa963bb7da82f0b7b4f46028fe19392561085f171310f8e84256f5bfc1"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {21, "223f3404c8b099fab7a76a71ea5c39837a2402e8426807a8acd1d913a7bf0fe8"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "e4be29cb17c3105b6e227c7f9b80d22384599d87556e605f3d0bd1108360c3e7", image: "dda413c5b01c8c43e8e6324423660ed7a4e9a25b75d96c1256977502876c2511",
+        adapter: "com134", operations: taggedSetupOperation | campaignOperation, scripts: &revolutionPort,
+        btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
+        initBeforeActions: true,
+        actions: [4]ActionEnumPrefix{{73, "6c6757636e662d5b75a0461b385870437bd64b17f4f14917d11f173e71362c3f"}, {64, "a001e2ec3be1f4ccf592aaf5d94ba1907aaf657efd967c1716e10cbd22731f78"}, {17, "c28c62e80a8514d7820d7c866abe1432724a69858c925868ff2b4c2430b81345"}, {27, "e1913a9844bf25f606d947395b2c89f8760476ff5552792c78a3fa01b8136e15"}},
     })
     ports = append(ports, rulesPair{
         retail: "a0f0b9c4a3b7ed0eb913b7a81a4d5d9d795fad7ca92777dd3888f31f00610dcc", image: "1527d7f361a8ec953190327a58cfdc5f846fdd9e9d92801e81a9f2108a317bbe",
         adapter: "rfc319", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "Rhye's and Fall of Civilization",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{47, "85323711f44404513da0d4809d7c89bf31d6842819eb88b6c7b8923714bb8ebc"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
     })
     ports = append(ports, rulesPair{
         retail: "3162ec50e18038ef25fa87f3272757dc4afc351e37cf0b5eb0344e5a7408e734", image: "d8809f2be8b08c166e247f24efc54aaf1596a3a5754a69bd228fcf42d3a783dc",
         adapter: "rtw319", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "The Road to War",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
         actions: [4]ActionEnumPrefix{{55, "9bfb3cf33bd53445e14d058f899617afc437cb931dbfb64e8ae9d630011958ed"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {27, "a876a5a932cc8e45d7c3f5a962ee487a14f6f7550d8d426a508f43c43eb5aa54"}},
     })
     ports = append(ports, rulesPair{
-        retail: "e4be29cb17c3105b6e227c7f9b80d22384599d87556e605f3d0bd1108360c3e7", image: "dda413c5b01c8c43e8e6324423660ed7a4e9a25b75d96c1256977502876c2511",
-        adapter: "com134", operations: taggedSetupOperation | campaignOperation, scripts: &revolutionPort,
+        retail: "f60d7fbf70585a9d51798df66d8c23c942c5def05a78281e246a4d189914e3d3", image: "2fc85fbed2f6346ba04f86bc220e7089cb5b4f1b5ed6ee12063f801b67b2d656",
+        adapter: "buffy005", operations: dataOperation | applicationOperation | campaignOperation,
         btsScenario: "",
-        actions: [4]ActionEnumPrefix{{73, "6c6757636e662d5b75a0461b385870437bd64b17f4f14917d11f173e71362c3f"}, {64, "a001e2ec3be1f4ccf592aaf5d94ba1907aaf657efd967c1716e10cbd22731f78"}, {17, "c28c62e80a8514d7820d7c866abe1432724a69858c925868ff2b4c2430b81345"}, {27, "e1913a9844bf25f606d947395b2c89f8760476ff5552792c78a3fa01b8136e15"}},
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
+        actions: [4]ActionEnumPrefix{{51, "6880d40685198a6fc7192126767f67c7678201802cf1f30366e045ab857ec148"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {20, "96ef267ea996d7881727832e5a17d697009c8aa807e33be88c20d17ba3b18ae5"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "00ad6904e2ebb6679d0331096a0d36651780f2f50d4d13f00f9588aa07f6aabc", image: "1fa9a9d40178da10e160228160195df51c05939f2eaf6726034c88894b16f54e",
+        adapter: "adv113", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "adv113", civSlots: 18,
+        initMapFlagSince: 3, initLastVersion: 7, initModuleNames: false,
+        actions: [4]ActionEnumPrefix{{48, "18d93423df99e977565299bda88a9029d4f5a0ef1399294e37beb3fe91ae1fdd"}, {64, "0df58a9ee3c83a3eda3e5a194504b3a8a1db5b8702c6bf0d2d4b2657d10a466d"}, {14, "5e20abeaf6302f8459723e98e8582378c99af0008b0e2faf61a50e9892503b8a"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "f0d60422aed839ace9b49ef700d226707082efee909739b659e3a2793526ac9a", image: "41ebc9e85a2e59de9614c5a72d534d3100a049f96fec322b6955bdcc5fcdfb9b",
+        adapter: "kmod146", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
+        localLinux: "5c2444b70bc1abdc474092988e999b1d5013a65585eede9d59c21865db8fd2f8", localWindows: "e0894c24ff221b989e42920ef73e386b9ca5c28f73708f16283a6bef335b9546",
+        actions: [4]ActionEnumPrefix{{47, "85323711f44404513da0d4809d7c89bf31d6842819eb88b6c7b8923714bb8ebc"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "49362aae5cc7648cdf150fa554e0f5dbd93772699aedd32e666fe467afe2ac48", image: "5a42ec479cdf02b581133cb6616b6a9ee12ac2c0d69dcd702c1800172d4def7d",
+        adapter: "bbai101", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "bbai101", civSlots: 18,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
+        localLinux: "dc0803cfa1b290ad6608106b9a4587a9bf49abd7ebb8ccc0777cc7d212bb928f", localWindows: "f41402f83bf23b042493b550d1f54e9ec22f8c8b37005beb06a79f0aba05fdcd",
+        actions: [4]ActionEnumPrefix{{47, "85323711f44404513da0d4809d7c89bf31d6842819eb88b6c7b8923714bb8ebc"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "986ba06541189d5e6d7f6b2fb7cf9eab158a9a60d707470ac83fc6e68debd6e2", image: "dc525d38106150cc628c3e8c9526a291e6f1ee5070fb4bfa3beaf5b2ed30120f",
+        adapter: "bbai101wide", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "bbai101", civSlots: 48,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: false,
+        localLinux: "5382be41d8bb8deb9f36123359abac6185fbecc21f3658552efd57e4ec21a328", localWindows: "128d1fc1d798294d0e332c73f82923163eb77814180c04a0121a5570d36dd356",
+        actions: [4]ActionEnumPrefix{{47, "85323711f44404513da0d4809d7c89bf31d6842819eb88b6c7b8923714bb8ebc"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "4b9cad08c8b860b0cfee8f3e0aa0d2d95d29f3478de96b39cf1178dc4cbe1daf", image: "b6e7ae42e8cc875ddb332b27772f14f36105a3b60ce7d308a2edb324b5613170",
+        adapter: "revdcm290", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: true,
+        initBeforeActions: true,
+        actions: [4]ActionEnumPrefix{{61, "a006d7c626b9e78f4c79c20d525edf39bdc4214939e221e9d7d7d0b4c1e6b58a"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {29, "7bff7800a88b0f1fb21695e752e6104ec9659466de739d5d3d931f29a19187c6"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "e248883708e40db08a3d63c13ff1ec86883496fb6d5b628f5c8f70c99dff9ec9", image: "76383735efc323dfee86120e33aa7c8cb2e176198eb4e5e0b881ab6f2c5e9b52",
+        adapter: "revdcm300", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "", civSlots: 0,
+        initMapFlagSince: 0, initLastVersion: 0, initModuleNames: true,
+        initBeforeActions: true,
+        actionLayout: &actionLayout{extensions: map[string][]string{"Civ4InterfaceModeInfos": {"INTERFACEMODE_GO_TO_SENTRY"}, "Civ4MissionInfos": {"MISSION_MOVE_TO_SENTRY", "MISSION_SENTRY_WHILE_HEAL", "MISSION_SENTRY_NAVAL_UNITS", "MISSION_SENTRY_LAND_UNITS"}}},
+        actions: [4]ActionEnumPrefix{{58, "872572125a1f4c663e2032535d25b8adb1869ca5d6235ffc2a40c5e4542efa54"}, {63, "0711a13e8ebe29c87b21b1f96f2c4bb0d904ac3a14743411823dbe400dade6c0"}, {14, "a9f09c47e4227994166304bbe01451503357b57bed05c4a4e44cbc2674b105b9"}, {29, "59d0276d625c5533b0fa3efc63a3ed3045579e0ee57333128b5747aa3865df2e"}},
+    })
+    ports = append(ports, rulesPair{
+        retail: "c8ba6b8c74f72a69b8a4484030e3c6edef6b3fa15e8b09c8bccc349d1e58dfb4", image: "a7651e937676618f0dd6a6839048fe8fbcd7085948143cece567acf54f2b698a",
+        adapter: "adv113wide", operations: dataOperation | applicationOperation | campaignOperation,
+        btsScenario: "",
+        family: "adv113", civSlots: 48,
+        initMapFlagSince: 3, initLastVersion: 7, initModuleNames: false,
+        actions: [4]ActionEnumPrefix{{48, "18d93423df99e977565299bda88a9029d4f5a0ef1399294e37beb3fe91ae1fdd"}, {64, "0df58a9ee3c83a3eda3e5a194504b3a8a1db5b8702c6bf0d2d4b2657d10a466d"}, {14, "5e20abeaf6302f8459723e98e8582378c99af0008b0e2faf61a50e9892503b8a"}, {19, "824906c22754e9274196dc6e6bc878932f2c5d0076da2af30a2ce5bd46226c4f"}},
     })
 }

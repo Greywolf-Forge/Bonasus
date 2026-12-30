@@ -2,6 +2,7 @@
 
 #include "saved_game.h"
 #include "world_bridge.hpp"
+#include "xml_reset.hpp"
 #include "save_input.hpp"
 #include "CvGameAI.h"
 #include "CvRandom.h"
@@ -74,7 +75,9 @@ extern "C" int x5_read_saved_game_v1(void *module,void *base,uintptr_t token,x5_
         if(core.getType()!=GAME_SP_LOAD || core.getMode()!=GAMEMODE_NORMAL)
             throw std::runtime_error("SDK Game.read needs restored single-player settings");
         x5save::Input input(token);
-        sdk.get<void(*)(CvGameAI*,FDataStreamBase*)>("_ZN8CvGameAI4readEP15FDataStreamBase")(&game,&input);
+        x5xml::gameReset([&]{
+            sdk.get<void(*)(CvGameAI*,FDataStreamBase*)>("_ZN8CvGameAI4readEP15FDataStreamBase")(&game,&input);
+        });
         using Getter=int(*)(const CvGame*);
         out->turn=sdk.get<int(*)(CvGame*)>("_ZN6CvGame11getGameTurnEv")(&game);
         out->elapsed=sdk.get<Getter>("_ZNK6CvGame19getElapsedGameTurnsEv")(&game);

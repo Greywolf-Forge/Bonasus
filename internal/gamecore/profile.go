@@ -3,6 +3,8 @@ package gamecore
 import (
 	"errors"
 	"unsafe"
+
+	"bonasusx5/internal/save"
 )
 
 const roadToWarSHA = "b40ad9d1d830c0a05b88500ac64d3c16059696dfa3f9461be7c2702dd8d91283"
@@ -10,6 +12,10 @@ const roadToWarSHA = "b40ad9d1d830c0a05b88500ac64d3c16059696dfa3f9461be7c2702dd8
 type ActionEnumPrefix struct {
 	Count  int
 	Digest string
+}
+
+type actionLayout struct {
+	extensions map[string][]string
 }
 
 type operation uint8
@@ -23,13 +29,19 @@ const (
 )
 
 type rulesPair struct {
-	retail, image string
-	operations    operation
-	adapter       string
-	btsScenario   string
-	scripts       *scriptPort
+	retail, image                      string
+	operations                         operation
+	adapter                            string
+	btsScenario                        string
+	family                             string
+	localLinux, localWindows           string
+	civSlots                           int
+	initMapFlagSince, initLastVersion  uint32
+	initModuleNames, initBeforeActions bool
+	scripts                            *scriptPort
 
 	actions                               [4]ActionEnumPrefix
+	actionLayout                          *actionLayout
 	storage                               SavedInfoStorage
 	plotBattle, controlFlags, bombardData bool
 	requiredBindings                      string
@@ -115,6 +127,13 @@ func (p Provider) HasCityGraphics() bool {
 	return p.identity != nil && p.profile().operations&(applicationOperation|campaignOperation) != 0
 }
 
+func (p Provider) InitBeforeActions() bool { return p.profile().initBeforeActions }
+
+func (p Provider) InitLayout() save.InitLayout {
+	r := p.profile()
+	return save.InitLayout{MapFlagSince: r.initMapFlagSince, LastVersion: r.initLastVersion, ModuleNames: r.initModuleNames}
+}
+
 func (p Provider) UsesTaggedSetup() bool { return p.profile().operations&taggedSetupOperation != 0 }
 
 func IsolatedCampaign(rules string) bool {
@@ -129,6 +148,18 @@ func (p Provider) SavedPlayerExtensions() (controlFlags, bombardData bool) {
 func (p Provider) ActionEnumPrefixes() ([4]ActionEnumPrefix, bool) {
 	port := p.profile()
 	return port.actions, port.operations&(dataOperation|campaignOperation) != 0
+}
+
+func (p Provider) ActionExtensions() map[string][]string {
+	layout := p.profile().actionLayout
+	if layout == nil {
+		return nil
+	}
+	result := make(map[string][]string, len(layout.extensions))
+	for key, names := range layout.extensions {
+		result[key] = append([]string(nil), names...)
+	}
+	return result
 }
 
 const StockRetailSHA = "7f9f23905177396972f87a168ec785f006be1d5b9ff730484b05c565a9396278"

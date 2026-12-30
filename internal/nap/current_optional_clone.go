@@ -3,7 +3,6 @@ package nap
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"strings"
 )
@@ -15,11 +14,11 @@ func (a *CurrentAssets) UnsupportedCloneController(path string) (string, error) 
 	if a == nil || a.issuer == nil || a.catalog == nil {
 		return "", errors.New("missing CURRENT catalog for optional visual")
 	}
-	r, _, err := a.issuer.openCurrentSourceFile(a.catalog, path)
+	r, src, err := a.issuer.openCurrentSourceFile(a.catalog, path)
 	if err != nil {
 		return "", err
 	}
-	data, err := io.ReadAll(r)
+	data, err := readSourceFile(r, src.Size)
 	if err = errors.Join(err, r.Close()); err != nil {
 		return "", err
 	}

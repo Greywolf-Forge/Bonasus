@@ -24,7 +24,7 @@ type campaignWorkspace struct {
 	data                                     *campaignData
 }
 
-func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root, mod, rules, input string, snapshot []byte, work, dest string, graphical bool) error {
+func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root, mod, saveKey, input string, snapshot []byte, work, dest string, graphical bool) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -71,7 +71,7 @@ func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root,
 	}
 	var profile string
 	if graphical {
-		profile, err = campaignDataDirectory(os.Getenv("X5_CAMPAIGN_DATA_ROOT"), mod, rules)
+		profile, err = campaignDataDirectory(os.Getenv("X5_CAMPAIGN_DATA_ROOT"), mod, saveKey)
 		if err != nil {
 			return err
 		}
@@ -114,6 +114,7 @@ func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root,
 		args = append(args, "--save", staged)
 	}
 	env := append(hostenv.Child(), "X5_CAMPAIGN_DIR="+dir, "X5_CIV4_ROOT="+root, "X5_GAMECORE=",
+		"X5_CAMPAIGN_SAVE_KEY="+saveKey,
 		"HOME="+home, "TMPDIR="+dir, "XDG_CONFIG_HOME="+home+"/.config",
 		"XDG_DATA_HOME="+home+"/.local/share", "XDG_CACHE_HOME="+home+"/.cache")
 	if graphical {

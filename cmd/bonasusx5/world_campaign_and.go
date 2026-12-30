@@ -30,12 +30,14 @@ func init() {
 		if err := checkCampaignMounts(c.InstallationDirectory(), c.ModName(), dir); err != nil {
 			return err
 		}
-		_, rules, _, err := c.GameCoreFiles()
+		selected, err := gamecore.Resolve(c)
 		if err != nil {
 			return err
 		}
 
-		if _, tagged := gamecore.TaggedSetupImage(rules); tagged {
+		if selected.Authored() {
+			conf.LocalCampaign = &selected
+		} else if _, tagged := gamecore.TaggedSetupImage(selected.Rules); tagged {
 			conf.CampaignCache = filepath.Join(dir, "Cache")
 		}
 		conf.CodePage = xmlhost.Windows1252

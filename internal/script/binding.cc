@@ -792,10 +792,18 @@ extern "C" int x5_python_view_bind_v1(x5_python *p,uintptr_t token,x5_python_fai
             if(kind==2)args=py::make_tuple(fields[0],fields[1],fields[2],fields[3]!=0);
             return py::make_tuple(py::str(body),args);
         });
-        auto measure=py::cpp_function([token,thread](std::string source){
+        auto measure=py::cpp_function([token,thread](py::object source){
             if(std::this_thread::get_id()!=thread)throw std::runtime_error("text measurement off Python owner");
+            Py_ssize_t n{};
+            const char *text{};
+            if(PyUnicode_Check(source.ptr())) text=PyUnicode_AsUTF8AndSize(source.ptr(),&n);
+            else if(PyBytes_Check(source.ptr())) {
+                text=PyBytes_AS_STRING(source.ptr());
+                n=PyBytes_GET_SIZE(source.ptr());
+            } else throw py::type_error("text measurement requires a string");
+            if(!text)throw py::error_already_set();
             int32_t result{};char *error=nullptr;int ok;
-            {x5abi::HostCallback host;ok=x5_script_text_width(token,source.data(),source.size(),&result,&error);}
+            {x5abi::HostCallback host;ok=x5_script_text_width(token,const_cast<char*>(text),n,&result,&error);}
             std::unique_ptr<char,decltype(&std::free)> detail(error,std::free);
             if(!ok)throw std::runtime_error(error?error:"text measurement failed");
             return result;

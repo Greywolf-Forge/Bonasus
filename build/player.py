@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import runpy
 import stat
 import subprocess
 import zipfile
@@ -63,7 +64,7 @@ def package(a, modules):
     package = "bonasusx5-start" if windows else "bonasus"
     version = (ROOT / "VERSION").read_text().strip()
     files = dependencies(a.runtime, a.target)
-    host = "X5Host.exe" if windows else "bonasusx5"
+    host = "Bonasus.exe" if windows else "bonasus"
     engine = {host: a.work / "runtime" / host,
               "defaults/gamecore-mods.json": BASE / "abi" / a.target / "gamecore-mods.json"}
     for profile in modules["profiles_for"](a.target):
@@ -88,13 +89,18 @@ def package(a, modules):
         raise ValueError("a runtime dependency conflicts with an application file")
     pack = a.work / "runtime.zip"
     archive(pack, {**files, **engine})
-    overlay = a.work / "launcher.json"
-    overlay.write_text(json.dumps({"Replace": {str(ROOT / "cmd" / package / "runtime.zip"): str(pack)}}))
-    player = a.work / app
-    flags = ("-H windowsgui " if windows else "") + "-s -w -X main.version=" + version
-    env = dict(os.environ, GOOS=a.target, GOARCH="amd64", CGO_ENABLED="0", GOWORK="off", GOTELEMETRY="off")
-    subprocess.run(["go", "build", "-p", str(a.jobs), "-tags=x5bundle", "-buildvcs=false", "-trimpath",
-                    "-overlay", overlay, "-ldflags", flags, "-o", player, "./cmd/" + package], env=env, check=True)
+    if windows:
+        resources = runpy.run_path(str(ROOT / "tools/windows/resources.py"))
+        resources["check_version"](engine[host], version)
+        player = resources["launcher"](a.work, version, a.cross, pack, jobs=a.jobs)
+    else:
+        overlay = a.work / "launcher.json"
+        overlay.write_text(json.dumps({"Replace": {str(ROOT / "cmd" / package / "runtime.zip"): str(pack)}}))
+        player = a.work / app
+        flags = "-s -w -X main.version=" + version
+        env = dict(os.environ, GOOS=a.target, GOARCH="amd64", CGO_ENABLED="0", GOWORK="off", GOTELEMETRY="off")
+        subprocess.run(["go", "build", "-p", str(a.jobs), "-tags=x5bundle", "-buildvcs=false", "-trimpath",
+                        "-overlay", overlay, "-ldflags", flags, "-o", player, "./cmd/" + package], env=env, check=True)
     with payload(player) as embedded:
         if embedded.namelist() != sorted([*files, *engine]) or embedded.testzip():
             raise ValueError("incorrect embedded runtime")

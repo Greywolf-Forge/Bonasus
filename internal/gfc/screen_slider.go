@@ -18,9 +18,11 @@ type ScreenSlider struct {
 }
 
 func (o *Owner) newSlider(s ScreenSlider) (ScreenWidget, error) {
-	if s.Length < 0 || s.Minimum > s.Maximum {
-		return ScreenWidget{}, errors.New("invalid screen slider length or range")
+	if s.Length < 0 {
+		return ScreenWidget{}, errors.New("negative screen slider length")
 	}
+
+	s.Maximum = max(s.Minimum, s.Maximum)
 
 	if o.lookupStyle == nil {
 		return ScreenWidget{}, errors.New("screen slider needs the active theme")

@@ -2396,8 +2396,8 @@
     "sha256": "5af0cc6486c1a65656c458016d7ac12df9a32a204988f34b7fa571804a0a8a38"
   },
   "X5Godot.dll": {
-    "bytes": 57639424,
-    "sha256": "f43cbde199b01380c39a7875d664a2f66c2c830f4f1ae68f4833a35173c27002"
+    "bytes": 66468352,
+    "sha256": "0d1c9e5a532bac1928dfb8901e30c24bf072c18343736b2528299fb42c5ed4f1"
   },
   "avcodec-63.dll": {
     "bytes": 504832,
@@ -2466,6 +2466,10 @@
   "notices/Godot/LICENSE.txt": {
     "bytes": 1149,
     "sha256": "b0435e3b3e4e55238f05f4b306f30524a1b2e20147810d436eaa554fa6855c80"
+  },
+  "notices/Godot/MODULES.txt": {
+    "bytes": 104738,
+    "sha256": "1245c03b6fb4886ecbc06d90dfa6a8801b37952d3088f06c5aadf563f10c535b"
   },
   "notices/MCF-Gthread/LICENSE.TXT": {
     "bytes": 2678,

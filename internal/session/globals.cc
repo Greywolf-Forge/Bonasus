@@ -34,7 +34,8 @@ extern "C" void x5_host_progress(uintptr_t,char*);
 #ifdef X5_LEGACY_TEXT
 #include "legacy_text.hpp"
 #endif
-#ifdef X5_AND1091
+#include "globals/menu_stages.inc"
+#if defined(X5_AND1091) || defined(X5_RETAINED_XML_LOADER) || defined(X5_SHARED_GAMEFONT_SLOTS)
 #include "info_bridge.hpp"
 #endif
 #include "feedback.hpp"
@@ -80,7 +81,31 @@ public:
     }
     ~Utility() { engine_.reset(); if (entities_) x5_entities_delete(entities_); if (finders_) x5_finders_delete(finders_); if (python_) x5_python_interface_free(python_); if (xml_) x5_xml_interface_destroy(xml_); }
     void detachFinders(){if(finders_)x5_finders_detach(finders_);}
-#ifdef X5_AND1091
+#ifdef X5_RETAINED_XML_LOADER
+    void loadSessionMenu() {
+        using Loader = CvXMLLoadUtility;
+        if (loader_) throw std::runtime_error("SDK menu XML loader already bound");
+        auto construct = x5info::symbol<void(*)(Loader*)>(module_,base_,"_ZN16CvXMLLoadUtilityC1Ev");
+        auto load = x5info::symbol<bool(*)(Loader*)>(module_,base_,"_ZN16CvXMLLoadUtility18LoadPreMenuGlobalsEv");
+        auto destroy = x5info::symbol<void(*)(Loader*)>(module_,base_,"_ZN16CvXMLLoadUtilityD1Ev");
+        set_loader_ = x5info::symbol<decltype(set_loader_)>(module_,base_,"_ZN9CvGlobals17setXMLLoadUtilityEP16CvXMLLoadUtility");
+        auto *p = reinterpret_cast<Loader*>(loader_storage_);
+        construct(p);
+        loader_ = {p,destroy};
+        if (!load(p)) throw std::runtime_error("LoadPreMenuGlobals");
+    }
+    void releaseSessionMenu(CvGlobals *gc) {
+        if (!loader_) return;
+        set_loader_(gc,nullptr);
+        loader_.reset();
+    }
+private:
+    alignas(CvXMLLoadUtility) unsigned char loader_storage_[sizeof(CvXMLLoadUtility)];
+    std::unique_ptr<CvXMLLoadUtility,void(*)(CvXMLLoadUtility*)> loader_{nullptr,nullptr};
+    void (*set_loader_)(CvGlobals*,CvXMLLoadUtility*){};
+public:
+#endif
+#if defined(X5_AND1091) || defined(X5_SHARED_GAMEFONT_SLOTS)
 
     void cleanTGA(){x5info::load_family<void>(module_,base_,"_ZN16CvXMLLoadUtility8cleanTGAEv");}
 #endif
@@ -249,6 +274,15 @@ template<class T> T symbol(void *module, void *base, const char *name) {
 }
 }
 
+#ifdef X5_RETAINED_XML_LOADER
+void x5_load_session_menu(void *module, void *base, CvGlobals *gc) {
+    auto get = symbol<CvDLLUtilityIFaceBase*(*)(CvGlobals*)>(module,base,"_ZN9CvGlobals17getDLLIFaceNonInlEv");
+    auto *owner = static_cast<Utility*>(get(gc));
+    if (!owner) throw std::runtime_error("missing SDK utility for retained menu loader");
+    owner->loadSessionMenu();
+}
+#endif
+
 struct x5_globals {
     Utility utility;
 #ifdef X5_AND1091
@@ -331,7 +365,10 @@ extern "C" int x5_globals_turn_v1(x5_globals *h, int32_t *out, x5_failure *err) 
 extern "C" void x5_globals_uninit_v1(x5_globals *h) {
     x5abi::SDKScope guard;
     try {
-#ifdef X5_AND1091
+#ifdef X5_RETAINED_XML_LOADER
+        h->utility.releaseSessionMenu(h->gc);
+#endif
+#if defined(X5_AND1091) || defined(X5_SHARED_GAMEFONT_SLOTS)
         h->utility.cleanTGA();
 #endif
         h->uninit(h->gc); h->utility.detachFinders(); if (h->game(h->gc)) terminal("CvGame survived uninit"); }

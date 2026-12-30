@@ -216,7 +216,7 @@ func (d *spatialDevice) activate(conn *playbackDevice, wait waitForDevice, sampl
 	if d.stream != nil {
 		d.stream.cancelDrain()
 	} else {
-		stream, err := conn.stream("BonasusX5 spatial audio", cfg.Rate, 2, 1, floatPCM, false)
+		stream, err := conn.stream("Bonasus spatial audio", cfg.Rate, 2, 1, floatPCM, false)
 		if err != nil {
 			return err
 		}

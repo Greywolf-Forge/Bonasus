@@ -50,7 +50,7 @@ void addCombatMessage(PlayerTypes ePlayer, CvWString szString) override { x5_add
 void addQuestMessage(PlayerTypes ePlayer, CvWString szString, int iQuestId) override { x5_add_log_head(owner,module,base,ePlayer,szString,MESSAGE_TYPE_QUEST,iQuestId); }
 void showMessage(CvTalkingHeadMessage& msg) override { x5_show_head(owner,module,base,msg); }
 void flushTalkingHeadMessages() override { hudControl(X5_HUD_FLUSH); }
-void clearEventMessages() override { unsupported("clearEventMessages"); }
+void clearEventMessages() override { hudControl(X5_HUD_CLEAR_EVENTS); }
 void addPopup(CvPopupInfo* pInfo, PlayerTypes ePlayer = NO_PLAYER, bool bImmediate = false, bool bFront = false) override { enqueue(pInfo,ePlayer,bImmediate,bFront); }
 void getDisplayedButtonPopups(CvPopupQueue& infos) override { displayedPopups(infos); }
 int getCycleSelectionCounter() override { return playerHost(X5_CYCLE_GET,0); }

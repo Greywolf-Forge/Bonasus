@@ -114,11 +114,20 @@ func restoreSavedInit(p gamecore.Provider, e *save.Envelope, validateTagged func
 	if err = checkSavedMod(e, host.catalog, host.codePage); err != nil {
 		return result, err
 	}
+	if validateTagged == nil && host.catalog.ModName() != "" {
+		version, err := getDefineInt(p, "SAVE_VERSION")
+		if err != nil {
+			return result, err
+		}
+		if err = e.CheckSDKVersion(version); err != nil {
+			return result, err
+		}
+	}
 	if (validateTagged != nil) != (host.campaignCache != "") {
 		return result, errors.New("saved InitCore reader does not match the mounted campaign profile")
 	}
 	if validateTagged == nil {
-		if err = admitInitAllocations(e.InitCore); err != nil {
+		if err = p.InitLayout().AdmitAllocations(e.InitCore); err != nil {
 			return result, err
 		}
 	}

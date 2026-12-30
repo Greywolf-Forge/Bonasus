@@ -14,6 +14,7 @@ import (
 
 	"bonasusx5/internal/hostenv"
 	"bonasusx5/internal/platform"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/save"
 	"bonasusx5/internal/xmlhost"
 )
@@ -46,6 +47,7 @@ func (o playLoader) prepare(path string) (*verifiedWorld, error) {
 }
 
 func (o playLoader) prepareProfile(ctx context.Context, path string) (*verifiedWorld, error) {
+	defer playwatch.File.Enter(playwatch.ReadSave).Leave()
 	raw, info, e := snapshotSave(path, o.fileBudget)
 	if e != nil {
 		return nil, e

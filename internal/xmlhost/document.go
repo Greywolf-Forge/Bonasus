@@ -21,6 +21,46 @@ type document struct {
 	data, schema string
 }
 
+func (d *document) appendExtensions(names []string) error {
+	container := strings.TrimPrefix(d.root.tag, "Civ4")
+	rowTag := strings.TrimSuffix(container, "s")
+	table := childByTag(d.root, container)
+	if table == nil || container == d.root.tag || rowTag == container {
+		return fmt.Errorf("missing Info table %s", container)
+	}
+	tail := make(map[string]bool, len(names))
+	for _, name := range names {
+		tail[name] = true
+	}
+	var rows, extra []*node
+	for _, row := range table.children {
+		if row.comment {
+			continue
+		}
+		key := childByTag(row, "Type")
+		if row.tag != rowTag || key == nil {
+			return fmt.Errorf("invalid %s record", rowTag)
+		}
+		if tail[strings.TrimSpace(d.data[key.start:key.end])] {
+			extra = append(extra, row)
+		} else {
+			rows = append(rows, row)
+		}
+	}
+	if len(extra) == 0 {
+		return nil
+	}
+	rows = append(rows, extra...)
+	for i, old := range table.children {
+		if !old.comment {
+			table.children[i] = rows[0]
+			rows[0].index = i
+			rows = rows[1:]
+		}
+	}
+	return nil
+}
+
 type sourceDecoder struct {
 	*xml.Decoder
 	source      io.ReaderAt

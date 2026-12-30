@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"bonasusx5/internal/assets"
+	"bonasusx5/internal/hostenv"
 	"bonasusx5/internal/playerdata"
 	"bonasusx5/internal/portable"
 	"bonasusx5/internal/portable/layout"
@@ -23,6 +24,12 @@ func playInstalled(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if game[0] == "--offline" {
+		game = game[1:]
+		if err := os.Setenv(hostenv.OfflineKey, "1"); err != nil {
+			return err
+		}
+	}
 	host, err := os.Executable()
 	if err != nil {
 		return err
@@ -32,7 +39,7 @@ func playInstalled(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	launcher := filepath.Join(filepath.Dir(dir), "BonasusX5.exe")
+	launcher := filepath.Join(filepath.Dir(dir), "Bonasus.exe")
 	core := filepath.Join(dir, assets.PackagedGameCoreName)
 	if bound != nil {
 		launcher, core = bound.Launcher, bound.Stock()

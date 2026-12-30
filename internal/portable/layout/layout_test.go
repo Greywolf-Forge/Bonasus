@@ -28,6 +28,8 @@ func TestGameCoreLayout(t *testing.T) {
 	const lib = assets.PackagedGameCoreName
 	bts := filepath.Join(game, "Assets", lib)
 	mods := map[string]string{first: "Mod 4.4", second: "Żubr - Dawn"}
+	variant := strings.Repeat("3b", 32)
+	mods[variant] = mods[second] + "/.GameCores/" + variant
 	index, err := json.Marshal(mods)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +76,8 @@ func TestRejectInvalidGameCoreIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	dll := strings.Repeat("c", 64)
-	for _, pair := range [][2]string{{"../bad", "Test"}, {dll, ""}, {dll, ".."}, {dll, "."}, {dll, "bad."}, {dll, "bad "}, {dll, "C:x"}, {dll, "/tmp"}, {dll, "a/b"}, {dll, `a\b`}} {
+	for _, pair := range [][2]string{{"../bad", "Test"}, {dll, ""}, {dll, ".."}, {dll, "."}, {dll, "bad."}, {dll, "bad "}, {dll, "C:x"}, {dll, "/tmp"}, {dll, "a/b"}, {dll, `a\b`},
+		{dll, "../.GameCores/" + dll}, {dll, "Mod/.GameCores/" + strings.Repeat("d", 64)}} {
 		dir := t.TempDir()
 		if err := os.Mkdir(filepath.Join(dir, "defaults"), 0700); err != nil {
 			t.Fatal(err)

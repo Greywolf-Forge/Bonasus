@@ -21,6 +21,7 @@ import (
 	"bonasusx5/internal/lsystem"
 	"bonasusx5/internal/minimap"
 	"bonasusx5/internal/nap"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/session"
 	"bonasusx5/internal/terrain"
@@ -674,16 +675,19 @@ func (b *worldLink) runGame(p gamecore.Provider, saves *singlePlayerSaves) error
 		var observed *session.TurnView
 
 		var simulationPhase string
+		playwatch.Turn(receiver.state.Turn)
 		var simulationStart time.Time
 		finishSimulationPhase := func() {
 			if simulationPhase != "" {
 				b.profiler.simEnd(simulationPhase, simulationStart, receiver.state.Turn, receiver.state.LocalTurn)
 				simulationPhase = ""
+				playwatch.Simulation.Mark(playwatch.Idle)
 			}
 		}
 		beginSimulationPhase := func(kind string) {
 			finishSimulationPhase()
 			simulationPhase, simulationStart = kind, b.profiler.simStart()
+			playwatch.GamePhase(kind)
 		}
 
 		defer finishSimulationPhase()
@@ -693,7 +697,12 @@ func (b *worldLink) runGame(p gamecore.Provider, saves *singlePlayerSaves) error
 				b.gameStamp.Store(b.clock.Last)
 
 				simStart := b.profiler.simStart()
+				scope := playwatch.Simulation.Enter(playwatch.Update)
 				next, err := session.UpdateGame(p)
+				scope.Leave()
+				if err == nil {
+					playwatch.Turn(next.Turn)
+				}
 				if err != nil {
 					return err
 				}

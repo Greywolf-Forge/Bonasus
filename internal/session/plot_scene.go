@@ -51,7 +51,7 @@ type plotScene struct {
 	cityRegionRevision uint64
 	featureTags        map[featureTagKey]string
 	featureRigs        map[string]*nap.Rig
-	routes             *terrain.RouteTable
+	routes             *routeModels
 	globeTexture       presentation.GlobeTextureChanges
 	layers             *presentation.PlotLayers
 	markView           *terrain.PlotMarks

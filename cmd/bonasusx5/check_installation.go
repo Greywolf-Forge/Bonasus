@@ -36,15 +36,16 @@ func checkInstallation(args []string, out io.Writer) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, c.Close()) }()
-	src, rules, image, err := gamecore.PlayerFiles(c, os.Stderr)
+	s, err := gamecore.PlayerSelection(c, os.Stderr)
+	src, rules := s.Source, s.Rules
 	if err != nil {
 		return err
 	}
 	if c.ApplicationExecutable() == "" || rules == "" {
 		return errors.New("missing Civ4BeyondSword.exe or original CvGameCoreDLL.dll")
 	}
-	image = gamecore.ApplicationImage(rules, image, *core)
-	if err = gamecore.CheckMenuRules(rules, image); err != nil {
+	s.Native = gamecore.ApplicationImage(rules, s.Native, *core)
+	if err = s.CheckMenu(); err != nil {
 		return err
 	}
 	if (gamecore.IsolatedCampaign(rules) || c.InstalledModSettings()) && checkCampaignHost != nil {
@@ -55,15 +56,16 @@ func checkInstallation(args []string, out io.Writer) (err error) {
 	if err = gamecore.BindProfileAdapter(rules); err != nil {
 		return err
 	}
-	opener := gamecore.RulesDataProvider
+	var open gamecore.ProviderOpener
 	if gamecore.IsolatedCampaign(rules) {
-		opener = gamecore.CampaignProvider
+		open, err = s.Campaign()
+	} else {
+		open, err = gamecore.RulesDataProvider(rules)
 	}
-	open, err := opener(rules)
 	if err != nil {
 		return err
 	}
-	evidence, err := open(image, func(gamecore.Provider) error { return nil })
+	evidence, err := open(s.Native, func(gamecore.Provider) error { return nil })
 	if err != nil {
 		return err
 	}

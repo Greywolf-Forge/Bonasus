@@ -61,7 +61,11 @@ void x5_bind_messages(PyObject *loader, void *module, void *base) {
     x5abi::SDKScope sdk;
     auto *engine = owner.utility().getEngineIFace();
     if (!engine) throw std::runtime_error("Python effect outside a live engine");
+#ifdef X5_ENGINE_TRIGGER
+    engine->X5_ENGINE_TRIGGER(id, point, 0.0f);
+#else
     engine->TriggerEffect(id, point, 0.0f);
+#endif
   });
   target.attr("_just_look_at_point") = py::cpp_function([owner](const NiPoint3 &point) {
     x5abi::SDKScope sdk;
@@ -195,7 +199,15 @@ void x5_bind_messages(PyObject *loader, void *module, void *base) {
         if (kind < NO_MESSAGE_TYPE || kind >= NUM_INTERFACE_MESSAGE_TYPES)
           throw py::value_error("invalid SDK message type");
         x5abi::SDKScope sdk;
+#ifdef X5_EXTERNAL_MESSAGE
+        using Message = void (*)(CvDLLInterfaceIFaceBase*, PlayerTypes, bool, int, CvWString, LPCTSTR,
+                                 InterfaceMessageTypes, LPCSTR, ColorTypes, int, int, bool, bool);
+        auto send=x5world::Session(owner.module,owner.base).get<Message>(
+            "_ZN23CvDLLInterfaceIFaceBase10addMessageE11PlayerTypesbi9CvWStringPKc21InterfaceMessageTypesS3_10ColorTypesiibb");
+        send(&owner.view(), PlayerTypes(player), force, length,
+#else
         owner.view().addMessage(PlayerTypes(player), force, length,
+#endif
                                 description(text), asset(sound),
                                 InterfaceMessageTypes(kind), asset(icon),
                                 ColorTypes(color), x, y, off, on);

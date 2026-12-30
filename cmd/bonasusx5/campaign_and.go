@@ -177,7 +177,8 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		if err != nil {
 			return err
 		}
-		_, rules, _, err := c.GameCoreFiles()
+		selection, err := gamecore.Resolve(c)
+		rules := selection.Rules
 		mod = c.ModName()
 		if _, tagged := gamecore.TaggedSetupImage(rules); err == nil && !*graphical && !tagged {
 			err = fmt.Errorf("headless campaign requires tagged setup for %q", mod)
@@ -191,7 +192,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		if err = errors.Join(err, c.Close()); err != nil {
 			return err
 		}
-		err = entry.launchCampaign(fs, out, root, mod, rules, *file, data, *work, *savePath, *graphical)
+		err = entry.launchCampaign(fs, out, root, mod, selection.SaveKey, *file, data, *work, *savePath, *graphical)
 		request, ok := err.(*campaignMenuRequest)
 		if !ok {
 			return err
@@ -238,10 +239,14 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		if err != nil {
 			return err
 		}
-		_, rules, native, err := gamecore.MountedFiles(catalog)
-		provider := gamecore.ApplicationImage(rules, native, *stock)
-		if err == nil && (returning || native == "") {
-			err = gamecore.CheckMenuRules(rules, provider)
+		selection, err := gamecore.Resolve(catalog)
+		if key := os.Getenv("X5_CAMPAIGN_SAVE_KEY"); err == nil && !returning && key != "" && key != selection.SaveKey {
+			err = errors.New("selected GameCore save family changed during launch")
+		}
+		provider := gamecore.ApplicationImage(selection.Rules, selection.Native, *stock)
+		if err == nil && (returning || selection.Native == "") {
+			selection.Native = provider
+			err = selection.CheckMenu()
 		}
 		if err := errors.Join(err, catalog.Close()); err != nil {
 			return err
@@ -312,7 +317,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		return err
 	}
 	defer cat.Close()
-	fmt.Fprintf(out, "BonasusX5 campaign mod=%q work=%q\n", mod, dir)
+	fmt.Fprintf(out, "Bonasus campaign mod=%q work=%q\n", mod, dir)
 	setup, err := inspectTaggedSetup(cat, env, h)
 	if err != nil {
 		return fmt.Errorf("isolated InitCore: %w", err)

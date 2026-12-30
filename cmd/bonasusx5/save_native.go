@@ -26,6 +26,7 @@ func inspectSaveSDK(path string, raw []byte, budget int64, destination string, s
 	var catalog *assets.Catalog
 	var err error
 	var info session.SaveInfo
+	var local *gamecore.Selection
 	if stage >= restoreCore {
 		catalog, err = mountPlayCatalog(root, mod, opts.ini, opts.personal, opts.documents)
 		if err != nil {
@@ -40,16 +41,20 @@ func inspectSaveSDK(path string, raw []byte, budget int64, destination string, s
 		}
 		e, err = save.Decode(raw, budget)
 		if err == nil && inspectPortStatistics != nil {
-			_, rules, _, err := catalog.GameCoreFiles()
+			s, err := gamecore.Resolve(catalog)
 			if err != nil {
 				return nil, nil, err
 			}
-			if _, tagged := gamecore.TaggedSetupImage(rules); tagged {
+			if s.Authored() {
+				local = &s
+			} else if _, tagged := gamecore.TaggedSetupImage(s.Rules); tagged {
 				metadata, err := inspectPortStatistics(root, path, catalog, e)
 				return e, metadata, err
 			}
 		}
-		if err == nil {
+		if err == nil && local != nil {
+			info, err = session.VerifyCampaignSave(catalog, e, local)
+		} else if err == nil {
 			info, err = session.VerifyMountedSave(path, catalog, e, "")
 		}
 	} else if destination != "" {
@@ -148,6 +153,7 @@ func inspectSaveSDK(path string, raw []byte, budget int64, destination string, s
 			})
 		}
 		profile := session.Profile{Language: opts.language.resolve(catalog), AudioServer: opts.audioServer, PostMenu: true, AutoRun: opts.autoRun || opts.aiTurns > 0, CodePage: xmlhost.CodePage(opts.acp)}
+		profile.LocalCampaign = local
 		if inspectPortStatistics != nil {
 			profile.CodePage = xmlhost.Windows1252
 		}

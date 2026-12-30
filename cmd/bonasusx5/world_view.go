@@ -27,6 +27,7 @@ import (
 	"bonasusx5/internal/gametext"
 	"bonasusx5/internal/gfc"
 	"bonasusx5/internal/platform"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/save"
 	"bonasusx5/internal/script"
@@ -444,7 +445,12 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 		}
 		*mapName = load.script
 	} else if envelope != nil && (selected == nil || selected.snapshot == nil) {
-		verified, err := session.VerifyMountedSave(*core, catalog, envelope, "")
+		var verified session.SaveInfo
+		if portProfile.LocalCampaign != nil {
+			verified, err = session.VerifyCampaignSave(catalog, envelope, portProfile.LocalCampaign)
+		} else {
+			verified, err = session.VerifyMountedSave(*core, catalog, envelope, "")
+		}
 		if err != nil {
 			return err
 		}
@@ -593,6 +599,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 			var detachPlotPublications func()
 			conf := session.Profile{PresentationDiagnostics: diagnostics.borrowedJournal(), Graphics: true, SourceFileSystem: applicationSourceFileSystem, CRTProcess: crtInput, Language: language.resolve(catalog), AudioServer: *audioServer, ObserveUnitSound: *observeUnitSound, PostMenu: true, VerifiedSave: envelope != nil, Input: &link.input}
 			conf.CampaignCache, conf.CodePage = portProfile.CampaignCache, portProfile.CodePage
+			conf.LocalCampaign = portProfile.LocalCampaign
 			conf.StartupProfile, conf.Window = portProfile.StartupProfile, vp
 			if resident == nil {
 				conf.BindGraphics = func(p gamecore.Provider) error {
@@ -816,7 +823,10 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 						}
 					} else {
 						stage := new(atomic.Uint32)
-						request.OnInitProgress = func(p presentation.LoadingPhase) { stage.Store(uint32(p)) }
+						request.OnInitProgress = func(p presentation.LoadingPhase) {
+							stage.Store(uint32(p))
+							playwatch.Simulation.Mark(playwatch.NewGame)
+						}
 						request.AfterSetup = func() error {
 							path, rows, err := session.LoadingPresentation(p, r.MainMenuIndex(), fromMain && !r.NoIntroMovie() && catalog.ModName() == "")
 							if err != nil {
@@ -845,6 +855,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 					}
 				}
 				playWorld := func() (err error) {
+					playwatch.Simulation.Mark(playwatch.Idle)
 					if *play {
 
 						defer func() { err = errors.Join(err, link.stopWorldDrawing(p)) }()
@@ -863,6 +874,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 					return session.WithReplayArchive(p, directory, func(id session.ReplayIdentity) error { return link.saveReplay(p, directory, id) }, func() error { return session.WithWindowLandscape(p, windowLoop) })
 				}
 				if envelope != nil {
+					defer playwatch.Simulation.Enter(playwatch.Restore).Leave()
 					enterLoaded := func(world session.ResumedGame) error {
 						loaded = &world
 
@@ -888,6 +900,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 					state := &saveInitDisplay{MapScript: *mapName}
 					return restoreThrough(r, p, catalog, envelope, restoreResume, state, enterLoaded)
 				}
+				defer playwatch.Simulation.Enter(playwatch.NewGame).Leave()
 				enter := func(world *app.World) error {
 					started, generator = world.Setup, world.Map
 					generatedTerrain = copyGeneratedTerrainReport(world.Terrain)
@@ -1034,6 +1047,11 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 	var tabs tabObservation
 	var mappedMenu []window.FlyoutBounds
 	var ground *window.GroundInput
+	defer playwatch.Screen.Enter(playwatch.Loading).Leave()
+	defer playwatch.Display.Enter(playwatch.FrameWait).Leave()
+	if !play {
+		playwatch.Screen.Mark(playwatch.World)
+	}
 	preparing := play
 	inputGated := false
 	var waitForPlayer *loadingArtRequest
@@ -1108,6 +1126,11 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 	}
 	var bootstrapCamera func(*initialWorldCamera) (presentation.WorldFrame, error)
 	answerGeometry := func(request geometryRequest) {
+		stage := playwatch.Geometry
+		if request.operation == sourceTextureGeometry {
+			stage = playwatch.Textures
+		}
+		defer playwatch.Display.Enter(stage).Leave()
 		if link.answerRendererRetirementBatch(request) {
 			return
 		}
@@ -2555,6 +2578,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 				finalRaster = tick.C
 			}
 		}
+		playwatch.Display.Mark(playwatch.FrameWait)
 		select {
 		case <-finalMap:
 			if e := minimaps.step(w, link.minimaps, nil); e != nil {
@@ -2654,6 +2678,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 				link.answerPlotRetirement(request)
 			}
 		case req := <-link.loadingArt:
+			playwatch.Display.Mark(playwatch.Textures)
 			if req.world != nil && !req.release {
 				if !preparing || pendingLoading != nil {
 					return report, errors.New("world preparation request outside Loading")
@@ -2776,6 +2801,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 
 			frameTick = immediate
 		case <-drawableTick:
+			playwatch.Display.Mark(playwatch.ScreenDraw)
 			if mode == drawResidentOnly {
 
 				stepResident(mode)
@@ -3104,6 +3130,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 								return true, e
 							}
 							inputGated, preparing, released = false, false, true
+							playwatch.Screen.Mark(playwatch.World)
 
 							drawnLoading = nil
 							if hold > 0 {

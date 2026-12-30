@@ -1,4 +1,4 @@
-Bonasus 0.1.3-alpha  |  Credits and third-party software
+Bonasus 0.1.4-alpha  |  Credits and third-party software
 
 Bonasus is an independent Greywolf Forge project for players who own
 Civilization IV and Beyond the Sword. Game data, mods and GameCore
@@ -31,6 +31,8 @@ Rendering
 Godot Engine, MIT. See Godot.txt, Godot-authors.md and Godot-COPYRIGHT.txt.
 The engine uses a custom build of the Godot shared library. The headers in
 native/core/extension belong to Godot. See also https://godotengine.org/license/
+This software is based in part on the work of the Independent JPEG Group.
+See Godot-MODULES.txt for the enabled modules and additional vendor notices.
 
 Scripting, bindings and toolchain
 Parts of the Python 2.4.1 standard library are in internal/script/stdlib

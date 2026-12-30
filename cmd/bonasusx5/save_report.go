@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"math"
 	"os"
 	"os/exec"
+	"strconv"
 
 	"bonasusx5/internal/platform"
 )
@@ -16,20 +18,33 @@ type saveReportMetadata struct {
 	SDK *struct{ MapScript string }
 }
 
-func openSaveReportFD(fd int) (*os.File, error) {
+func reportFlag(flags *flag.FlagSet) *int {
+	reportFD := -1
+	flags.Func("report-fd", "inherited writable regular-file descriptor for the JSON report; diagnostics keep standard I/O", func(value string) error {
+		fd, e := strconv.Atoi(value)
+		if e != nil || fd < 3 {
+			return errors.New("--report-fd requires an inherited descriptor >= 3")
+		}
+		reportFD = fd
+		return nil
+	})
+	return &reportFD
+}
+
+func openReportFD(fd int) (*os.File, error) {
 	if fd < 3 {
-		return nil, errors.New("inspect-save report fd must be inherited, not standard I/O")
+		return nil, errors.New("report fd must be inherited, not standard I/O")
 	}
-	file := os.NewFile(uintptr(fd), "inspect-save report")
+	file := os.NewFile(uintptr(fd), "JSON report")
 	if file == nil {
-		return nil, errors.New("invalid inspect-save report fd")
+		return nil, errors.New("invalid report fd")
 	}
 	if err := platform.CheckWritable(file); err != nil {
-		return nil, errors.Join(fmt.Errorf("inspect-save report fd: %w", err), file.Close())
+		return nil, errors.Join(fmt.Errorf("report fd: %w", err), file.Close())
 	}
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errors.Join(errors.New("inspect-save report fd must be a regular file"), err, file.Close())
+		return nil, errors.Join(errors.New("report fd must be a regular file"), err, file.Close())
 	}
 	return file, nil
 }

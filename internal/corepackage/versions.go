@@ -232,6 +232,9 @@ func (b Build) Select(home, image string) error {
 		return err
 	}
 	root, err := os.OpenRoot(home)
+	if image == "" && errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -250,15 +253,73 @@ func (b Build) Select(home, image string) error {
 	if err = v.verifyFile(root); err != nil {
 		return err
 	}
+	return writePreference(root, home, b.selection(), image)
+}
+
+func writePreference(root *os.Root, home, name, value string) error {
 	f, err := os.CreateTemp(home, ".active-")
 	if err != nil {
 		return err
 	}
 	tmp := filepath.Base(f.Name())
 	defer root.Remove(tmp)
-	_, err = io.WriteString(f, image+"\n")
+	_, err = io.WriteString(f, value+"\n")
 	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	return root.Rename(tmp, b.selection())
+	return root.Rename(tmp, name)
+}
+
+func (b Build) variantPath() string {
+	return filepath.Join(b.DLL, runtime.GOOS+"-"+runtime.GOARCH, "variant.txt")
+}
+
+func (b Build) Variant(home string) (string, error) {
+	if home == "" {
+		return b.DLL, nil
+	}
+	if !filepath.IsAbs(home) || !digest(b.DLL) {
+		return "", errors.New("invalid storage or source for GameCore variant")
+	}
+	root, err := os.OpenRoot(home)
+	if errors.Is(err, fs.ErrNotExist) {
+		return b.DLL, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	data, err := readLocal(root, b.variantPath())
+	if errors.Is(err, fs.ErrNotExist) {
+		return b.DLL, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	chosen := strings.TrimSuffix(string(data), "\n")
+	if !digest(chosen) {
+		return "", errors.New("invalid GameCore variant preference")
+	}
+	return chosen, nil
+}
+
+func (b Build) SelectVariant(home, rules string) error {
+	if !filepath.IsAbs(home) || !digest(b.DLL) {
+		return errors.New("invalid storage or source for GameCore variant")
+	}
+	if !digest(rules) {
+		return errors.New("invalid GameCore variant")
+	}
+	if err := os.MkdirAll(home, 0700); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err = root.MkdirAll(filepath.Dir(b.variantPath()), 0700); err != nil {
+		return err
+	}
+	return writePreference(root, home, b.variantPath(), rules)
 }

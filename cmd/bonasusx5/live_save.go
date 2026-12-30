@@ -11,6 +11,7 @@ import (
 	"bonasusx5/internal/assets"
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/gametext"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/save"
 	"bonasusx5/internal/script"
 	"bonasusx5/internal/session"
@@ -145,6 +146,7 @@ func (s *singlePlayerSaves) writeManual(path string, replace bool) (*liveSaveRep
 }
 
 func (s *singlePlayerSaves) publishManual(path string, replace, drain bool) (*liveSaveReport, error) {
+	defer playwatch.File.Enter(playwatch.SaveManual).Leave()
 	var report liveSaveReport
 	publish := save.PublishFrom
 	if !replace {
@@ -177,6 +179,7 @@ func (s *singlePlayerSaves) publishManual(path string, replace, drain bool) (*li
 }
 
 func (s *singlePlayerSaves) automatic(moment session.AutoSaveMoment) error {
+	defer playwatch.File.Enter(playwatch.SaveAuto).Leave()
 	if s.directory == "" {
 		dir, err := os.MkdirTemp("", "bonasusx5-saves-")
 		if err != nil {

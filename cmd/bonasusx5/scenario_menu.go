@@ -8,6 +8,7 @@ import (
 	"bonasusx5/internal/gametext"
 	"bonasusx5/internal/gfc"
 	"bonasusx5/internal/gfc/theme"
+	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/script"
 	"bonasusx5/internal/session"
@@ -47,9 +48,10 @@ type scenarioPreview struct {
 	Choices  []session.ScenarioChoice
 }
 
-func runScenarioPreview(args []string, out io.Writer) error {
+func runScenarioPreview(args []string, out io.Writer) (err error) {
 	f := flag.NewFlagSet("inspect-scenario", flag.ContinueOnError)
 	f.SetOutput(out)
+	reportFD := reportFlag(f)
 	core := f.String("gamecore", "", "frozen provider")
 	mod := f.String("mod", "", "active mod")
 	ini := f.String("ini", "", "selected INI")
@@ -64,6 +66,14 @@ func runScenarioPreview(args []string, out io.Writer) error {
 	civ, e := parseInstallationFlags(f, args)
 	if e != nil {
 		return e
+	}
+	if *reportFD >= 0 {
+		report, e := openReportFD(*reportFD)
+		if e != nil {
+			return e
+		}
+		defer func() { err = errors.Join(err, report.Close()) }()
+		out = report
 	}
 	if f.NArg() != 0 || *core == "" || civ == "" || *file == "" {
 		return errors.New("inspect-scenario requires --gamecore, --civ4 and --file")
@@ -366,6 +376,7 @@ func menuWorkWithText[T any](w *window.Window, widths <-chan textWidthQuery, wor
 }
 
 func menuWorkWithGeometry[T any](w *window.Window, pump func() (bool, error), widths <-chan textWidthQuery, geometry <-chan geometryRequest, answerGeometry func(geometryRequest, bool), work func(context.Context) (T, error)) (T, error) {
+	defer playwatch.Display.Enter(playwatch.MenuTask).Leave()
 	ctx, cancel := context.WithCancel(context.Background())
 	type result struct {
 		v T
@@ -596,6 +607,7 @@ func (m mountedPlayer) present(w *window.Window, first *directWorld) (menuErr er
 	resident.link.pacing.noVSync = f.Lookup("no-vsync").Value.String() == "true"
 	defer func() { menuErr = errors.Join(menuErr, resident.close(w)) }()
 	show := func(afterWorld bool) error {
+		defer playwatch.Screen.Enter(playwatch.Menu).Leave()
 		returning := skipIntro || afterWorld
 
 		pump := w.Step
@@ -777,7 +789,13 @@ func (m mountedPlayer) present(w *window.Window, first *directWorld) (menuErr er
 				if f.Lookup("window-hold").Value.String() != "0s" {
 					page.PointedRow = func(row int) { fmt.Fprintf(os.Stderr, "Mapped menu row %d %d\n", stage, row) }
 				}
+				phase := playwatch.MenuChoice
+				if stage == 0 {
+					phase = playwatch.MainMenu
+				}
+				scope := playwatch.Screen.Enter(phase)
 				i, e := w.Choose(page)
+				scope.Leave()
 				if e != nil {
 					return e
 				}

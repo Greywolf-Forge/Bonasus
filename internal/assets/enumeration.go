@@ -82,12 +82,23 @@ func (l *layer) indexSourceEntries() error {
 		return errors.New("native catalog index is already initialized")
 	}
 	winners := make(map[uint32]catalogOwner)
+
+	unlisted := make(map[uint32]bool)
 	err := fs.WalkDir(l.root.FS(), l.scanRoot(), func(name string, d fs.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() {
+		if err != nil {
 			return err
 		}
+		logical := enumName(name)
+		key := CatalogCRC(logical)
+		if unlisted[key] {
+			l.indirect = true
+		}
 
-		if packagedProvider(name) {
+		if !d.Type().IsRegular() || packagedProvider(name) {
+			if _, alias := winners[key]; alias || (!d.IsDir() && !d.Type().IsRegular()) {
+				l.indirect = true
+			}
+			unlisted[key] = true
 			return nil
 		}
 		stat, err := d.Info()
@@ -95,10 +106,12 @@ func (l *layer) indexSourceEntries() error {
 			return err
 		}
 		if uint32(stat.Size()) == 0 {
+			if _, alias := winners[key]; alias {
+				l.indirect = true
+			}
+			unlisted[key] = true
 			return nil
 		}
-		logical := enumName(name)
-		key := CatalogCRC(logical)
 		if prev, ok := winners[key]; ok {
 			return fmt.Errorf("unqualified loose enumeration collision %q and %q in %s", prev.name, name, l.name)
 		}

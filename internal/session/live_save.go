@@ -87,8 +87,8 @@ func (w *NativeSaveWriter) Capture(p gamecore.Provider) (NativeSave, error) {
 	if C.x5_write_schema_v1(p.Handle, p.Base, &info, &diag) == 0 {
 		return NativeSave{}, errors.New(C.GoString(&diag.text[0]))
 	}
-	if info.version < 300 || info.version >= 400 || info.players < 1 || info.teams < 1 {
-		return NativeSave{}, errors.New("invalid BTS save schema on active provider")
+	if !save.ValidVersion(uint32(info.version), h.catalog.ModName() != "") || info.players < 1 || info.teams < 1 {
+		return NativeSave{}, fmt.Errorf("invalid SDK save schema: version %d, %d players, %d teams", info.version, info.players, info.teams)
 	}
 	var init, world, checksum bytes.Buffer
 	if e = WriteInitCore(p, &init); e != nil {

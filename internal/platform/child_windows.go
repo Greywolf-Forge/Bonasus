@@ -98,18 +98,24 @@ func inherit(cmd *exec.Cmd, file *os.File) (*os.File, error) {
 const VerifierInput = "@x5-inherited-snapshot"
 
 func RunReport(cmd *exec.Cmd, report *os.File) error {
-	ro, err := inherit(cmd, cmd.ExtraFiles[0])
-	if err != nil {
-		return err
+	if len(cmd.ExtraFiles) > 1 {
+		return errors.New("expected at most one report input")
 	}
-	defer ro.Close()
+	if len(cmd.ExtraFiles) == 1 {
+		ro, err := inherit(cmd, cmd.ExtraFiles[0])
+		if err != nil {
+			return err
+		}
+		defer ro.Close()
+		cmd.ExtraFiles = nil
+		cmd.Args = append(cmd.Args, "--snapshot-fd", strconv.FormatUint(uint64(ro.Fd()), 10))
+	}
 	out, err := inherit(cmd, report)
 	if err != nil {
 		return err
 	}
 	defer out.Close()
-	cmd.ExtraFiles = nil
-	cmd.Args = append(cmd.Args, "--snapshot-fd", strconv.FormatUint(uint64(ro.Fd()), 10), "--report-fd", strconv.FormatUint(uint64(out.Fd()), 10))
+	cmd.Args = append(cmd.Args, "--report-fd", strconv.FormatUint(uint64(out.Fd()), 10))
 	return cmd.Run()
 }
 

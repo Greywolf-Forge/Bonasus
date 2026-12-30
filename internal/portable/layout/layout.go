@@ -30,6 +30,7 @@ func (l *Layout) validate() error {
 	seen := make(map[string]bool)
 	for dll, folder := range l.Mods {
 		key := strings.ToLower(folder)
+		folder = strings.TrimSuffix(folder, "/.GameCores/"+dll)
 		digest, err := hex.DecodeString(dll)
 		if err != nil || len(digest) != sha256.Size || strings.ToLower(dll) != dll ||
 			!filepath.IsLocal(folder) || folder == "." || strings.ContainsAny(folder, "/\\:\x00") ||

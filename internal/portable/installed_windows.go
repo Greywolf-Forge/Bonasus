@@ -43,15 +43,19 @@ func installed(args []string, resolve func(string) (string, error)) ([]string, e
 			return nil, err
 		}
 	}
+	var prefix []string
+	if o.offline {
+		prefix = []string{"--offline"}
+	}
 	if o.check {
 		if o.renderer != "" || o.load != "" {
-			return nil, errors.New("--check accepts only an optional --mod")
+			return nil, errors.New("--check accepts only --offline and --mod")
 		}
 		check := []string{"--check"}
 		if o.mod != "" {
 			check = append(check, "--mod", o.mod)
 		}
-		return check, nil
+		return append(prefix, check...), nil
 	}
 	if o.renderer == "" {
 		o.renderer = defaultRenderer
@@ -73,5 +77,5 @@ func installed(args []string, resolve func(string) (string, error)) ([]string, e
 		}
 		play = append(play, "--load", o.load)
 	}
-	return play, nil
+	return append(prefix, play...), nil
 }

@@ -5,13 +5,14 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import subprocess
 import time
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
-WINDOWS_GODOT = "f43cbde199b01380c39a7875d664a2f66c2c830f4f1ae68f4833a35173c27002"
+WINDOWS_GODOT = json.loads((BASE / "runtime/windows.json").read_bytes())["X5Godot.dll"]["sha256"]
 
 
 def windows_sources(work, files):
@@ -57,14 +58,6 @@ def dependencies(a):
     return "-DX5_MODULES_" + key.hexdigest() + "=1"
 
 
-def resource(a):
-    rc = a.work / "player.rc"
-    res = a.work / "player.syso"
-    rc.write_text('1 24 "tools/windows/player.manifest"\n')
-    subprocess.run([a.cross + "windres", "-I", ROOT, "--input-format=rc", "--output-format=coff", rc, res], check=True)
-    return res
-
-
 def build(a, modules):
     version = (ROOT / "VERSION").read_text().strip()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+-]*", version):
@@ -81,7 +74,8 @@ def build(a, modules):
     tags = ["bts319", "x5modules", "libgodot", "milesaudio", "bink", "x5portable"]
     go = ["go", "build", "-trimpath", "-buildvcs=false", "-p", str(a.jobs), "-overlay", overlay]
     if a.target == "windows":
-        target = "X5Host.exe"
+        resource = runpy.run_path(str(ROOT / "tools/windows/resources.py"))["resource"]
+        target = "Bonasus.exe"
         sdk = modules["PROFILES"]
         tags.append("and1091")
         cpp.extend([f"-I{a.work}/sdk/bts319", f"-I{BASE}/abi/bts319", f"-I{a.pyinclude}", f"-I{a.pybind}",
@@ -89,12 +83,12 @@ def build(a, modules):
                     "-Wno-deprecated-declarations", "-Wa,-mbig-obj", "-g0", "-O1"])
         ld.append("-lpython314")
         flags.extend(["-H", "windowsgui", "-linkmode", "external",
-                      "-extldflags=" + str(resource(a)) + " -Wl,--no-insert-timestamp",
+                      "-extldflags=" + str(resource(a.work, version, a.cross)) + " -Wl,--no-insert-timestamp",
                       "-X", "bonasusx5/internal/window.ProviderSHA=" + WINDOWS_GODOT,
                       "-X", "bonasusx5/internal/gamecore.windowsStock=" + sdk["bts319"]["windows"],
                       "-X", "bonasusx5/internal/gamecore.windowsTagged=" + sdk["and1091"]["windows"]])
     else:
-        target = "bonasusx5"
+        target = "bonasus"
         tags.append("pulse")
         go.append("-buildmode=pie")
         ld.extend(["-Wl,--push-state,--no-as-needed", "-lpython3.14", "-Wl,--pop-state", "-lGL", "-lX11",

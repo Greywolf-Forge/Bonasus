@@ -21,7 +21,7 @@ func TestWindowsRuntimeLifetime(t *testing.T) {
 		w := zip.NewWriter(&b)
 		for name, data := range map[string]string{
 			"defaults/gamecore-mods.json": "{}",
-			"X5Host.exe":                  "host",
+			"Bonasus.exe":                 "host",
 			extra:                         "entry",
 		} {
 			f, err := w.Create(name)
@@ -38,7 +38,7 @@ func TestWindowsRuntimeLifetime(t *testing.T) {
 		return b.String()
 	}
 	base := t.TempDir()
-	launcher := filepath.Join(t.TempDir(), "Zażółć 世界", "BonasusX5.exe")
+	launcher := filepath.Join(t.TempDir(), "Zażółć 世界", "Bonasus.exe")
 	assets := filepath.Join(filepath.Dir(launcher), "Assets")
 	if err := os.MkdirAll(assets, 0700); err != nil {
 		t.Fatal(err)

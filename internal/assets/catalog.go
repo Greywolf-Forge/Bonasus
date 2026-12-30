@@ -46,6 +46,7 @@ type layer struct {
 	textureNames map[string]string
 	contributing []int
 	indexReady   bool
+	indirect     bool
 }
 
 type Catalog struct {
@@ -451,14 +452,36 @@ func (c *Catalog) Open(logical string) (io.ReadCloser, Source, error) {
 }
 
 func (c *Catalog) OpenEncoded(logical, archiveKey string) (io.ReadCloser, Source, error) {
-	return c.openAsset(logical, archiveKey, false)
+	return c.openAsset(logical, archiveKey, allLayers)
 }
 
 func (c *Catalog) OpenInstallation(logical string) (io.ReadCloser, Source, error) {
-	return c.openAsset(logical, "", true)
+	return c.openAsset(logical, "", installationLayers)
 }
 
-func (c *Catalog) openAsset(logical, archiveKey string, installationOnly bool) (io.ReadCloser, Source, error) {
+type assetLookup uint8
+
+const (
+	allLayers assetLookup = iota
+	installationLayers
+	mountedProbe
+)
+
+func (c *Catalog) MountedAssetExists(logical string) (bool, error) {
+	file, _, err := c.openAsset(logical, "", mountedProbe)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err = file.Close(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (c *Catalog) openAsset(logical, archiveKey string, mode assetLookup) (io.ReadCloser, Source, error) {
 	name, err := cleanPath(logical)
 	if err != nil {
 		return nil, Source{}, err
@@ -469,6 +492,11 @@ func (c *Catalog) openAsset(logical, archiveKey string, installationOnly bool) (
 		return nil, Source{}, fs.ErrClosed
 	}
 	key := asciiFold(name)
+	var probe uint32
+	indexed := mode == mountedProbe && !strings.Contains(name, "~") && utf8.RuneCountInString(name) == len(name)
+	if indexed {
+		probe = CatalogCRC(enumName(name))
+	}
 	packedKey := key
 	if archiveKey != "" {
 		original, e := cleanPath(archiveKey)
@@ -479,11 +507,20 @@ func (c *Catalog) openAsset(logical, archiveKey string, installationOnly bool) (
 	}
 	for i := len(c.layers) - 1; i >= 0; i-- {
 		l := &c.layers[i]
-		if installationOnly && l.overlay() {
+		if mode == installationLayers && l.overlay() {
 			continue
 		}
 		if l.scope != "" && !strings.HasPrefix(key, asciiFold(l.scope)+"/") {
 			continue
+		}
+
+		if indexed && l.indexReady && !l.indirect {
+			if owner, found := l.winners[probe]; !found || owner.archive >= 0 {
+				if p, found := l.packs[packedKey]; found {
+					return l.openPacked(p)
+				}
+				continue
+			}
 		}
 		actual, err := resolveLooseAsset(l.root, name)
 		var file *os.File

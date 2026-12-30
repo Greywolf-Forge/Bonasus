@@ -2,6 +2,7 @@
 
 #include "game_start.h"
 #include "info_bridge.hpp"
+#include "xml_reset.hpp"
 #include "CvGameAI.h"
 #include "CvInitCore.h"
 #include "CvMap.h"
@@ -45,7 +46,9 @@ extern "C" int x5_game_init_v1(void *mod,void *base,x5_game_state *out,x5_failur
             symbol<void(*)(CvInitCore*,GameType)>(mod,base,"_ZN10CvInitCore7setTypeE8GameType")(&loaded,core.getType());
         if(loaded.getType()!=core.getType())
             throw std::runtime_error("loaded InitCore does not match the new game type");
-        symbol<void(*)(CvGame*,HandicapTypes)>(mod,base,"_ZN6CvGame4initE13HandicapTypes")(&g,static_cast<HandicapTypes>(handicap));
+        x5xml::gameReset([&]{
+            symbol<void(*)(CvGame*,HandicapTypes)>(mod,base,"_ZN6CvGame4initE13HandicapTypes")(&g,static_cast<HandicapTypes>(handicap));
+        });
         out->handicap=readHandicap(&g);
         out->turn=turn(&g);out->start_turn=start(&g);out->year=year(&g);out->max_turns=max(&g);out->end_turn=end(&g);
         out->map_seed=seed(&maprand(&g));out->sync_seed=seed(&sync(&g));

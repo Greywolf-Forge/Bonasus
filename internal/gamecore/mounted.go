@@ -24,23 +24,85 @@ func rulesKey(src assets.RulesFile, hasExecutable bool) string {
 }
 
 func MountedFiles(c *assets.Catalog) (assets.RulesFile, string, string, error) {
+	s, err := Resolve(c)
+	return s.Source, s.Rules, s.Native, err
+}
+
+type Selection struct {
+	Source                 assets.RulesFile
+	Rules, Native, SaveKey string
+	local                  *AuthorBuild
+}
+
+func (s Selection) Authored() bool { return s.local != nil }
+
+func Resolve(c *assets.Catalog) (Selection, error) {
 	src, native, err := c.GameCorePair()
+	s := Selection{Source: src, Native: native, Rules: src.SHA256}
 	if err != nil {
-		return src, src.SHA256, native, err
+		return s, err
 	}
 	rules := rulesKey(src, c.ApplicationExecutable() != "")
 	if src.Base && identifyRules(rules).image == StockSHA {
-		return src, rules, "", nil
+		s.Rules, s.Native, s.SaveKey = rules, "", rules
+		return s, nil
 	}
-	if rules != "" && c.ModName() != "" && IsolatedCampaign(rules) {
-		native, err = modLibrary(c.ModAssetsDirectory(), rules, native)
+	if rules != "" && c.ModName() != "" {
+		directory := c.ModAssetsDirectory()
+		home := os.Getenv("X5_GAMECORE_HOME")
+		if source, ok := authorSource(src, directory); ok {
+			choice, err := activeAuthor(source, home)
+			if err != nil {
+				return s, fmt.Errorf("selected local GameCore for %s: %w", c.ModName(), err)
+			}
+			if choice != nil {
+				s.local, s.Native, s.Rules, s.SaveKey = choice, choice.pkg.Path(), choice.pair.retail, choice.pkg.SaveKey()
+				return s, nil
+			}
+			if identifyRules(rules).retail == "" {
+				if err = pendingAuthor(source, home); err != nil {
+					return s, fmt.Errorf("local GameCore for %s: %w", c.ModName(), err)
+				}
+			}
+		}
+		if IsolatedCampaign(rules) {
+			rules, err = preferredRules(rules, home)
+			if err != nil {
+				return s, err
+			}
+			if rules != src.SHA256 {
+				directory, native = "", ""
+			}
+			native, err = modLibrary(directory, rules, native)
+		}
 	}
-	return src, rules, native, err
+	s.Rules, s.Native, s.SaveKey = rules, native, rules
+	return s, err
 }
 
 func distribution(rules string) corepackage.Build {
 	port := identifyRules(rules)
 	return corepackage.Build{ID: port.adapter, DLL: port.retail, Image: releasePins[port.image]}
+}
+
+func sameFamily(a, b rulesPair) bool {
+	return a.family != "" && a.family == b.family &&
+		a.operations&campaignOperation != 0 && b.operations&campaignOperation != 0
+}
+
+func preferredRules(original, home string) (string, error) {
+	p := identifyRules(original)
+	if p.family == "" {
+		return original, nil
+	}
+	rules, err := distribution(original).Variant(home)
+	if err != nil {
+		return "", err
+	}
+	if !sameFamily(p, identifyRules(rules)) {
+		return "", errors.New("selected GameCore variant does not belong to this mod")
+	}
+	return rules, nil
 }
 
 var errImageMismatch = errors.New("unqualified GameCore SHA-256")
@@ -103,17 +165,13 @@ func campaignNative(rules, path string) (string, error) {
 func findLibrary(player, directory, rules, native, home string) (string, error) {
 	b := distribution(rules)
 	if v, err := b.Selected(home); err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
+		return "", fmt.Errorf("selected GameCore %s: %w", b.ID, err)
 	} else if v.Image != "" {
 		path, err := v.Library(home)
 		if err != nil {
 			return "", err
 		}
-		if selected, err := libraryFile(path); !errors.Is(err, fs.ErrNotExist) {
-			return selected, err
-		}
+		return libraryFile(path)
 	}
 
 	path, err := packagedLibrary(player, rules)
@@ -148,11 +206,21 @@ func findLibrary(player, directory, rules, native, home string) (string, error) 
 }
 
 func PlayerFiles(c *assets.Catalog, warnings io.Writer) (assets.RulesFile, string, string, error) {
-	src, rules, native, err := MountedFiles(c)
-	if err == nil && src.SHA256 != rules {
+	s, err := PlayerSelection(c, warnings)
+	return s.Source, s.Rules, s.Native, err
+}
+
+func PlayerSelection(c *assets.Catalog, warnings io.Writer) (Selection, error) {
+	s, err := Resolve(c)
+	src, rules := s.Source, s.Rules
+	if err == nil && s.Authored() {
+		fmt.Fprintf(warnings, "Local GameCore %s, adapter %s, SHA-256 %s\n", s.local.Label(), s.local.pair.adapter, s.local.pkg.Image)
+	} else if err == nil && src.SHA256 != rules && src.Base {
 		fmt.Fprintf(warnings, "WARNING  Unknown Beyond the Sword version (Assets/%s, SHA-256 %s). Trying the stock BTS 3.19 GameCore. Custom DLL changes will not apply.\n", src.Path, src.SHA256)
+	} else if err == nil && src.SHA256 != rules {
+		fmt.Fprintf(warnings, "GameCore variant %s (%d civilizations)\n", identifyRules(rules).adapter, identifyRules(rules).civSlots)
 	}
-	return src, rules, native, err
+	return s, err
 }
 
 func ApplicationImage(rules, native, stock string) string {

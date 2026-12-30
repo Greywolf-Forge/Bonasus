@@ -56,7 +56,7 @@ func run(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%s (%s, BTS 3.19) %s\n", b.displayVersion(), b.target, b.date)
 		return nil
 	}
-	return errors.New("usage: bonasusx5 version | civ4-root | check-installation | window-probe | play | world-view | inspect-save | sdk-new-game | sdk-map | sdk-art | sdk-globals | sdk-define | sdk-text | sdk-types | sdk-basic-infos | sdk-options | sdk-bootstrap | sdk-pre-menu | sdk-post-menu | sdk-script")
+	return errors.New("usage: bonasus version | civ4-root | check-installation | window-probe | play | world-view | inspect-save | sdk-new-game | sdk-map | sdk-art | sdk-globals | sdk-define | sdk-text | sdk-types | sdk-basic-infos | sdk-options | sdk-bootstrap | sdk-pre-menu | sdk-post-menu | sdk-script")
 }
 
 func main() {

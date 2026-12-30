@@ -6312,8 +6312,8 @@
     "sha256": "0279b3226e70f7ec2a8b0127f4bcab524587486ae1f80b26eb46ee87ba95bfe4"
   },
   "libgodot.so": {
-    "bytes": 74760816,
-    "sha256": "67aea713424ff17da88f47b16007bddd09a08af87182e722654a4850b15b1d0a"
+    "bytes": 84770736,
+    "sha256": "cf4cff990681f7cd4b15a82126c75108955f44373049d6bc3cffc3bcc53c5943"
   },
   "notices/FFmpeg-Bink-WAV/COPYING.LGPLv2.1": {
     "bytes": 26517,
@@ -6346,6 +6346,10 @@
   "notices/Godot/LICENSE.txt": {
     "bytes": 1149,
     "sha256": "b0435e3b3e4e55238f05f4b306f30524a1b2e20147810d436eaa554fa6855c80"
+  },
+  "notices/Godot/MODULES.txt": {
+    "bytes": 104738,
+    "sha256": "1245c03b6fb4886ecbc06d90dfa6a8801b37952d3088f06c5aadf563f10c535b"
   },
   "notices/Python-3.14-LICENSE": {
     "bytes": 13804,

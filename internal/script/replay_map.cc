@@ -14,7 +14,15 @@ namespace {
 
 
 struct ReplayLayout : CvReplayInfo {
+#ifdef X5_REPLAY_MINIMAP_SIDE
+    static int byteCount(const CvReplayInfo& info) {
+        int64_t side=info.*(&ReplayLayout::m_iMinimapSize);
+        if(side<=0 || side*side/2>INT32_MAX) throw std::runtime_error("invalid archived minimap side");
+        return int(side*side/2);
+    }
+#else
     static int byteCount(const CvReplayInfo& info) { return info.*(&ReplayLayout::m_nMinimapSize); }
+#endif
 };
 }
 void x5_bind_replay_maps(PyObject *module, PyObject *loader, void *provider, void *base) {

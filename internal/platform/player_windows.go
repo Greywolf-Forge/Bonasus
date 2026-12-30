@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"bonasusx5/internal/playwatch"
 )
 
 const playerPipeEnv = "BONASUSX5_PLAYER_PIPES"
@@ -85,6 +87,8 @@ func closePlayerInputs(files map[string]*os.File) {
 }
 
 func runPlayerHost(cmd *exec.Cmd, inputs map[string]*os.File) (*playerRequest, map[string]*os.File, error) {
+	observer := playwatch.Attach(cmd)
+	defer observer.Close()
 	receive, out, err := os.Pipe()
 	if err != nil {
 		closePlayerInputs(inputs)
@@ -105,6 +109,7 @@ func runPlayerHost(cmd *exec.Cmd, inputs map[string]*os.File) (*playerRequest, m
 		}
 		return nil, nil, err
 	}
+	observer.Started(cmd.Process.Pid)
 	req, files, err := receivePlayer(receive, cmd.Process.Pid)
 	receive.Close()
 	if req != nil && err == nil {

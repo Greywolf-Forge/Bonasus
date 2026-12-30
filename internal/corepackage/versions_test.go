@@ -139,3 +139,42 @@ func TestSelectionScopedToSDK(t *testing.T) {
 		t.Fatal("invalid activation record")
 	}
 }
+
+func TestVariantPreferenceIsSeparateFromBuildSelection(t *testing.T) {
+	_, b, _ := fixture(t)
+	other := b
+	other.DLL = checksum([]byte("other original DLL"))
+	home := filepath.Join(t.TempDir(), "GameCores")
+	check := func(b Build, want string) {
+		t.Helper()
+		if got, err := b.Variant(home); err != nil || got != want {
+			t.Fatalf("variant = %q, %v, want %q", got, err, want)
+		}
+	}
+	check(b, b.DLL)
+	source := Build{DLL: b.DLL}
+	check(source, b.DLL)
+	if err := b.SelectVariant(home, other.DLL); err != nil {
+		t.Fatal(err)
+	}
+	check(b, other.DLL)
+	check(source, other.DLL)
+	check(other, other.DLL)
+	if v, err := b.Selected(home); err != nil || v.Image != "" {
+		t.Fatalf("unexpected build selection %v, %v", v, err)
+	}
+	if err := b.SelectVariant(home, "../other"); err == nil {
+		t.Fatal("invalid variant persisted")
+	}
+	check(b, other.DLL)
+	if err := b.SelectVariant(home, b.DLL); err != nil {
+		t.Fatal(err)
+	}
+	check(b, b.DLL)
+	if err := os.WriteFile(filepath.Join(home, b.variantPath()), []byte(other.DLL+"\n"+b.DLL), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Variant(home); err == nil {
+		t.Fatal("ambiguous preference accepted")
+	}
+}

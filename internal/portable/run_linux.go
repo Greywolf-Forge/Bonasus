@@ -92,8 +92,11 @@ func (p player) start(ctx context.Context, runtimeDir, core, version string, o o
 			return err
 		}
 	}
-	cmd := exec.CommandContext(ctx, filepath.Join(runtimeDir, "bonasusx5"), append([]string{"play-installed"}, p.arguments(o, dir)...)...)
+	cmd := exec.CommandContext(ctx, filepath.Join(runtimeDir, "bonasus"), append([]string{"play-installed"}, p.arguments(o, dir)...)...)
 	cmd.Dir, cmd.Env = dir, p.environment(runtimeDir, core, o.root, version)
+	if o.offline {
+		cmd.Env = append(cmd.Env, hostenv.OfflineKey+"=1")
+	}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if !o.check {
 		log, err := os.OpenFile(filepath.Join(dir, "game.log"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -166,7 +169,7 @@ func Run(image, version string, args []string) (err error) {
 		return err
 	}
 	start := func() error { return p.start(ctx, dir, bound.Stock(), version, o) }
-	if o.check {
+	if o.check || o.offline {
 		return start()
 	}
 	return playerupdate.Run(ctx, dir, host, version, start)

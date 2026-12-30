@@ -31,6 +31,7 @@ type Cursor struct {
 	types         map[string]string
 	mapped        *node
 	childNames    map[string]*node
+	rowContainer  string
 }
 
 func (c *Cursor) Load(catalog *assets.Catalog, logical string) error {
@@ -38,9 +39,18 @@ func (c *Cursor) Load(catalog *assets.Catalog, logical string) error {
 }
 
 func (c *Cursor) LoadWithCodePage(catalog *assets.Catalog, logical string, codePage CodePage) error {
+	return c.LoadInfo(catalog, logical, codePage, nil)
+}
+
+func (c *Cursor) LoadInfo(catalog *assets.Catalog, logical string, codePage CodePage, extensions map[string][]string) error {
 	d, err := readDocument(catalog, logical, codePage)
 	if err != nil {
 		return err
+	}
+	if names := extensions[d.root.tag]; len(names) != 0 {
+		if err := d.appendExtensions(names); err != nil {
+			return fmt.Errorf("%s: %w", logical, err)
+		}
 	}
 	*c = Cursor{Source: d.source, codePage: codePage, catalog: catalog, root: d.root, current: d.root, data: d.data, schema: d.schema}
 	return nil
@@ -221,11 +231,25 @@ func (c *Cursor) Locate(path string) bool {
 	return c.move(n)
 }
 
+func (c *Cursor) UseElementRows(container string) {
+	c.rowContainer = container
+}
+
+func (c *Cursor) step(parent *node, start, delta int) bool {
+	for i := start; i >= 0 && i < len(parent.children); i += delta {
+		n := parent.children[i]
+		if !n.comment || parent.tag != c.rowContainer {
+			return c.move(n)
+		}
+	}
+	return false
+}
+
 func (c *Cursor) Child() bool {
-	if c.current == nil || len(c.current.children) == 0 {
+	if c.current == nil {
 		return false
 	}
-	return c.move(c.current.children[0])
+	return c.step(c.current, 0, 1)
 }
 
 func (c *Cursor) ChildByTag(tag string) bool {
@@ -259,9 +283,7 @@ func (c *Cursor) sibling(delta int) bool {
 	if c.current == nil || c.current.parent == nil {
 		return false
 	}
-	nodes := c.current.parent.children
-	i := c.current.index + delta
-	return i >= 0 && i < len(nodes) && c.move(nodes[i])
+	return c.step(c.current.parent, c.current.index+delta, delta)
 }
 func (c *Cursor) FirstSiblingByTag(tag string) bool { return c.siblingByTag(tag, 0) }
 func (c *Cursor) NextSiblingByTag(tag string) bool  { return c.siblingByTag(tag, 1) }

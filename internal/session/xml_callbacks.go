@@ -21,21 +21,22 @@ import (
 )
 
 type xmlService struct {
-	define         *defineQuery
-	defineTypes    map[string]string
-	art            *artOwner
-	readingArt     bool
-	codePage       xmlhost.CodePage
-	infoFamilies   map[string]string
-	basicFamilies  map[string]struct{}
-	admittingInfos bool
-	trace          io.Writer
-	catalog        *assets.Catalog
-	admit          func(*xmlhost.Cursor) error
-	open           map[cgo.Handle]struct{}
-	sources        []assets.Source
-	messages       []string
-	err            error
+	define           *defineQuery
+	defineTypes      map[string]string
+	art              *artOwner
+	readingArt       bool
+	codePage         xmlhost.CodePage
+	infoFamilies     map[string]string
+	actionExtensions map[string][]string
+	basicFamilies    map[string]struct{}
+	admittingInfos   bool
+	trace            io.Writer
+	catalog          *assets.Catalog
+	admit            func(*xmlhost.Cursor) error
+	open             map[cgo.Handle]struct{}
+	sources          []assets.Source
+	messages         []string
+	err              error
 }
 type xmlCursor struct {
 	requestedName string
@@ -91,7 +92,7 @@ func x5_xml_op(token C.uintptr_t, op C.int, arg *C.char) C.int {
 	switch op {
 	case C.X5_LOAD:
 		name := C.GoString(arg)
-		if err := c.LoadWithCodePage(c.owner.catalog, name, c.owner.codePage); err != nil {
+		if err := c.LoadInfo(c.owner.catalog, name, c.owner.codePage, c.owner.actionExtensions); err != nil {
 			c.owner.fail(fmt.Errorf("load %q: %w", name, err))
 			return -1
 		}
