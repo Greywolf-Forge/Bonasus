@@ -125,10 +125,6 @@ func (r *NIFRecordRange) ApplyLocalProperties(records []NIFRecordRange, props ma
 }
 
 func sourceGraph(records []NIFRecordRange) ([]sceneObject, error) {
-	return sourceGraphWithLinks(records, false)
-}
-
-func sourceGraphWithLinks(records []NIFRecordRange, sourceLinkOrder bool) ([]sceneObject, error) {
 	objects := make([]sceneObject, len(records))
 	for i := range objects {
 		objects[i].parent = -1
@@ -141,9 +137,6 @@ func sourceGraphWithLinks(records []NIFRecordRange, sourceLinkOrder bool) ([]sce
 			child := int(ref.Value)
 			if child >= len(records) || records[child].Local == nil {
 				return nil, errors.New("invalid NIF scene child")
-			}
-			if old := objects[child].parent; old != -1 && old != i && !sourceLinkOrder {
-				return nil, errors.New("NIF object has multiple scene parents")
 			}
 			objects[child].parent = i
 		}
@@ -350,16 +343,8 @@ func (r *RestShape) BindSurface(data []byte, header NIFContainerHeader, records 
 }
 
 func (m *Geometry) prepareRig(data []byte) (*Rig, error) {
-	return m.prepareRigWithLinks(data, false)
-}
-
-func (m *Geometry) prepareSourceRig(data []byte) (*Rig, error) {
-	return m.prepareRigWithLinks(data, true)
-}
-
-func (m *Geometry) prepareRigWithLinks(data []byte, sourceLinkOrder bool) (*Rig, error) {
 	records := m.Walk.Records
-	objects, err := sourceGraphWithLinks(records, sourceLinkOrder)
+	objects, err := sourceGraph(records)
 	if err != nil {
 		return nil, err
 	}

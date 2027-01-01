@@ -4,6 +4,7 @@ import "maps"
 
 type PaintTarget struct {
 	tabBoxLayout    bool
+	tabBrush        bool
 	tabEditPolicy   bool
 	tabSliderWidth  bool
 	tabAvailability bool
@@ -16,6 +17,7 @@ type ControlSource struct{ mark byte }
 
 type TabPaint struct {
 	EditReplacement             uint64
+	Brush                       CellAddress
 	BoxLayout                   *TabBoxLayout
 	LabelDefaultSize            bool
 	SpinValue                   float32
@@ -214,6 +216,15 @@ func (f *Frame) visitPaint(previous *Frame, help func(uint64, HelpArea), screen 
 			continue
 		}
 		if d := f.dialogs[key.Owner]; d != nil {
+			if key.tabBrush {
+				section := d.Tool.Sections[key.Index]
+				cell, ok := section.choice()
+				if !ok {
+					return false
+				}
+				tab(PaintTarget{Owner: key.Owner, Index: section.Node}, TabPaint{Kind: "BrushChoice", Brush: cell})
+				continue
+			}
 			if key.Index == activeTabIndex {
 				before := previous.dialogs[key.Owner]
 				tab(key, TabPaint{Kind: "ActiveTab", Value: d.ActiveTab, Source: change.controlSource, HideBeforePresent: before != nil && d.pageHideGeneration != before.pageHideGeneration})

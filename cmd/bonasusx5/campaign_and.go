@@ -142,7 +142,9 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		if *hold < 0 || (*hold > 0 && *to >= 0) {
 			return errors.New("choose one nonnegative --window-hold interval or an absolute --to turn")
 		}
-	} else if language.explicit || *hold != 0 || *profileFile != "" || *audioServer != "" || *observeUnitSound || *menu || frames.samples > 0 || *uncapped || *noVSync {
+	} else if *profileFile != "" && !filepath.IsAbs(*profileFile) {
+		return errors.New("campaign profile must be an absolute path")
+	} else if language.explicit || *hold != 0 || *audioServer != "" || *observeUnitSound || *menu || frames.samples > 0 || *uncapped || *noVSync {
 		return errors.New("window settings require --window")
 	}
 	mod := *menuMod
@@ -223,16 +225,20 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 	if err := os.Mkdir(cache, 0700); err != nil {
 		return err
 	}
-	if *graphical {
-		local := filepath.Join(dataRoot, "local")
-		pfl := filepath.Join(local, "Profiles", "Default Profile.pfl")
-		saves := filepath.Join(profileDir, "Saves", "single")
-		for _, path := range []string{filepath.Dir(pfl), saves} {
-			if err := os.MkdirAll(path, 0700); err != nil {
-				return err
-			}
+	var pfl string
+	local := filepath.Join(dataRoot, "local")
+	if *profileFile != "" {
+		pfl = filepath.Join(local, "Profiles", "Default Profile.pfl")
+		if err := os.MkdirAll(filepath.Dir(pfl), 0700); err != nil {
+			return err
 		}
 		if err := seedCampaignProfile(*profileFile, pfl); err != nil {
+			return err
+		}
+	}
+	if *graphical {
+		saves := filepath.Join(profileDir, "Saves", "single")
+		if err := os.MkdirAll(saves, 0700); err != nil {
 			return err
 		}
 		catalog, err := mountPlayCatalog(root, mod, ini, profileDir, docs)
@@ -337,6 +343,9 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		}
 	}
 	profile := session.Profile{Language: 0, CodePage: xmlhost.Windows1252, CampaignCache: cache, PostMenu: true}
+	if err = setupApplicationProfile(cat, &profile, pfl); err != nil {
+		return err
+	}
 	if *trace {
 		profile.XMLTrace = os.Stderr
 	}
@@ -399,6 +408,7 @@ func readCampaignWorld(p gamecore.Provider, env *save.Envelope, setup *taggedSet
 	state, err := session.RestoreTaggedInit(p, env, session.TaggedIdentity{
 		Revision: setup.Revision, Bytes: setup.BytesRead, Players: len(setup.Slots), Turn: setup.GameTurn,
 		Victories: setup.Victories, Options: setup.CustomMapOptions, Checksum: setup.AssetChecksum, MapScript: setup.MapScript,
+		LockedAssets: setup.GameOptions["GAMEOPTION_LOCK_MODS"],
 	})
 	if err != nil {
 		return fmt.Errorf("InitCore: %w", err)
@@ -438,9 +448,9 @@ func resumeCampaign(rt *script.Runtime, p gamecore.Provider, cat *assets.Catalog
 }
 
 type campaignProgress struct {
-	out                         io.Writer
-	first                       session.TurnSlice
-	target, turn, updates, idle int
+	out                               io.Writer
+	first                             session.TurnSlice
+	target, turn, seat, updates, idle int
 }
 
 func (c *campaignProgress) ended(state session.TurnSlice) bool {
@@ -449,7 +459,7 @@ func (c *campaignProgress) ended(state session.TurnSlice) bool {
 
 func (c *campaignProgress) begin(p gamecore.Provider, first session.TurnSlice) error {
 	out, target := c.out, c.target
-	c.first, c.turn = first, first.Turn
+	c.first, c.turn, c.seat = first, first.Turn, first.LocalPlayer
 	if first.Turn < 0 || target < first.Turn || target > math.MaxInt32 {
 		return fmt.Errorf("invalid turn interval %d..%d", first.Turn, target)
 	}
@@ -508,8 +518,15 @@ func reportCampaignTurn(out io.Writer, p gamecore.Provider, state session.TurnSl
 func (c *campaignProgress) advance(p gamecore.Provider, next session.TurnSlice) error {
 	c.updates++
 	first := c.first
-	if next.Turn < c.turn || next.Turn > c.turn+1 || next.Turn > c.target || next.Elapsed-first.Elapsed != next.Turn-first.Turn || next.LocalPlayer != first.LocalPlayer || !next.LocalAlive {
+	if next.Turn < c.turn || next.Turn > c.turn+1 || next.Turn > c.target || next.Elapsed-first.Elapsed != next.Turn-first.Turn {
 		return fmt.Errorf("unexpected transition at T%d: %+v", c.turn, next)
+	}
+	if next.LocalPlayer != c.seat {
+		if err := c.handover(p, next); err != nil {
+			return err
+		}
+	} else if !next.LocalAlive {
+		return fmt.Errorf("player %d was defeated at T%d", c.seat, next.Turn)
 	}
 	if next.Turn == c.turn {
 		c.idle++
@@ -523,7 +540,7 @@ func (c *campaignProgress) advance(p gamecore.Provider, next session.TurnSlice) 
 		return err
 	}
 	expected := c.target - next.Turn
-	left, err := session.AutoPlay(p, first.LocalPlayer, 0)
+	left, err := session.AutoPlay(p, c.seat, 0)
 	if err != nil {
 		return err
 	}
@@ -533,10 +550,26 @@ func (c *campaignProgress) advance(p gamecore.Provider, next session.TurnSlice) 
 	return nil
 }
 
+func (c *campaignProgress) handover(p gamecore.Provider, next session.TurnSlice) error {
+	alive, err := session.PlayerAlive(p, c.seat)
+	if err != nil {
+		return err
+	}
+	if alive || !next.LocalKnown || !next.LocalAlive || next.HumansAlive != 1 {
+		return fmt.Errorf("unexpected change of seat %d (alive %t) at T%d: %+v", c.seat, alive, c.turn, next)
+	}
+	fmt.Fprintf(c.out, "campaign seat turn=%d defeated=%d player=%d\n", next.Turn, c.seat, next.LocalPlayer)
+	c.seat = next.LocalPlayer
+	if left := c.target - next.Turn; left > 0 {
+		_, err = session.AutoPlay(p, c.seat, left)
+	}
+	return err
+}
+
 func (c *campaignProgress) finish(state session.TurnSlice) error {
 	target := c.target
-	if state.Turn != target || state.LocalPlayer != c.first.LocalPlayer {
-		return fmt.Errorf("stopped at T%d, expected T%d with original player", state.Turn, target)
+	if state.Turn != target || state.LocalPlayer != c.seat {
+		return fmt.Errorf("stopped at T%d, expected T%d with player %d: %+v", state.Turn, target, c.seat, state)
 	}
 	if !state.LocalHuman || !state.LocalTurn || state.HumansAlive != 1 || state.GameOver {
 		return fmt.Errorf("active single-player seat was not restored at T%d: %+v", target, state)

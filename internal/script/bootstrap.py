@@ -8,6 +8,7 @@ import importlib.util
 import io
 import itertools
 import operator
+import struct
 import re
 import sys
 import tokenize
@@ -15,22 +16,7 @@ import types
 
 _native_open = builtins.open
 
-def _simple_statements(source):
-    if 'print' not in source and 'exec' not in source:
-        return source
-
-
-
-
-    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    offsets = [0]
-    for line in io.StringIO(source):
-        offsets.append(offsets[-1] + len(line))
-
-    def position(where):
-        return offsets[where[0] - 1] + where[1]
-
-    edits = []
+def _statement_heads(source, tokens, position, keywords):
     statement_start = True
     if_condition = None
     depth = 0
@@ -48,7 +34,7 @@ def _simple_statements(source):
         if at_start and token.type == tokenize.NAME and token.string in ('if', 'elif', 'else'):
             if_condition = position(token.end), token.string
         inline_if = False
-        if (token.type == tokenize.NAME and token.string in ('print', 'exec')
+        if (token.type == tokenize.NAME and token.string in keywords
                 and if_condition is not None and depth == 0
                 and previous is not None and previous.type == tokenize.OP
                 and previous.string == ':'):
@@ -71,10 +57,28 @@ def _simple_statements(source):
             elif token.string in (')', ']', '}'):
                 depth -= 1
         previous = token
-        if not (at_start or inline_if) or token.type != tokenize.NAME or token.string not in ('print', 'exec'):
-            continue
+        if (at_start or inline_if) and token.type == tokenize.NAME and token.string in keywords:
+            yield index, token
+
+def _simple_statements(source):
+    if 'print' not in source and 'exec' not in source:
+        return source
+
+
+
+
+    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    offsets = [0]
+    for line in io.StringIO(source):
+        offsets.append(offsets[-1] + len(line))
+
+    def position(where):
+        return offsets[where[0] - 1] + where[1]
+
+    edits = []
+    for index, token in _statement_heads(source, tokens, position, ('print', 'exec')):
         after = position(token.end)
-        if after < len(source) and not (source[after].isspace() or source[after] in '(;'):
+        if after < len(source) and not (source[after].isspace() or source[after] in "(;\"'"):
             continue
         body = []
         for end in range(index + 1, len(tokens)):
@@ -338,16 +342,7 @@ def _raise_statements(source, reserved_names=(), runtime_helpers=None):
         return offsets[where[0] - 1] + where[1]
 
     edits, helper_name = [], None
-    statement_start = True
-    for index, token in enumerate(tokens):
-        if token.type == tokenize.NEWLINE:
-            statement_start = True
-            continue
-        if token.type in (tokenize.INDENT, tokenize.DEDENT, tokenize.NL, tokenize.COMMENT):
-            continue
-        at_start, statement_start = statement_start, False
-        if not at_start or token.type != tokenize.NAME or token.string != 'raise':
-            continue
+    for index, token in _statement_heads(source, tokens, position, ('raise',)):
         depth, commas, body, semicolon, top_lambda = 0, [], [], False, False
         for end in range(index + 1, len(tokens)):
             part = tokens[end]
@@ -2357,7 +2352,7 @@ def bind_tabs(extensions, names, screen_names, invoke):
                 args = replay_map(args[0]) + args[1:]
             if name == 'addSpecificUnitGraphicGFC' and len(args) == 13:
                 unit = args[1]
-                if not isinstance(unit, extensions.CyUnit) or unit.isNone():
+                if not isinstance(unit, extensions.CyUnit) or _missing_sdk_object(unit):
                     raise TypeError("addSpecificUnitGraphicGFC requires a live CyUnit")
                 args = (args[0], unit.getOwner(), unit.getID()) + args[2:]
             if name == 'addEditBoxGFC':
@@ -2587,6 +2582,18 @@ def bind_popup(extensions, submit):
     CyPopupInfo.__module__ = extensions.__name__
     extensions.CyPopupInfo = CyPopupInfo
 
+def _missing_sdk_object(value):
+    if value is None:
+        return True
+    is_none = getattr(value, "isNone", None)
+    return is_none is not None and is_none()
+
+def _empty_plot(extensions):
+
+
+    cls = extensions.CyPlot
+    return cls() if hasattr(cls, "isNone") else None
+
 def _sdk_enum(value, family):
 
 
@@ -2769,8 +2776,30 @@ def bind_hud_queries(extensions, query, measure, help_source):
         if not isinstance(plot, extensions.CyPlot):
             raise TypeError("JustLookAtPlot requires a CyPlot")
         just_look_at(self, plot.getPoint())
+    def look_at_unit(self, unit, /):
+
+
+        if not isinstance(unit, extensions.CyUnit):
+            raise TypeError("LookAtUnit requires a CyUnit")
+        just_look_at_plot(self, unit.plot())
+    def camera_angle(name, published):
+        def get(self):
+            bits, live = query(name)
+            return struct.unpack('<f', struct.pack('<i', bits))[0] if live else published(self)
+        return get
+    def camera_call(name):
+        def call(self, value, /):
+            query(name, struct.unpack('<i', struct.pack('<f', value))[0])
+        return call
+    for method, name in (('GetBaseTurn', 'cameraBaseTurn'), ('GetBasePitch', 'cameraBasePitch')):
+        setattr(extensions.CyCamera, method, camera_angle(name, getattr(extensions.CyCamera, method)))
+    for method, name in (('SetBaseTurn', 'cameraSetBaseTurn'), ('SetBasePitch', 'cameraSetBasePitch'),
+                         ('MoveBaseTurnLeft', 'cameraTurnLeft'), ('MoveBaseTurnRight', 'cameraTurnRight'),
+                         ('ZoomIn', 'cameraZoomIn'), ('ZoomOut', 'cameraZoomOut')):
+        setattr(extensions.CyCamera, method, camera_call(name))
     extensions.CyCamera.JustLookAt = just_look_at
     extensions.CyCamera.JustLookAtPlot = just_look_at_plot
+    extensions.CyCamera.LookAtUnit = look_at_unit
     extensions.isMouseOverGameSurface = lambda: bool(query("isMouseOverGameSurface")[0])
     def focus_game_surface():
         query("setFocusToCVG")
@@ -2834,7 +2863,7 @@ def bind_hud_queries(extensions, query, measure, help_source):
     iface.getGotoPlot = lambda self: interface_plot(self, 'getGotoPlot')
     def mouse_over_plot(self):
         x, y = query('getMouseOverPlot')
-        return extensions.CyMap().plot(x, y) if x >= 0 and y >= 0 else extensions.CyPlot()
+        return extensions.CyMap().plot(x, y) if x >= 0 and y >= 0 else _empty_plot(extensions)
     iface.getMouseOverPlot = mouse_over_plot
     def mouse_position(self):
         x, y = query("getMousePos")
@@ -2848,11 +2877,11 @@ def bind_hud_queries(extensions, query, measure, help_source):
         if owner < 0:
             return None
         unit = extensions.CyGlobalContext().getPlayer(owner).getUnit(ident)
-        return unit if unit is not None and not unit.isNone() else None
+        return None if _missing_sdk_object(unit) else unit
     def city_ref(city):
         if not isinstance(city, extensions.CyCity):
             raise TypeError("expected a CyCity")
-        return (-1, -1) if city.isNone() else (city.getOwner(), city.getID())
+        return (-1, -1) if _missing_sdk_object(city) else (city.getOwner(), city.getID())
     def select_city(self, city, test_production):
         query("selectCityTestProduction" if test_production else "selectCity", *city_ref(city))
     def add_city(self, city):
@@ -2877,12 +2906,10 @@ def bind_hud_queries(extensions, query, measure, help_source):
     iface.getSelectionUnit = lambda self, index: resolve_unit(*query('getSelectionUnit', index))
     def selection_plot(self):
         value = self.getHeadSelectedCity() or self.getHeadSelectedUnit()
-
-
-        return value.plot() if value is not None else extensions.CyPlot()
+        return value.plot() if value is not None else _empty_plot(extensions)
     iface.getSelectionPlot = selection_plot
     def cache_plot(self, plot):
-        if plot is None or plot.isNone():
+        if _missing_sdk_object(plot):
             query('cacheInterfacePlotUnits', -1, -1)
         else:
             query('cacheInterfacePlotUnits', plot.getX(), plot.getY())

@@ -164,16 +164,19 @@ func (b *tabScrollBar) retireGrip(s *scene, node nodeRef) error {
 }
 
 func (c *tabScrollClient) mountBars(s *scene) error {
+	if c.metrics.Barless {
+		return c.bindScrollPlane(s)
+	}
 	metrics := c.metrics.Bars
 	for axis := range 2 {
-		if (c.list != nil || c.popup != nil) && axis == 0 {
+		if c.metrics.Hidden[axis] || (c.list != nil || c.popup != nil) && axis == 0 {
 			continue
 		}
 		if err := metrics.ValidatePaintLayers(axis); err != nil {
 			return err
 		}
 		for _, a := range metrics.BarArrows[axis] {
-			if a.Repeat == 0 {
+			if !metrics.NoArrows[axis] && a.Repeat == 0 {
 				return fmt.Errorf("ScrollPanel arrow Repeat0 requires global timer-owner ordering")
 			}
 		}
@@ -188,7 +191,7 @@ func (c *tabScrollClient) mountBars(s *scene) error {
 	s.retainChild = c.retain
 	defer func() { s.retainChild = prior }()
 	for axis, bar := range c.bars {
-		if (c.list != nil || c.popup != nil) && axis == 0 {
+		if c.metrics.Hidden[axis] || (c.list != nil || c.popup != nil) && axis == 0 {
 			continue
 		}
 		b := &tabScrollBar{client: c, axis: axis, hoverSide: -1}
@@ -211,6 +214,9 @@ func (c *tabScrollClient) mountBars(s *scene) error {
 		}
 		b.middle.retireGrip = b.retireGrip
 		for _, end := range []int{1, 0} {
+			if metrics.NoArrows[axis] {
+				continue
+			}
 			length := metrics.BarArrows[axis][end].Preferred[axis]
 			arrow := &staticEditArrow{node: s.add(bar, "Control")}
 			b.arrows[end] = arrow
@@ -228,9 +234,36 @@ func (c *tabScrollClient) mountBars(s *scene) error {
 			return err
 		}
 	}
+	if style := c.metrics.BottomRight; style.Name != "" {
+		c.corner = s.add(c.bars[0], "Control")
+		s.set(c.corner, "set_mouse_filter", 2)
+		s.set(c.corner, "set_visible", false)
+		size := gfc.Rect{Width: metrics.Scroll[0], Height: metrics.Scroll[1]}
+		states := []string{"Default", "Disable", "Winoff", "WinoffDisable"}
+		if border := c.metrics.CornerBorder; border.Border.Name != "" {
+			c.cornerSkin.state = make(map[string]nodeRef)
+			for _, state := range states {
+				root := s.add(c.corner, "Control")
+				s.place(root, size)
+				s.set(root, "set_mouse_filter", 2)
+				s.set(root, "set_visible", false)
+				if err := s.paintBorder(root, style.Name, int(size.Width), int(size.Height), border, 0, 0, state, &s.tree.report); err != nil {
+					return err
+				}
+				c.cornerSkin.state[state] = root
+			}
+		} else {
+			c.cornerSkin = s.sliderSkinLayers(c.corner, size, style.Name+" ", states, style.PanelInner, &s.tree.report)
+		}
+		c.cornerSkin.show(s, "Default")
+	}
 	if c.treeRange != nil || c.popup != nil {
 		return s.err
 	}
+	return c.bindScrollPlane(s)
+}
+
+func (c *tabScrollClient) bindScrollPlane(s *scene) error {
 
 	s.set(c.owner.viewport, "set_mouse_filter", 2)
 	s.set(c.owner.content, "set_mouse_filter", 0)
@@ -279,6 +312,9 @@ func (b *tabScrollBar) refresh(s *scene) error {
 		return err
 	}
 	for end, a := range b.arrows {
+		if a == nil {
+			continue
+		}
 		size := c.metrics.Bars.BarArrows[b.axis][end].Preferred[b.axis]
 		start := int32(0)
 		if end == 1 {
@@ -295,16 +331,27 @@ func (b *tabScrollBar) refresh(s *scene) error {
 }
 
 func (c *tabScrollClient) refreshBars(s *scene) error {
+	if c.metrics.Barless {
+		return s.err
+	}
 	prior := s.retainChild
 	s.retainChild = c.retain
 	defer func() { s.retainChild = prior }()
-	for _, b := range c.presentation {
+	for axis, b := range c.presentation {
+		if c.metrics.Hidden[axis] {
+			continue
+		}
 		if b == nil {
 			return fmt.Errorf("missing source ScrollPanel bar presentation")
 		}
 		if err := b.refresh(s); err != nil {
 			return err
 		}
+	}
+	if c.corner != nil {
+		cross := c.metrics.Bars.Scroll
+		s.place(c.corner, gfc.Rect{X: c.client[0], Width: cross[0], Height: cross[1]})
+		s.set(c.corner, "set_visible", c.presence.Horizontal && c.presence.Vertical)
 	}
 	return s.err
 }

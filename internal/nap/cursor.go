@@ -160,8 +160,7 @@ func DecodeCursor(raw []byte) (*CursorAnimation, error) {
 	}
 	extent := uint64(u32(raw[4:]))
 
-	legacy := extent == uint64(len(raw))
-	if !legacy && extent+8 != uint64(len(raw)) {
+	if extent != uint64(len(raw)) && extent+8 != uint64(len(raw)) {
 		return nil, errors.New("invalid ANI extent")
 	}
 	var h, rate, seq []byte
@@ -217,9 +216,6 @@ func DecodeCursor(raw []byte) (*CursorAnimation, error) {
 	flags, steps := u32(h[32:]), int(u32(h[8:]))
 	if steps == 0 || (flags != 1 && flags != 3) || (seq != nil) != (flags&2 != 0) || (seq != nil && len(seq)/4 != steps) || (seq == nil && len(a.Frames) != steps) || (rate != nil && len(rate)/4 != steps) {
 		return nil, errors.New("ANI steps or sequence disagree with header")
-	}
-	if legacy && (len(a.Frames) != 1 || steps != 1 || rate != nil || seq != nil) {
-		return nil, errors.New("invalid legacy ANI layout")
 	}
 	for _, f := range a.Frames {
 		sz := f.Pixels.Bounds().Size()

@@ -237,10 +237,14 @@ func withAdmittedProvider(path string, use func(Provider) error, admit func(stri
 	if err = bindAdapter((Provider{ImageSHA256: contract}).profile()); err != nil {
 		return result, err
 	}
+	resident, err := residentImage(f)
+	if err != nil {
+		return result, err
+	}
 	var diag [512]C.char
 	var mapped C.x5_mapping
 	result.Terminal = TerminalUnknown
-	core := C.x5_v1_open(C.x5_file(f.Fd()), &mapped, &diag[0], C.size_t(len(diag)))
+	core := C.x5_v1_open(C.x5_file(resident), &mapped, &diag[0], C.size_t(len(diag)))
 	if core == nil {
 		return result, errors.New(C.GoString(&diag[0]))
 	}

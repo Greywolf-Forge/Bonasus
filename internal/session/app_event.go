@@ -44,6 +44,17 @@ func ReportApplicationInit(p gamecore.Provider) error {
 	return h.reportLifecycleEvent(p, 0)
 }
 
+func ReportApplicationActive(p gamecore.Provider) error {
+	if err := Check(p); err != nil {
+		return err
+	}
+	h := activeClient.Load().host
+	if h.python == nil || !h.appInitialized {
+		return errors.New("application activation requires the initialized event manager")
+	}
+	return h.reportLifecycleEvent(p, 3)
+}
+
 func ReportApplicationExit(p gamecore.Provider) error {
 	if err := Check(p); err != nil {
 		return err

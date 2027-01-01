@@ -140,7 +140,10 @@ func (leaf actionTextLeaf) updatePoint(s *scene, w gfc.ScreenWidget, rect gfc.Re
 	g := leaf.paint.flow.point
 
 	s.place(leaf.button, gfc.Rect{Width: rect.Width, Height: rect.Height})
-	s.place(leaf.label, gfc.Rect{Width: max(0, rect.Width-int32(g.Border[0]+g.Border[2]+g.Extra[0]+g.Extra[2])), Height: max(0, rect.Height-int32(g.Border[1]+g.Border[3]+g.Extra[1]+g.Extra[3]))})
+	width := rect.Width - int32(g.Border[0]+g.Border[2]+g.Extra[0]+g.Extra[2])
+	height := rect.Height - int32(g.Border[1]+g.Border[3]+g.Extra[1]+g.Extra[3])
+	s.set(leaf.label, "set_position", pointCaptionOffset(g, false))
+	s.set(leaf.label, "set_size", vec2{float32(max(0, width)), float32(max(0, height))})
 	leaf.paint.flow.lastState = ""
 }
 

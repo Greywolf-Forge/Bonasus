@@ -33,6 +33,22 @@ func (r *Runtime) SetViewport(v *presentation.ViewExchange) error {
 	return nil
 }
 
+//export x5_script_key_down
+func x5_script_key_down(token C.uintptr_t, key C.int32_t, modifier C.uint32_t) C.int {
+	r := cgo.Handle(token).Value().(*Runtime)
+	if r.ready() != nil {
+		return -1
+	}
+	down, err := session.InputKeyDown(r.provider, int32(key), uint32(modifier))
+	if err != nil {
+		return -1
+	}
+	if down {
+		return 1
+	}
+	return 0
+}
+
 //export x5_script_view
 func x5_script_view(token C.uintptr_t, out *C.x5_view) C.int {
 	r := cgo.Handle(token).Value().(*Runtime)

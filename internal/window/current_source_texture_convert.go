@@ -49,15 +49,22 @@ func currentSourceTextureUploadPlanWithDefaultMips(v nap.NIFPixelData, preferenc
 }
 
 func currentSourceTextureUploadPlanWithPalette(v nap.NIFPixelData, preferences nap.SourceTexturePreferences, palette *nap.CurrentPixelPaletteObservation, readDefaultMips func() (bool, error)) (currentSourceTextureUpload, error) {
-	var entries *nap.NIFPixelPalette
-	if palette != nil {
-		value := palette.Value()
-		entries = &value
+	return currentSourceTextureConvert(v, preferences, sourcePaletteEntries(palette), readDefaultMips)
+}
+
+func sourcePaletteEntries(palette *nap.CurrentPixelPaletteObservation) *nap.NIFPixelPalette {
+	if palette == nil {
+		return nil
 	}
-	return currentSourceTextureConvert(v, preferences, entries, readDefaultMips)
+	value := palette.Value()
+	return &value
 }
 
 func currentSourceTextureConvert(v nap.NIFPixelData, preferences nap.SourceTexturePreferences, palette *nap.NIFPixelPalette, readDefaultMips func() (bool, error)) (currentSourceTextureUpload, error) {
+	return convertSourcePixels(v, preferences, palette, false, readDefaultMips)
+}
+
+func convertSourcePixels(v nap.NIFPixelData, preferences nap.SourceTexturePreferences, palette *nap.NIFPixelPalette, writable bool, readDefaultMips func() (bool, error)) (currentSourceTextureUpload, error) {
 	var none currentSourceTextureUpload
 	layout, err := sourceTextureLayout(v)
 	if err != nil {
@@ -102,7 +109,11 @@ func currentSourceTextureConvert(v nap.NIFPixelData, preferences nap.SourceTextu
 		for _, mip := range mips {
 			size += int(mip.Width) * int(mip.Height) * 4
 		}
-		upload.payload = make([]byte, size)
+		if writable && (layout == &sourceLayoutBGRA32 || layout == &sourceLayoutRGBA32) && len(v.Pixels) == size {
+			upload.payload = v.Pixels
+		} else {
+			upload.payload = make([]byte, size)
+		}
 		layout.expand(upload.payload, v, palette)
 	}
 	if upload.bump() {

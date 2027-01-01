@@ -74,14 +74,7 @@ func (s *PrivateLeaderhead) advance(seconds float32) error {
 		}
 		process.time = s.elapsed
 	}
-	if seconds < 0 {
-		seconds = 0
-	}
-	if seconds > float32(.2) {
-		seconds = float32(.2)
-	}
-
-	s.elapsed += seconds
+	s.elapsed += presentation.LeaderFrameSeconds(seconds)
 	if err := s.advanceActors(); err != nil {
 		return err
 	}

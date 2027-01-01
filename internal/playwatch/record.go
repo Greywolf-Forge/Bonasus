@@ -58,6 +58,10 @@ const (
 	Movie
 	Controls
 	Other
+	Shaders
+	FramePending
+	FrameBlocked
+	FrameApply
 	stageCount
 )
 

@@ -129,7 +129,7 @@ func (h *services) removeSelectionUnit(p gamecore.Provider, unit unsafe.Pointer)
 	if err != nil || node.ptr == nil {
 		return false, err
 	}
-	key, err := h.unitSelectionKey(unit)
+	key, err := h.unitSelectionKey(p, unit)
 	if err != nil {
 		return false, err
 	}

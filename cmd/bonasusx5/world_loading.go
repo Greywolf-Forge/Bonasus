@@ -26,6 +26,17 @@ func (b *worldLink) worldTickSources(timer <-chan time.Time, firstTimer, firstSc
 	return timer, b.overlay.clock.Ready()
 }
 
+func (b *worldLink) loadingNeedsPoll(mode worldDrawMode, pending *pendingSceneFrame) bool {
+	if b.rendererDrawingStopped {
+		return false
+	}
+	if mode != drawWorld || pending != nil {
+		return true
+	}
+	p := b.sourceTexturePending.Load()
+	return p != nil && p.world.Load() == nil
+}
+
 type loadingArtRequest struct {
 	finish       bool
 	slides       *window.LoadingShow

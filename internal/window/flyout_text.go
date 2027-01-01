@@ -52,7 +52,6 @@ func styledCaptionParts(source string, project func(string, int) string, font ca
 		}
 		tag := source[:end]
 		source = source[end+1:]
-
 		body, empty := strings.CutSuffix(tag, "/")
 		if empty {
 			body = strings.TrimRight(body, " \t\r\n")
@@ -66,7 +65,7 @@ func styledCaptionParts(source string, project func(string, int) string, font ca
 		if sized {
 			var err error
 			side, err = strconv.Atoi(n)
-			if err != nil || side <= 0 || side > math.MaxInt32 || (!empty && !paired) {
+			if err != nil || side <= 0 || side > math.MaxInt32 {
 				return nil, nil, "", fmt.Errorf("invalid inline image %q", tag)
 			}
 		}
@@ -155,6 +154,18 @@ func (s *scene) faceTextExtent(face theme.FontFace, style theme.Style, text stri
 	return size, err
 }
 
+func (s *scene) setLabelCaption(label nodeRef, text string, justify int32, style theme.Style, state string) string {
+	source, err := style.LabelSourceAlpha(state)
+	if err != nil {
+		s.err = err
+		return ""
+	}
+	if source {
+		return s.setFormattedCaption(label, text, justify, s.faceSpan(style), caption.FormatSourceAlpha)
+	}
+	return s.setFaceCaption(label, text, justify, style)
+}
+
 func (s *scene) setScreenLabelCaption(label nodeRef, v gfc.ScreenWidget) string {
 	if pointLabel(v) || attachedScreenLabel(v) {
 		state := "Default"
@@ -175,14 +186,7 @@ func (s *scene) setScreenLabelCaption(label nodeRef, v gfc.ScreenWidget) string 
 			s.styleTitleLabel(label, &font.face)
 			s.titleColors(label, ink)
 		}
-		source, err := v.NamedStyle.LabelSourceAlpha(state)
-		if err != nil {
-			s.err = err
-			return ""
-		}
-		if source {
-			return s.setFormattedCaption(label, v.Text, v.Justify, s.faceSpan(v.NamedStyle), caption.FormatSourceAlpha)
-		}
+		return s.setLabelCaption(label, v.Text, v.Justify, v.NamedStyle, state)
 	}
 	if !v.EndTurnText && v.NamedStyle.Name != "" {
 		return s.setFaceCaption(label, v.Text, v.Justify, v.NamedStyle)

@@ -115,9 +115,13 @@ func (i *CurrentImport) newCurrentActor(root int, masterName string) (*CurrentAc
 			return nil, err
 		}
 	}
-	a := &CurrentActor{current: CurrentNoSequence, desired: CurrentNoSequence, pending: CurrentNoSequence, actorNow: currentSequenceUnset, lastCallbackDue: math.MaxFloat32, chainAt: currentSequenceUnset}
+	a := newCurrentActorState()
 	a.currentActorManager = a.newCurrentManager(i, root, master)
 	return a, nil
+}
+
+func newCurrentActorState() *CurrentActor {
+	return &CurrentActor{current: CurrentNoSequence, desired: CurrentNoSequence, pending: CurrentNoSequence, actorNow: currentSequenceUnset, lastCallbackDue: math.MaxFloat32, chainAt: currentSequenceUnset}
 }
 
 func (actor *currentActorManager) bindSequence(sequence *currentActorSequence) error {

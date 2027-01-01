@@ -5,6 +5,7 @@ package session
 
 /*
 #include "engine.h"
+#include "selection.h"
 */
 import "C"
 
@@ -45,11 +46,27 @@ func (h *services) unitSelectionBinding(key unitSelectionKey) (*entityBinding, e
 	}
 	return binding, nil
 }
-func (h *services) unitSelectionKey(unit unsafe.Pointer) (unitSelectionKey, error) {
-	holder := h.entities.bySDK[uintptr(unit)]
+
+func (h *services) unitSelectionKey(p gamecore.Provider, unit unsafe.Pointer) (unitSelectionKey, error) {
+	if unit == nil {
+		return unitSelectionKey{}, errors.New("Engine selection references a missing SDK Unit")
+	}
+	value, err := nativeSelection(p, h.group, C.X5_N_ENTITY, unit, 0)
+	if err != nil {
+		return unitSelectionKey{}, err
+	}
+	return h.presentedUnitKey(uintptr(unit), value.ptr)
+}
+func (h *services) presentedUnitKey(unit uintptr, holder unsafe.Pointer) (unitSelectionKey, error) {
 	binding := h.entities.byHolder[holder]
-	if unit == nil || binding == nil || binding.Kind != UnitEntity || binding.sdk != uintptr(unit) {
+	if binding == nil || binding.Kind != UnitEntity || h.entities.bySDK[binding.sdk] != holder {
 		return unitSelectionKey{}, errors.New("Engine selection references an unbound SDK Unit")
+	}
+	if binding.sdk != unit {
+		if h.entities.bySDK[unit] != nil || binding.UnitBody != nil {
+			return unitSelectionKey{}, errors.New("Engine selection reached the Entity of another SDK Unit")
+		}
+		binding.unitShared = true
 	}
 	return unitSelectionKey{holder: holder, serial: binding.Serial}, nil
 }
@@ -78,6 +95,12 @@ func (h *services) setUnitSelected(p gamecore.Provider, key unitSelectionKey, va
 	}
 
 	if (binding.unitFields.Flags&0x80 != 0) == value {
+		return nil
+	}
+
+	if binding.unitShared {
+		unitSelectedLeaf(&binding.unitFields, value)
+		binding.Selected = value
 		return nil
 	}
 	q, err := h.unitParentQueries(p, binding)

@@ -95,6 +95,12 @@ func x5_engine_autosave(token C.uintptr_t, initial C.int) C.int {
 	h.saving = true
 	defer func() { h.saving = false }()
 	p := activeClient.Load().provider
+	if m := h.mapScript; initial != 0 && m != nil && m.awaitingStartEvent {
+		if err := m.confirmGameStart(p); err != nil {
+			h.fail(err)
+			return 0
+		}
+	}
 	var v C.x5_save_moment
 	var f C.x5_failure
 	if C.x5_save_moment_v1(p.Handle, p.Base, &v, &f) == 0 {

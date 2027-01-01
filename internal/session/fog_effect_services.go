@@ -77,9 +77,38 @@ func (h *services) publishCurrentFog(view *presentation.Visibility) (*nap.Curren
 	if err != nil {
 		return nil, err
 	}
-	if err := fog.UpdateVisibility(view); err != nil {
+	live := h.unitFrame.initialized && h.unitFrame.incarnation == h.render.epoch && h.unitFrame.ordinal != 0
+	if err := fog.targetVisibility(view, live && !h.worldBuilder); err != nil {
 		return nil, err
 	}
+	return h.prepareCurrentFog(fog)
+}
+
+func (h *services) advanceFrameFog(publication *presentation.UnitFramePublication) error {
+	effect, err := h.advanceCurrentFog(publication.Frame.Delta)
+	if err != nil {
+		return &unitFrameTimeFailure{cause: err}
+	}
+	publication.FogEffect = effect
+	return nil
+}
+
+func (h *services) advanceCurrentFog(delta float32) (*nap.CurrentEffectObservation, error) {
+	fog := h.plots.fogEffect
+	if fog == nil {
+		return nil, nil
+	}
+	raster, err := fog.transition.Advance(delta)
+	if err != nil || raster == nil {
+		return nil, err
+	}
+	if err = fog.writeVisibility(raster); err != nil {
+		return nil, err
+	}
+	return h.prepareCurrentFog(fog)
+}
+
+func (h *services) prepareCurrentFog(fog *FogEffect) (*nap.CurrentEffectObservation, error) {
 	source, err := fog.SourceTexture()
 	if err != nil {
 		return nil, err

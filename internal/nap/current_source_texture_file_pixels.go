@@ -48,16 +48,13 @@ func (a *CurrentAssets) loadSourceTexturePixels(key string, saved *string) (*Cur
 	}
 	extension := strings.ToLower(parts.extension)
 	if extension == "" && parts.base != "" {
-		if err := admitCurrentSourceFileName(key); err != nil {
-			return nil, err
-		}
 		return nil, nil
 	}
 
 	if extension != ".dds" && extension != ".bmp" && extension != ".tga" && extension != ".targa" && extension != ".nif" {
 		return nil, unsupportedCurrent("source image reader selection is qualified only for DDS, BMP, TGA (.tga/.targa) and NIF files: %q", key)
 	}
-	reader, source, err := a.issuer.openSourceFileAt(a.catalog, textureRequest(key), saved)
+	reader, source, err := a.issuer.openSourceFileAt(a.catalog, key, saved)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil

@@ -10,6 +10,14 @@
 #include "CvGameAI.h"
 #include "CvDLLUtilityIFaceBase.h"
 #include "CvDLLInterfaceIFaceBase.h"
+#include <type_traits>
+#include <utility>
+
+namespace {
+template<class T, class = void> struct SharedUnitEntity : std::false_type {};
+template<class T> struct SharedUnitEntity<T, std::void_t<decltype(
+    std::declval<const T&>().isUsingDummyEntities())>> : std::true_type {};
+}
 
 
 
@@ -27,6 +35,10 @@ extern "C" int x5_player_info_scan(void *mod, void *base, uintptr_t token,
     auto nextCity = s.get<Cities>("_ZNK8CvPlayer8nextCityEPib");
     auto firstUnit = s.get<Units>("_ZNK8CvPlayer9firstUnitEPib");
     auto nextUnit = s.get<Units>("_ZNK8CvPlayer8nextUnitEPib");
+    using Shared = bool (*)(const CvUnit *);
+    Shared shared = nullptr;
+    if constexpr (SharedUnitEntity<CvUnit>::value)
+      shared = s.get<Shared>("_ZNK6CvUnit20isUsingDummyEntitiesEv");
     auto visit = [&](int kind, auto *object) {
       x5abi::HostCallback env;
       x5_player_info_read read{};
@@ -45,8 +57,12 @@ extern "C" int x5_player_info_scan(void *mod, void *base, uintptr_t token,
         visit(X5_CITY, c);
       cursor = 0;
       for (auto *u = firstUnit(&p, &cursor, false); u;
-           u = nextUnit(&p, &cursor, false))
-        visit(X5_UNIT, u);
+           u = nextUnit(&p, &cursor, false)) {
+
+
+        if (!shared || !shared(u))
+          visit(X5_UNIT, u);
+      }
     }
   });
 }

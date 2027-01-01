@@ -46,22 +46,23 @@ func (s Style) SliderMetrics(vertical bool) (m SliderMetrics, grip Style, err er
 		}
 	}
 	for _, field := range []struct {
-		name string
-		out  *[4]int
+		name   string
+		out    *[4]int
+		signed bool
 	}{
-		{"Margin", &m.Margin}, {"GripInset", &m.GripInset}, {"TrackMargin", &m.TrackMargin},
-		{"TrackGripMargin", &m.TrackGripMargin}, {"TrackBorderMargin", &m.TrackBorderMargin},
+		{"Margin", &m.Margin, false}, {"GripInset", &m.GripInset, false}, {"TrackMargin", &m.TrackMargin, false},
+		{"TrackGripMargin", &m.TrackGripMargin, false}, {"TrackBorderMargin", &m.TrackBorderMargin, true},
 	} {
 		v, e := read(field.name)
 		if e != nil {
 			return m, grip, e
 		}
-		*field.out, e = margin(v)
+		*field.out, e = rectMargin(v)
 		if e != nil {
 			return m, grip, e
 		}
 		for _, n := range *field.out {
-			if n > math.MaxInt32 {
+			if n < math.MinInt32 || n > math.MaxInt32 || n < 0 && !field.signed {
 				return m, grip, fmt.Errorf("invalid %s%s", axis, field.name)
 			}
 		}

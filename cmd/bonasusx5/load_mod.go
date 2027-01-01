@@ -47,13 +47,38 @@ func checkModSelection(loader playLoader, personal, name string) error {
 	}
 	e = session.CheckApplicationRules(c)
 	if e == nil {
-		isolated, err := needsIsolatedPlayer(c)
-		if err == nil && isolated && checkCampaignHost != nil {
-			err = checkCampaignHost()
-		}
-		e = err
+		_, e = needsIsolatedPlayer(c)
 	}
 	return errors.Join(e, c.Close())
+}
+
+func configuredMod(loader playLoader, personal string) string {
+	name, err := assets.ConfiguredMod(loader.ini)
+	if err == nil && name != "" {
+		err = checkConfiguredMod(loader, personal, name)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "CivilizationIV.ini: the Mod setting was not used: %v\n", err)
+		return ""
+	}
+	return name
+}
+
+func checkConfiguredMod(loader playLoader, personal, name string) (err error) {
+	c, err := mountPlayCatalog(loader.installation, name, loader.ini, personal, loader.documentsDirectory())
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, c.Close()) }()
+	if err = session.CheckApplicationRules(c); err != nil {
+		return err
+	}
+	s, err := gamecore.PlayerSelection(c, os.Stderr)
+	if err != nil {
+		return err
+	}
+	s.Native = gamecore.ApplicationImage(s.Rules, s.Native, loader.provider)
+	return s.CheckMenu()
 }
 
 func runIsolatedPlayer(loader playLoader, catalog *assets.Catalog, profile string, cfg window.Config, language int32, snapshot []byte, start *campaignStart, out io.Writer) error {

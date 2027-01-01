@@ -41,7 +41,7 @@ func (p *Pose) markerAtOrigin(id int) affine {
 }
 
 func sourceBytes(c *assets.Catalog, name string) ([]byte, AssetRef, error) {
-	f, src, err := c.Open(name)
+	f, src, err := c.OpenMountedAsset(name)
 	if err != nil {
 		return nil, AssetRef{}, err
 	}

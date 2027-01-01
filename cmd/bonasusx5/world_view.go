@@ -285,6 +285,10 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 	loader := playLoader{flags: f, frames: *frames, fileBudget: fileBudget, worldBudget: worldBudget, provider: *core, installation: civ, mod: *mod, ini: *ini, saveOnExit: saveOnExit}
 	cfg := window.Config{Backend: backend, FailurePolicy: failurePolicy, Library: os.Getenv("X5_LIBGODOT"), Width: *width, Height: *height, DisableVSync: *disableVSync}
 	if interactive && existing == nil && loadPath == "" && *mapName == "" && *scenario == "" {
+
+		if !flagSetExplicitly(f, "mod") && os.Getenv(returnToMainEnv) == "" {
+			loader.mod = configuredMod(loader, *personal)
+		}
 		return runScenarioMenu(loader, *personal, *saves, language, cfg, out, diagnostics)
 	}
 	var setup session.GameSetup
@@ -729,6 +733,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 				}
 				defer detachUnits()
 				owner := &singlePlayerSaves{text: text, catalog: catalog, rt: r, p: p, codePage: conf.CodePage, directory: *saves, isolatedDirectory: flagSetExplicitly(f, "saves-dir"), loaded: envelope, observeSignsPhysical: *observeSignsPhysical}
+				request.OnAutoSave = owner.initial
 				var closeSlidesMusic func()
 				defer func() {
 					if closeSlidesMusic != nil {
@@ -1033,6 +1038,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 	var land *window.Land
 	var backdrop window.WorldBackdrop
 	var loading window.LoadingBackground
+	var programs window.WorldPrograms
 	extents := extentPresenter{exchange: link.extent}
 	var minimaps mapRenderer
 	var observed *worldObservation
@@ -1115,6 +1121,10 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 			return report, err
 		}
 		inputGated = true
+		if err = programs.Open(w); err != nil {
+			return report, err
+		}
+		defer programs.Close()
 	}
 	if !play && link.overlay != nil {
 		if err = w.Listen(link); err != nil {
@@ -1383,10 +1393,10 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 			if err := land.DrawCameraOverlays(v.lens.Overlays, v.renderMask); err != nil {
 				return err
 			}
-			if err := land.DrawCulture(v.surface, v.renderMask); err != nil {
+			if err := land.ApplyMapLayers(v.surface); err != nil {
 				return err
 			}
-			if err := land.ApplyMapLayers(v.surface); err != nil {
+			if err := land.DrawCulture(v.surface, v.renderMask); err != nil {
 				return err
 			}
 			if err := land.DrawRoute(v.path, v.renderMask, width, height); err != nil {
@@ -1839,6 +1849,10 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 			}
 		}
 		if err := preparePlotDraw(); err != nil {
+			return false, err
+		}
+
+		if err := programs.Prepare(); err != nil {
 			return false, err
 		}
 		textureDraw = draw
@@ -2475,6 +2489,10 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 		} else if !ready {
 			return true, errors.New("final WORLD Step has no current publication")
 		}
+		if link.rendererDrawingBlocked() {
+			textureDraw = sourceTextureDraw{}
+			return false, nil
+		}
 		closed, err := w.Step()
 		if err = finishCurrentDraw(closed, err); err != nil {
 			return true, err
@@ -2552,15 +2570,19 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 	var firstFramePosted bool
 	var firstFrameElapsed time.Duration
 	for {
-		drawableTick := frameTick
+		windowTick := frameTick
 		var published <-chan struct{}
 		mode, frameErr := link.drawModeOnWindow(geometry, pendingScene)
 		if frameErr != nil {
 			return report, frameErr
 		}
 		awaitingSDK := link.presentationEnded()
+		pollLoading := inputGated && !awaitingSDK && !loading.WaitForPlay() && link.loadingNeedsPoll(mode, pendingScene)
 		if mode == drawBlocked || awaitingSDK {
-			drawableTick = nil
+			windowTick = nil
+			if pollLoading {
+				windowTick = tick.C
+			}
 		} else if play && !preparing && pendingScene != nil && pendingScene.started {
 			published = link.unitPublished
 		}
@@ -2578,7 +2600,14 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 				finalRaster = tick.C
 			}
 		}
-		playwatch.Display.Mark(playwatch.FrameWait)
+		switch {
+		case mode == drawBlocked:
+			playwatch.Display.Mark(playwatch.FrameBlocked)
+		case pendingScene != nil:
+			playwatch.Display.Mark(playwatch.FramePending)
+		default:
+			playwatch.Display.Mark(playwatch.FrameWait)
+		}
 		select {
 		case <-finalMap:
 			if e := minimaps.step(w, link.minimaps, nil); e != nil {
@@ -2600,6 +2629,7 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 				frameTick = immediate
 			}
 		case request := <-link.plotRetirements:
+			playwatch.Display.Mark(playwatch.FrameApply)
 			if request.beginFrame != nil {
 				if sceneSample != nil {
 					now := time.Now()
@@ -2763,8 +2793,10 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 			}
 			req.reply <- loadingArtReply{err: err}
 		case <-extentRequests:
+			playwatch.Display.Mark(playwatch.Controls)
 			extents.take(w)
 		case query := <-link.textWidths:
+			playwatch.Display.Mark(playwatch.Controls)
 			query.answer(w)
 		case e := <-done:
 			done = nil
@@ -2800,7 +2832,15 @@ func presentWorld(w *window.Window, link *worldLink, geometry *window.GeometryRe
 		case <-published:
 
 			frameTick = immediate
-		case <-drawableTick:
+		case <-windowTick:
+			if pollLoading {
+				if e := w.PollInput(); e != nil {
+					return report, e
+				}
+			}
+			if mode == drawBlocked {
+				continue
+			}
 			playwatch.Display.Mark(playwatch.ScreenDraw)
 			if mode == drawResidentOnly {
 

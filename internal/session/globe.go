@@ -402,7 +402,7 @@ func (l *indicatorLayout) view(base *presentation.PlotIndicators) *presentation.
 	return l.sized
 }
 
-func MapIndicators(p gamecore.Provider, messages *HUDLines) (*presentation.PlotIndicators, error) {
+func MapIndicators(p gamecore.Provider) (*presentation.PlotIndicators, error) {
 	h, err := postMenuOwner(p)
 	if err != nil {
 		return nil, err
@@ -417,9 +417,7 @@ func MapIndicators(p gamecore.Provider, messages *HUDLines) (*presentation.PlotI
 	if err != nil {
 		return nil, err
 	}
-	if messages != nil {
-		base = messages.WithIndicators(base)
-	}
+	base = h.hud.rows.withIndicators(base)
 	return h.indicatorLayout.view(base), nil
 }
 

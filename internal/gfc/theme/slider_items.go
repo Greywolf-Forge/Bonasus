@@ -46,7 +46,8 @@ func (s Style) SliderItemMetrics(vertical bool) (m SliderItemMetrics, err error)
 	if err != nil {
 		return m, err
 	}
-	if len(recalc) != 0 {
+
+	if len(recalc) != 0 && !slices.Equal(recalc, []string{"GFC_CF_SLIDER_ITEMS_RECALC"}) {
 		return m, fmt.Errorf("unsupported slider item recalc flags")
 	}
 	for _, field := range []struct {

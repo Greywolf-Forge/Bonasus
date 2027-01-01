@@ -125,7 +125,7 @@ func FinalizeWorld(p gamecore.Provider) (r FinalWorld, err error) {
 		return r, e
 	}
 	m := h.mapScript
-	if m == nil || !m.startsReady || m.finalized {
+	if m == nil || !m.startsReady || m.readyForEntry() {
 		return r, errors.New("world finalization requires a fresh map with initial items")
 	}
 	var v C.x5_final_world
@@ -145,6 +145,31 @@ func FinalizeWorld(p gamecore.Provider) (r FinalWorld, err error) {
 		h.fail(err)
 		return r, err
 	}
+	m.awaitingStartEvent = v.finalized == C.X5_FINAL_PENDING_EVENT
+	m.finalized = v.finalized == 1
+	return FinalWorld{int(v.turn), int(v.population), int(v.land), int(v.tech), int(v.wonders), int(v.events), int(v.active_events), m.finalized}, nil
+}
+
+func (m *selectedMap) readyForEntry() bool {
+	return m.finalized || m.awaitingStartEvent
+}
+
+func (m *selectedMap) confirmGameStart(p gamecore.Provider) error {
+	if !m.awaitingStartEvent {
+		return nil
+	}
+	var v C.x5_final_world
+	var f C.x5_failure
+	if C.x5_finish_world_v1(p.Handle, p.Base, C.X5_VERIFY_FINAL, &v, &f) == 0 {
+		return errors.New(C.GoString(&f.text[0]))
+	}
+	if err := Check(p); err != nil {
+		return err
+	}
+	if v.finalized != 1 {
+		return errors.New("GameCore did not finalize the world in GameStart")
+	}
+	m.awaitingStartEvent = false
 	m.finalized = true
-	return FinalWorld{int(v.turn), int(v.population), int(v.land), int(v.tech), int(v.wonders), int(v.events), int(v.active_events), true}, nil
+	return nil
 }

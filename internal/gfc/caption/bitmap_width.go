@@ -30,6 +30,10 @@ func BitmapWidth(banks *gametext.CaptionBanks, text string) (int32, error) {
 			if !ok {
 				g, ok = font.Glyphs[font.DefaultCode]
 			}
+			if !ok && banks.Large.Font.SymbolStart != 0 && code >= banks.Large.Font.SymbolStart {
+
+				continue
+			}
 			if !ok {
 				issue = fmt.Errorf("no GameFont cell for U+%04X", code)
 				break

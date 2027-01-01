@@ -63,6 +63,7 @@ type entityBinding struct {
 	unitSpatial               *presentation.EntitySpatialEntry
 	unitDamageOverride        float32
 	unitRuntime               *unitBodyRuntime
+	unitShared                bool
 	unitFields                presentation.UnitEntityFields
 	cityCurrent               *cityEntityRuntime
 	unitTimeOrdinal           uint64

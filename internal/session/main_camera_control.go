@@ -5,10 +5,8 @@ package session
 
 /*
 #include "camera.h"
-#include "persistence.h"
 */
 import "C"
-import "errors"
 
 //export x5_camera_control_v1
 func x5_camera_control_v1(token C.uintptr_t, op, value C.int) C.int {
@@ -114,14 +112,9 @@ func (h *services) cameraNotice(label string, on bool) error {
 	if seat.Player < 0 {
 		return nil
 	}
-	var duration C.int32_t
-	var failure C.x5_failure
-	if C.x5_message_time_v1(p.Handle, p.Base, &duration, &failure) == 0 {
-		return errors.New(C.GoString(&failure.text[0]))
-	}
 	text := label + " disabled."
 	if on {
 		text = label + " enabled."
 	}
-	return h.publishHUD(HUDMessage{Player: seat.Player, Turn: seat.Turn, Length: int(duration), Force: true, Type: 1, Color: -1, X: -1, Y: -1, Text: text})
+	return h.displayOnlyMessage(p, seat.Player, seat.Turn, text)
 }

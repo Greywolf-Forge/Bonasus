@@ -131,6 +131,19 @@ func (c *PortraitCamera) At(play *Playback, seconds float64, backdrop bool) erro
 	return c.apply(play.Mesh, play.nodes, backdrop)
 }
 
+func (c *PortraitCamera) AtKFM(play *KFMPlayback, seconds float64, backdrop bool) error {
+	if play == nil || play.play == nil {
+		return errors.New("portrait camera lacks its KFM playback")
+	}
+	if err := c.validate(play.Mesh(), backdrop); err != nil {
+		return err
+	}
+	if err := play.sampleNodes(seconds); err != nil {
+		return err
+	}
+	return c.apply(play.Mesh(), play.play.nodes, backdrop)
+}
+
 func (c *PortraitCamera) validate(p *Pose, backdrop bool) error {
 	if p == nil || p.rig == nil || p.current != nil || c == nil || c.rig == nil || !backdrop && (p.rig != c.rig || c.record >= len(p.world)) {
 		return errors.New("portrait camera requires its own foreground rig")

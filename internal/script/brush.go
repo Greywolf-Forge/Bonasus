@@ -159,6 +159,12 @@ func (r *Runtime) populateBrush(which int) error {
 				}
 			}
 			lists[i].Items = data[i]
+			if page.page == session.WBTech {
+				lists[i].Sticky = true
+				if e = r.readBrushChecks("WorldBuilderHasTech", lists[i].Items); e != nil {
+					return e
+				}
+			}
 			if which == advancedBrush {
 				name := ""
 				switch {

@@ -21,6 +21,13 @@ func (s *scene) newPixelScroll(viewport, content nodeRef, style theme.Style) (*t
 	if err != nil {
 		return nil, err
 	}
+	if len(metrics.Inner) != 0 {
+		return nil, fmt.Errorf("%s gives this scroll client a Panel background", style.Name)
+	}
+	return s.pixelScroll(viewport, content, style, metrics)
+}
+
+func (s *scene) pixelScroll(viewport, content nodeRef, style theme.Style, metrics theme.ScrollPanelMetrics) (*tabSourceScroll, error) {
 	v := &tabSourceScroll{viewport: viewport, content: content, style: style}
 	v.client = &tabScrollClient{owner: v, window: s.w, style: style, metrics: metrics, dirty: true}
 	s.set(content, "set_h_size_flags", 3)

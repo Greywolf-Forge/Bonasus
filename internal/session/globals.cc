@@ -17,7 +17,9 @@ extern "C" void x5_host_progress(uintptr_t,char*);
 #ifndef X5_LEGACY_TEXT
 #include "typed_text.hpp"
 #endif
-#ifdef X5_AND1091
+#if defined(X5_SDK_RANGE)
+#include "range_platform.hpp"
+#elif defined(X5_AND1091)
 #include "and_platform.hpp"
 #endif
 #include "xml_context.hpp"
@@ -66,7 +68,11 @@ namespace {
     std::_Exit(70);
 }
 
-class Utility final : public CvDLLUtilityIFaceBase {
+class Utility final : public CvDLLUtilityIFaceBase
+#ifdef X5_SDK_RANGE
+    , public x5platform::Files
+#endif
+{
 public:
     explicit Utility(uintptr_t services,void *mod,void *base) : plotVisuals_(services,mod,base),services_(services),module_(mod),base_(base),feedback_(services,mod,base) {
 
@@ -80,6 +86,7 @@ public:
         engine_.reset(x5_engine_new(services_,module_,base_));
     }
     ~Utility() { engine_.reset(); if (entities_) x5_entities_delete(entities_); if (finders_) x5_finders_delete(finders_); if (python_) x5_python_interface_free(python_); if (xml_) x5_xml_interface_destroy(xml_); }
+    void globalsReady(){if(finders_)x5_finders_globals_ready(finders_);}
     void detachFinders(){if(finders_)x5_finders_detach(finders_);}
 #ifdef X5_RETAINED_XML_LOADER
     void loadSessionMenu() {
@@ -105,7 +112,7 @@ private:
     void (*set_loader_)(CvGlobals*,CvXMLLoadUtility*){};
 public:
 #endif
-#if defined(X5_AND1091) || defined(X5_SHARED_GAMEFONT_SLOTS)
+#if (defined(X5_AND1091) && !defined(X5_SDK_RANGE)) || defined(X5_SHARED_GAMEFONT_SLOTS)
 
     void cleanTGA(){x5info::load_family<void>(module_,base_,"_ZN16CvXMLLoadUtility8cleanTGAEv");}
 #endif
@@ -286,7 +293,9 @@ void x5_load_session_menu(void *module, void *base, CvGlobals *gc) {
 struct x5_globals {
     Utility utility;
 #ifdef X5_AND1091
+#ifndef X5_SDK_RANGE
     x5platform::Owner platform;
+#endif
     CvGlobals *proxy;
     cvInternalGlobals **slot;
 #endif
@@ -301,7 +310,10 @@ struct x5_globals {
     x5_globals(void *mod, void *base, uintptr_t host)
         : utility(host,mod,base),
 #ifdef X5_AND1091
-          platform{host}, proxy(symbol<CvGlobals *>(mod,base,"gGlobalsProxy")),
+#ifndef X5_SDK_RANGE
+          platform{host},
+#endif
+          proxy(symbol<CvGlobals *>(mod,base,"gGlobalsProxy")),
           slot(static_cast<cvInternalGlobals**>(x5abi::image_export(mod,base,"gGlobals"))), gc(nullptr),
 #else
           gc(symbol<CvGlobals *>(mod, base, "gGlobals")),
@@ -323,10 +335,15 @@ extern "C" x5_globals *x5_globals_bind_v1(void *mod, void *base, uintptr_t servi
         auto h = std::make_unique<x5_globals>(mod, base, services);
 #ifdef X5_AND1091
         if (*h->slot || !assets || !cache) throw std::runtime_error("invalid SDK platform attachment");
+#ifdef X5_SDK_RANGE
+        h->utility.bindRoots(services,assets,cache);
+#endif
         h->set(h->proxy, &h->utility);
         try {
             h->gc=symbol<CvGlobals*>(mod,base,"gGlobals");
+#ifndef X5_SDK_RANGE
             h->platform.bind(mod,base,assets,cache);
+#endif
             h->utility.bindEngine();
         } catch (...) {
             h->set(h->proxy,nullptr);
@@ -346,6 +363,7 @@ extern "C" int x5_globals_init_v1(x5_globals *h, x5_failure *) {
     x5abi::SDKScope guard;
     try {
         h->init(h->gc);
+        h->utility.globalsReady();
         if (!h->game(h->gc)) terminal("GC.init returned without a CvGame");
         return 1;
     } catch (const std::exception& e) { terminal(e.what()); }
@@ -368,10 +386,11 @@ extern "C" void x5_globals_uninit_v1(x5_globals *h) {
 #ifdef X5_RETAINED_XML_LOADER
         h->utility.releaseSessionMenu(h->gc);
 #endif
-#if defined(X5_AND1091) || defined(X5_SHARED_GAMEFONT_SLOTS)
+#if (defined(X5_AND1091) && !defined(X5_SDK_RANGE)) || defined(X5_SHARED_GAMEFONT_SLOTS)
         h->utility.cleanTGA();
 #endif
         h->uninit(h->gc); h->utility.detachFinders(); if (h->game(h->gc)) terminal("CvGame survived uninit"); }
+    catch (const std::exception& e) { terminal(e.what()); }
     catch (...) { terminal("partial GC.uninit"); }
 }
 extern "C" void x5_globals_clear_info_v1(x5_globals *h,const char *witness) {

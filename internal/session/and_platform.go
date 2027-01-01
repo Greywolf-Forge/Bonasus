@@ -86,3 +86,44 @@ func init() {
 		return nil
 	}
 }
+
+//export x5_mod_file_v1
+func x5_mod_file_v1(owner C.uintptr_t, name *C.char) C.int {
+	host := cgo.Handle(owner).Value().(*services)
+	if host.tid != platform.ThreadID() || host.closed || !host.opened || host.catalog == nil || name == nil {
+		host.fail(errors.New("invalid mod file request"))
+		return 0
+	}
+	found, err := host.catalog.HasModFile(C.GoString(name))
+	if err != nil {
+		host.fail(err)
+		return 0
+	}
+	return truth(found)
+}
+
+//export x5_mod_entries_v1
+func x5_mod_entries_v1(owner C.uintptr_t, name *C.char, length *C.size_t) *C.char {
+	host := cgo.Handle(owner).Value().(*services)
+	if host.tid != platform.ThreadID() || host.closed || !host.opened || host.catalog == nil || name == nil || length == nil {
+		host.fail(errors.New("invalid mod directory request"))
+		return nil
+	}
+	entries, err := host.catalog.ModEntries(C.GoString(name))
+	if err != nil {
+		host.fail(err)
+		return nil
+	}
+	var b strings.Builder
+	for _, entry := range entries {
+		if entry.IsDir() {
+			b.WriteByte('d')
+		} else {
+			b.WriteByte('f')
+		}
+		b.WriteString(entry.Name())
+		b.WriteByte(0)
+	}
+	*length = C.size_t(b.Len())
+	return C.CString(b.String())
+}

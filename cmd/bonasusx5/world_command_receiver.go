@@ -357,6 +357,9 @@ func (b *worldLink) newWorldCommandReceiver(p gamecore.Provider, saves *singlePl
 					return b.bindCurrentPlotCamera(p, current)
 				})
 				if e == nil {
+					e = b.publishFrameFog(value)
+				}
+				if e == nil {
 					e = b.ambience.Load().Advance(p, value.Frame.Delta)
 				}
 				if e == nil {

@@ -33,7 +33,7 @@ var cityLinks = []editPalette{
 	{session.WBHeadquarters, "WorldBuilderHasHeadquarters", "WorldBuilderOnWBEditHeadquartersSelected"},
 }
 
-func (r *Runtime) readEditChecks(query string, items []gfc.Brush) error {
+func (r *Runtime) readBrushChecks(query string, items []gfc.Brush) error {
 	for i, item := range items {
 		v, e := r.CallTupleInt("CvScreensInterface", query, int64(item.ID))
 		if e != nil {
@@ -50,7 +50,7 @@ func (r *Runtime) editLists(tab int32, defs []editPalette) error {
 		if e != nil {
 			return e
 		}
-		if e = r.readEditChecks(def.query, data[0]); e != nil {
+		if e = r.readBrushChecks(def.query, data[0]); e != nil {
 			return e
 		}
 		lists[i] = gfc.BrushList{ID: int32(i), Items: data[0], Callback: def.callback, Sticky: true}
@@ -108,7 +108,7 @@ func (r *Runtime) refreshEdit(name string, paired bool) error {
 		return errors.New("missing linked edit palette")
 	}
 	lists := t.Sections[0].Lists
-	if e = r.readEditChecks(cityLinks[index].query, lists[index].Items); e != nil {
+	if e = r.readBrushChecks(cityLinks[index].query, lists[index].Items); e != nil {
 		return e
 	}
 	return r.tabs.AttachBrushes(id, 0, "", lists)

@@ -52,6 +52,19 @@ type helpTarget struct {
 	modifiers  uint32
 }
 
+func (h *services) invalidateHelp() {
+	h.setDirty(int32(C.x5_help_dirty_bit()), true)
+}
+
+func AdvanceHelpQuarter(p gamecore.Provider) error {
+	h, err := postMenuOwner(p)
+	if err != nil {
+		return err
+	}
+	h.invalidateHelp()
+	return nil
+}
+
 func RefreshHelpTarget(p gamecore.Provider, o *gfc.Owner) (*gfc.Input, error) {
 	h, e := postMenuOwner(p)
 	if e != nil {
@@ -103,17 +116,18 @@ func RefreshHelpTarget(p gamecore.Provider, o *gfc.Owner) (*gfc.Input, error) {
 	h.helpSeen = observation
 	if h.helpTarget != next {
 		h.helpTarget = next
-		h.setDirty(int32(C.x5_help_dirty_bit()), true)
+		h.invalidateHelp()
 	}
 	return hit, nil
 }
 
-func WidgetHelpSource(p gamecore.Provider) (gfc.HelpSource, error) {
+func WidgetHelpSource(p gamecore.Provider) (gfc.HelpSource, bool, error) {
 	h, err := postMenuOwner(p)
 	if err != nil {
-		return gfc.HelpSource{}, err
+		return gfc.HelpSource{}, false, err
 	}
-	return h.helpTarget.source, nil
+
+	return h.helpTarget.source, h.worldBuilder && !h.advancedStart, nil
 }
 
 func WidgetHelp(p gamecore.Provider, o *gfc.Owner) (string, *gfc.WidgetAction, bool, error) {

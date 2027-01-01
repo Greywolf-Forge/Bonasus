@@ -9,6 +9,16 @@ import (
 	"bonasusx5/internal/nap"
 )
 
+func LeaderFrameSeconds(seconds float32) float32 {
+	if seconds < 0 {
+		return 0
+	}
+	if seconds > .2 {
+		return .2
+	}
+	return seconds
+}
+
 type PrivateSceneIdentity struct {
 	Frame              *gfc.Frame
 	Screen, Allocation uint64

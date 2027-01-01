@@ -262,8 +262,11 @@ func runSDK(command string, args []string, out io.Writer) error {
 					return rt.WithMap(cat, mapName, func(m session.MapSettings) error { world.Map = &m; return nil })
 				}
 				var err error
+				owner := singlePlayerSaves{catalog: cat, rt: rt, p: p, codePage: profile.CodePage, directory: savesDir}
+				request.OnAutoSave = owner.initial
 				world, err = request.Start(p, rt, cat, func(w *app.World) error {
-					owner := singlePlayerSaves{catalog: cat, rt: rt, p: p, codePage: profile.CodePage, flags: w.Setup.Options, directory: savesDir}
+					owner.flags = w.Setup.Options
+					autos = owner.autos
 					if aiTurns > 0 || slices > 0 {
 						if e := session.WithAutoSave(p, owner.automatic, func() error {
 							var e error

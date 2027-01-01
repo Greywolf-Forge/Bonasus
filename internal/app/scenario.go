@@ -63,16 +63,8 @@ func (r NewGame) StartSelectedScenario(p gamecore.Provider, rt *script.Runtime, 
 			return e
 		}
 		w.Starts = &items
-		if e = record(p, session.FinalizeWorld, &w.Final); e != nil {
+		if e = r.finish(p, &w); e != nil {
 			return e
-		}
-		if r.Through == GameStart {
-			if e = record(p, session.PrepareTurn, &w.Entry); e != nil {
-				return e
-			}
-			if e = record(p, session.ReportGameStart, &w.StartEvent); e != nil {
-				return e
-			}
 		}
 		if use != nil {
 			return use(&w)

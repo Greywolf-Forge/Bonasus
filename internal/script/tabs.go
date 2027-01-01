@@ -136,7 +136,7 @@ func (r *Runtime) BindTabs(owner *gfc.Owner) error {
 	})
 	owner.BindTableCities(func(names []string) error { return session.SyncTableCities(r.provider, names) })
 	owner.BindFlags(func(player int32) (gfc.FlagAppearance, error) { return session.CaptureFlag(r.provider, player) })
-	owner.BindWidgetHelpSource(func() (gfc.HelpSource, error) { return session.WidgetHelpSource(r.provider) })
+	owner.BindWidgetHelpSource(func() (gfc.HelpSource, bool, error) { return session.WidgetHelpSource(r.provider) })
 	owner.BindGraphSources(func() (string, int32, int32, error) { return session.GraphSources(r.provider) })
 	owner.BindColors(func(id int32) ([4]float32, error) { return session.InfoColor(r.provider, id) })
 	owner.BindStyles(func(name string) (*theme.Style, error) {
@@ -351,6 +351,9 @@ func (r *Runtime) endWorldScreens() error {
 	}
 	if r.tabs == nil {
 		return nil
+	}
+	if err := r.visitForced("forceScreenRedraw"); err != nil {
+		return err
 	}
 	if err := r.uiCall(func() error { return r.tabs.EndWorldScreens(r.hideScreen) }); err != nil {
 		return err

@@ -123,6 +123,14 @@ func (t *DialogTree) preflightPaint(frame *gfc.Frame) (paintDecision, error) {
 			}
 			return
 		}
+		if paint.Kind == "BrushChoice" {
+			valid = t.tabMount != nil
+			if valid {
+				c := t.tabMount.brushChoices[key]
+				valid = class(c.button(&s, paint.Brush), "Button") && class(c.glow.paint.root, "Control")
+			}
+			return
+		}
 		if paint.Kind == "SliderWidth" {
 			c := t.tabValues[key]
 			valid = c != nil && !c.checkbox && class(c.node, "Slider") && class(c.allocation, "Control") && s.borrowedNode(c.node, "get_parent") == c.allocation && c.slider != nil && c.slider.control == c && c.slider.valid(&s, class)

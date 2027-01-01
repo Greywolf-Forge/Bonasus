@@ -35,6 +35,20 @@ type BrushSection struct {
 	Lists   []BrushList
 }
 
+func (s BrushSection) choice() (CellAddress, bool) {
+	for i, list := range s.Lists {
+		if list.Sticky {
+			continue
+		}
+		for j, item := range list.Items {
+			if item.Checked {
+				return CellAddress{Row: int32(i), Ordinal: int32(j)}, true
+			}
+		}
+	}
+	return CellAddress{}, false
+}
+
 func (t *ToolDialog) clone() *ToolDialog {
 	if t == nil {
 		return nil
@@ -208,14 +222,23 @@ func (o *Owner) AcceptBrush(in Input) (string, []int64, error) {
 	if e := o.ToolPage(in.Dialog, int32(page)); e != nil {
 		return "", nil, e
 	}
-	if now.Sticky {
+	if now.Sticky || !now.Items[row].Checked {
 		d, err := o.edit(in.Dialog)
 		if err != nil {
 			return "", nil, err
 		}
-		item := &d.Tool.Sections[page].Lists[list].Items[row]
-		item.Checked = !item.Checked
-		o.rebuildTabs()
+		section := &d.Tool.Sections[page]
+		item := &section.Lists[list].Items[row]
+		if now.Sticky {
+			item.Checked = !item.Checked
+			o.rebuildTabs()
+		} else {
+			if prior, ok := section.choice(); ok {
+				section.Lists[prior.Row].Items[prior.Ordinal].Checked = false
+			}
+			item.Checked = true
+			o.recordPaint(PaintTarget{Owner: in.Dialog, Index: page, tabBrush: true}, nil)
+		}
 	}
 	return now.Callback, []int64{int64(now.ID), int64(row), int64(page)}, nil
 }

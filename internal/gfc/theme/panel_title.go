@@ -47,6 +47,25 @@ func (s Style) flagName(key string) (string, error) {
 	return a[1], nil
 }
 
+func (s Style) panelTitlePosition() (string, error) {
+	pos, err := s.flagName("GFC_Control_Panel_Flag_Title_Pos")
+	if err != nil {
+		return "", err
+	}
+	switch pos {
+	case "":
+		return "", nil
+	case "GFC_CF_PANEL_TITLE_POS_CENTER":
+		return "Center", nil
+	case "GFC_CF_PANEL_TITLE_POS_OUTSIDE":
+		return "Outside", nil
+	case "GFC_CF_PANEL_TITLE_POS_INSIDE":
+		return "Inside", nil
+	default:
+		return "", fmt.Errorf("unknown panel title position %s", pos)
+	}
+}
+
 func (s Style) PanelTitleGeometry() (g PanelTitleGeometry, e error) {
 	if s.registry == nil {
 		return
@@ -78,31 +97,23 @@ func (s Style) PanelTitleGeometry() (g PanelTitleGeometry, e error) {
 		return g, fmt.Errorf("%s has no border paint provider", g.Border.Name)
 	}
 	g.EmptyBorder = render.name == "GFC_CtrlTheme_Bitmap_Control_Border_Renderer_ControlEmpty"
-	pos, e := s.flagName("GFC_Control_Panel_Flag_Title_Pos")
+	g.Position, e = s.panelTitlePosition()
 	if e != nil {
 		return g, e
 	}
-	switch pos {
-	case "GFC_CF_PANEL_TITLE_POS_CENTER":
-		g.Position = "Center"
-	case "GFC_CF_PANEL_TITLE_POS_OUTSIDE":
-		g.Position = "Outside"
-	case "GFC_CF_PANEL_TITLE_POS_INSIDE":
-		g.Position = "Inside"
-	default:
-		return g, fmt.Errorf("unknown panel title position %s", pos)
-	}
-	g.Side, e = s.flagName("GFC_Control_Panel_Flag_Title_Loc")
-	if e != nil {
-		return g, e
-	}
-	g.Align, e = s.flagName("GFC_Control_Panel_Flag_Title_Just")
-	if e != nil {
-		return g, e
-	}
-	g.Label, e = g.Border.reference("GFC_Control_Border_StyleId_Title_" + g.Position)
-	if e != nil {
-		return g, e
+	if g.Position != "" {
+		g.Side, e = s.flagName("GFC_Control_Panel_Flag_Title_Loc")
+		if e != nil {
+			return g, e
+		}
+		g.Align, e = s.flagName("GFC_Control_Panel_Flag_Title_Just")
+		if e != nil {
+			return g, e
+		}
+		g.Label, e = g.Border.reference("GFC_Control_Border_StyleId_Title_" + g.Position)
+		if e != nil {
+			return g, e
+		}
 	}
 	for _, field := range []struct {
 		key string
@@ -113,6 +124,9 @@ func (s Style) PanelTitleGeometry() (g PanelTitleGeometry, e error) {
 		{"TitleInsetMargin_" + g.Position, &g.Inset},
 		{"TitleBorderMargin_" + g.Position, &g.Frame},
 	} {
+		if g.Position == "" && (field.out == &g.Inset || field.out == &g.Frame) {
+			continue
+		}
 		key, out := field.key, field.out
 		v, e := g.Border.registry.resolve(g.Border.Name, "GFC_Control_Border_Size_"+key)
 		if e != nil {

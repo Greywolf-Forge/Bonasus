@@ -300,14 +300,6 @@ func (b *worldLink) beginCycle() {
 	}
 }
 
-func (b *worldLink) mapIndicators(p gamecore.Provider) (*presentation.PlotIndicators, error) {
-	var messages *session.HUDLines
-	if b.overlay != nil {
-		messages = &b.overlay.messages
-	}
-	return session.MapIndicators(p, messages)
-}
-
 func (b *worldLink) publishMapAppearance(p gamecore.Provider) error {
 	prev := b.latest.Load()
 	if prev == nil {
@@ -336,7 +328,7 @@ func (b *worldLink) publishMapAppearance(p gamecore.Provider) error {
 		}
 		return b.capture(p, turn, nil)
 	}
-	indicators, err := b.mapIndicators(p)
+	indicators, err := session.MapIndicators(p)
 	if err != nil {
 		return err
 	}
@@ -445,7 +437,7 @@ func (b *worldLink) capture(p gamecore.Provider, turn session.TurnSlice, inputs 
 	if err != nil {
 		return err
 	}
-	v.indicators, err = b.mapIndicators(p)
+	v.indicators, err = session.MapIndicators(p)
 	if err != nil {
 		return err
 	}
@@ -494,13 +486,33 @@ func (b *worldLink) capture(p gamecore.Provider, turn session.TurnSlice, inputs 
 		v.worldInputs = *inputs
 	}
 	v.sceneRevision = v.revision
+	b.storeTerrainPublication(v)
+	b.initialSurface = nil
+	b.cityTimeTail.Store(nil)
+	b.profiler.simEnd("world_capture", captureStart, turn.Turn, turn.LocalTurn)
+	return nil
+}
+
+func (b *worldLink) storeTerrainPublication(v *worldObservation) {
 	b.latest.Store(v)
 	if pending := b.sourceTexturePending.Load(); pending != nil {
 		pending.world.Store(v)
 	}
-	b.initialSurface = nil
-	b.cityTimeTail.Store(nil)
-	b.profiler.simEnd("world_capture", captureStart, turn.Turn, turn.LocalTurn)
+}
+
+func (b *worldLink) publishFrameFog(value *presentation.UnitFramePublication) error {
+	if value.FogEffect == nil {
+		return nil
+	}
+	world := b.latest.Load()
+	if world == nil || world.surface == nil || world.unitIncarnation != value.Frame.Incarnation {
+		return errors.New("fog frame lost its mapped WORLD")
+	}
+	next := *world
+	next.surface = world.surface.WithFogEffect(value.FogEffect)
+	next.revision++
+	b.storeTerrainPublication(&next)
+	b.publishCityTimeTail()
 	return nil
 }
 
@@ -615,7 +627,7 @@ func (b *worldLink) run(p gamecore.Provider, saves *singlePlayerSaves, initializ
 			return err
 		}
 		if b.overlay != nil && b.installInitialCommands == nil {
-			return session.WithTurnLog(p, &b.overlay.log.control, func() error { return b.runGame(p, saves) })
+			return session.WithWorldHUD(p, &b.overlay.log.control, b.overlay.messageText.Store, func() error { return b.runGame(p, saves) })
 		}
 		return b.runGame(p, saves)
 	}
@@ -635,7 +647,7 @@ func (b *worldLink) run(p gamecore.Provider, saves *singlePlayerSaves, initializ
 					defer func() { b.installInitialCommands = nil }()
 
 					if b.overlay != nil {
-						return session.WithTurnLog(p, &b.overlay.log.control, initializeAndPlay)
+						return session.WithWorldHUD(p, &b.overlay.log.control, b.overlay.messageText.Store, initializeAndPlay)
 					}
 					return initializeAndPlay()
 				})
@@ -854,12 +866,8 @@ func (b *worldLink) runGame(p gamecore.Provider, saves *singlePlayerSaves) error
 					if err := b.overlay.pump(p); err != nil {
 						return err
 					}
-					text, changed, err := b.overlay.messages.Quarter(p, b.overlay.blocksWorld())
-					if err != nil {
+					if err := session.AdvanceHUDLines(p, b.overlay.blocksWorld()); err != nil {
 						return err
-					}
-					if changed {
-						b.overlay.messageText.Store(&text)
 					}
 					return b.overlay.publishHUDStatus(p)
 				}); e != nil {

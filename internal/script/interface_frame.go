@@ -31,22 +31,23 @@ func (r *Runtime) UpdateScreenHover() error {
 	return r.tabs.UpdateScreenCursor(hit, r.notifyScreenCursor)
 }
 
+func (r *Runtime) visitForced(method string) error {
+	return r.uiCall(func() error {
+		return r.tabs.VisitForcedScreens(func(id int32) error {
+			if e := r.Import("CvScreensInterface"); e != nil {
+				return e
+			}
+			return r.invokeMember("CvScreensInterface", method, []int64{int64(id)}, true, nil)
+		})
+	})
+}
+
 func (r *Runtime) AdvanceInterface(t gfc.ScreenTick, quarter func() error) error {
 	if err := r.ready(); err != nil {
 		return err
 	}
 	if r.tabs == nil {
 		return nil
-	}
-	force := func(method string) error {
-		return r.uiCall(func() error {
-			return r.tabs.VisitForcedScreens(func(id int32) error {
-				if e := r.Import("CvScreensInterface"); e != nil {
-					return e
-				}
-				return r.invokeMember("CvScreensInterface", method, []int64{int64(id)}, true, nil)
-			})
-		})
 	}
 	retiring, e := session.InterfaceRetiring(r.provider)
 	if e != nil {
@@ -59,16 +60,19 @@ func (r *Runtime) AdvanceInterface(t gfc.ScreenTick, quarter func() error) error
 		if e = r.UpdateScreenHover(); e != nil {
 			return e
 		}
-		if e = force("forceScreenRedraw"); e != nil {
+		if e = r.visitForced("forceScreenRedraw"); e != nil {
 			return e
 		}
 	}
 	if e = r.interfaceClock.Quarter(session.GameMilliseconds, func() error {
-		if err := force("forceScreenUpdate"); err != nil {
+		if err := r.visitForced("forceScreenUpdate"); err != nil {
 			return err
 		}
 		if e := session.CheckInterfaceRetirement(r.provider); e != nil {
 			return e
+		}
+		if err := session.AdvanceHelpQuarter(r.provider); err != nil {
+			return err
 		}
 		if quarter != nil {
 			if e := quarter(); e != nil {

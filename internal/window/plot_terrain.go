@@ -298,6 +298,7 @@ func (l *Land) buildPlotDiffuse(part *spatialPart, b terrain.Batch, layer, step 
 		if e = bindSpatialTexture(part, "source_detail", dt); e != nil {
 			return 0, e
 		}
+		dt.bindSamplingTag(&s, part.material, "source_detail")
 	}
 	return len(g.indices) / 3, s.err
 }

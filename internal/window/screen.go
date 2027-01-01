@@ -43,12 +43,8 @@ func (s *scene) prepareHiddenLeaf(v gfc.ScreenWidget, report *SceneReport) error
 	if v.Kind == "ActionText" {
 		return s.prepareHiddenPoint(v)
 	}
-	attach := s.attachButtonArt
-	if v.Kind == "Image" {
-		attach = s.attachBitmap
-	}
 	resolve := func(art string) error {
-		info, err := attach(nil, art)
+		info, err := s.attachButtonArt(nil, art)
 		if err == nil {
 			report.Textures = append(report.Textures, info)
 		}
@@ -339,6 +335,8 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 			s.set(form, "set_mouse_filter", 2)
 			s.set(form, "set_position", vec2{float32(r.X), float32(r.Y)})
 			s.set(form, "set_size", vec2{float32(r.Width), float32(int64(r.Height) + 30)})
+			back := s.add(form, "Control")
+			s.set(back, "set_mouse_filter", 2)
 			node = s.add(form, "ScrollContainer")
 			s.set(node, "set_force_pass_scroll_events", false)
 			width := max(0, int64(r.Width)-int64(inset[0])-int64(inset[2]))
@@ -349,7 +347,7 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 			}
 			r = gfc.Rect{X: int32(inset[0]), Y: int32(inset[1]), Width: int32(width), Height: int32(height)}
 			children = s.add(node, "Control")
-			if s.err = s.mountScreenScroll(node, children, scr.Handle(), v); s.err != nil {
+			if s.err = s.mountScreenScroll(back, node, children, r, scr.Handle(), v); s.err != nil {
 				return
 			}
 		case "ArtButton", "ArtCheck":
@@ -559,7 +557,7 @@ func (s *scene) drawScreen(root nodeRef, scr gfc.Screen, report *SceneReport, si
 			}
 		case "Image":
 			node = s.add(parent.node, "TextureRect")
-			info, err := s.attachBitmap(node, v.Art)
+			info, err := s.attachButtonArt(node, v.Art)
 			if err != nil {
 				s.err = err
 				return

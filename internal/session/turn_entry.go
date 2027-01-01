@@ -28,7 +28,7 @@ func PrepareTurn(p gamecore.Provider) (r TurnEntry, e error) {
 		return r, e
 	}
 	m := h.mapScript
-	if m == nil || !m.finalized || m.turnPrepared {
+	if m == nil || !m.readyForEntry() || m.turnPrepared {
 		return r, errors.New("turn setup requires fresh finalized world")
 	}
 	r, e = prepareTurn(p, h)
@@ -146,6 +146,7 @@ type PendingPopup struct {
 	Data1, Data2, Data3 int
 }
 type GameStartReceipt struct {
+	FinalInitialized    bool
 	Pending             []PendingPopup
 	Headless            bool
 	SoundSelectionReady *bool
@@ -164,7 +165,12 @@ func ReportGameStart(p gamecore.Provider) (r GameStartReceipt, e error) {
 		h.fail(e)
 		return r, e
 	}
+	if e = m.confirmGameStart(p); e != nil {
+		h.fail(e)
+		return r, e
+	}
 	m.gameStartReported = true
+	r.FinalInitialized = m.finalized
 	r.Pending, e = ReadPendingPopups(p)
 	r.Headless = !h.mappedClient
 	if h.selectionReady != nil {

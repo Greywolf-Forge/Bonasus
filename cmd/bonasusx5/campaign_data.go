@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"bonasusx5/internal/assets"
 	"bonasusx5/internal/atomicfile"
 	"bonasusx5/internal/configfile"
 	"bonasusx5/internal/userprofile"
@@ -97,7 +98,7 @@ func seedCampaignSettings(source, dest string) error {
 }
 
 func seedCampaignINI(path string, initial []byte, defaults []campaignDefault) error {
-	if err := seedCampaignFile(path, initial); err != nil || len(defaults) == 0 {
+	if err := seedCampaignFile(path, initial); err != nil {
 		return err
 	}
 	root, err := os.OpenRoot(filepath.Dir(path))
@@ -105,6 +106,14 @@ func seedCampaignINI(path string, initial []byte, defaults []campaignDefault) er
 		return err
 	}
 	defer root.Close()
+
+	name := filepath.Base(path)
+	if err := configfile.SeedProfileValues(root, name, "GAME", []string{"Era", "MainMenuMods"}, []string{assets.DefaultStartEra, ""}); err != nil {
+		return err
+	}
+	if err := configfile.SeedProfileInts(root, name, "DEBUG", []string{"ScreenWidth", "ScreenHeight"}, []int32{0, 0}); err != nil || len(defaults) == 0 {
+		return err
+	}
 	keys, values := make([]string, len(defaults)), make([]int32, len(defaults))
 	for i, setting := range defaults {
 		keys[i], values[i] = setting.key, setting.value

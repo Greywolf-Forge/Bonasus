@@ -6,6 +6,7 @@ package window
 import (
 	"errors"
 	"image"
+	"strings"
 
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/terrain"
@@ -28,6 +29,35 @@ vec2 projected_map_fog(vec3 position) {
 `
 
 const mapFogProjectedRGB = "(map_fog_active>0.5?texture(map_fog,fog_uv).rgb:vec3(1.))"
+
+const linearMapFog = `
+vec3 modulate_map_fog(vec3 rgb, vec3 visibility) {
+	if (all(equal(visibility, vec3(1.)))) { return rgb; }
+	vec3 y = max(rgb, vec3(0.));
+	vec3 display = mix(1.055 * pow(y, vec3(1. / 2.4)) - 0.055,
+	                   12.92 * y, lessThanEqual(y, vec3(0.0031308)));
+	display *= visibility;
+	return mix(pow((display + 0.055) / 1.055, vec3(2.4)),
+	           display / 12.92, lessThanEqual(display, vec3(0.04045)));
+}
+`
+
+func forwardMapFog(code string) string {
+	const stage = "ALBEDO=fog*"
+	i := strings.Index(code, stage)
+	if i < 0 || !strings.Contains(code[:i], "albedo_tex:source_color,") ||
+		!strings.Contains(code[:i], "blend_mix") || strings.Contains(code, "display_rgb(") {
+		return code
+	}
+	fragment := strings.Index(code[:i], "void fragment()")
+	end := strings.IndexByte(code[i:], ';')
+	if fragment < 0 || end < 0 {
+		return code
+	}
+	return editShaderText(code, insertAt(fragment, linearMapFog),
+		shaderEdit{at: i, remove: len(stage), text: "ALBEDO=modulate_map_fog("},
+		insertAt(i+end, ",fog)"))
+}
 
 type mapFogSource struct {
 	effect   *nap.CurrentEffectObservation
@@ -166,6 +196,9 @@ func (l *Land) rebindMapFogPublication(world *terrain.Surface) error {
 	if err != nil {
 		return err
 	}
+	if l.advanceMapFogPixels(world, fog) {
+		return nil
+	}
 
 	if l.mapped != nil {
 		for _, patch := range l.mapped.chunks {
@@ -198,4 +231,35 @@ func (l *Land) rebindMapFogPublication(world *terrain.Surface) error {
 		}
 	}
 	return nil
+}
+
+func (l *Land) retainMapFog(from mapFogSource) *mapFogSource {
+	if u := l.units; u != nil && u.fogState != nil && u.fogState.source == from {
+		return &u.fogState.source
+	}
+	independent := from
+	return &independent
+}
+
+func (l *Land) advanceMapFogPixels(world *terrain.Surface, next *currentMapFogState) bool {
+	u := l.units
+	if u == nil || u.fogState == nil || l.source == nil || u.fogSource != world.Fog() {
+		return false
+	}
+	old := u.fogState
+	updated := old.source
+	updated.effect = next.effect
+	if old == next || old.binding == nil || old.source != mapFogSourceOf(l.source) || updated != next.source ||
+		old.effect.Identity() != next.effect.Identity() ||
+		!old.sameWrites(&next.currentMapTextureMaterial, next.frame) {
+		return false
+	}
+	a, b := old.binding.source, next.binding.source
+	if a.Resident() != b.Resident() || !a.PixelData().SamePixelData(b.PixelData()) ||
+		a.PixelData().UploadRevision() >= b.PixelData().UploadRevision() {
+		return false
+	}
+	*old = *next
+	l.mapFogState = old
+	return true
 }

@@ -103,7 +103,7 @@ func (v *hudMarkers) add(item presentation.PlotIndicator, now uint32, seconds in
 	v.combined = nil
 }
 
-func (l *HUDLines) WithIndicators(base *presentation.PlotIndicators) *presentation.PlotIndicators {
+func (l *hudLines) withIndicators(base *presentation.PlotIndicators) *presentation.PlotIndicators {
 	if len(l.markers.live) == 0 {
 		return base
 	}

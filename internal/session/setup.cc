@@ -74,7 +74,8 @@ extern "C" int x5_setup_catalog_v1(void *mod,void *base,int32_t family,x5_info_t
 }
 extern "C" int x5_setup_capacity_v1(void *mod,void *base,int32_t *out,x5_failure *err){
     return run(mod,base,err,[&](const Session& s){
-        out[0]=s.get<int(*)(CvGlobals*)>("_ZNK9CvGlobals16getMaxCivPlayersEv")(s.gc);
+
+        out[0]=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals18getMAX_CIV_PLAYERSEv")(s.gc);
         out[1]=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals16getMAX_CIV_TEAMSEv")(s.gc);out[2]=s.gameOptionCount();
     });
 }

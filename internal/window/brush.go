@@ -5,6 +5,7 @@ package window
 import (
 	"bonasusx5/internal/gfc"
 	"bonasusx5/internal/gfc/theme"
+	"fmt"
 	"runtime/cgo"
 	"slices"
 )
@@ -77,7 +78,11 @@ func (s *scene) brushPage(parent nodeRef, dialog uint64, style theme.Style, sect
 	if s.err != nil {
 		return
 	}
+	key := gfc.PaintTarget{Owner: dialog, Index: section.Node}
 	table := &brushTable{section: section}
+	var choice *brushChoice
+	var anchor nodeRef
+	var selected bool
 	for listIndex, list := range section.Lists {
 		if len(list.Items) == 0 {
 			continue
@@ -85,6 +90,12 @@ func (s *scene) brushPage(parent nodeRef, dialog uint64, style theme.Style, sect
 		grid := s.add(parent, "GridContainer")
 		s.set(grid, "set_columns", min(len(list.Items), 10))
 		table.grids = append(table.grids, grid)
+		if !list.Sticky {
+			if choice == nil {
+				choice = &brushChoice{grids: make([]nodeRef, len(section.Lists))}
+			}
+			choice.grids[listIndex] = grid
+		}
 		s.set(grid, "add_theme_constant_override", "h_separation", 0)
 		s.set(grid, "add_theme_constant_override", "v_separation", 0)
 		for i, item := range list.Items {
@@ -98,25 +109,12 @@ func (s *scene) brushPage(parent nodeRef, dialog uint64, style theme.Style, sect
 			if s.err != nil {
 				return
 			}
-			if item.Checked {
-				skin, e := style.MultiListBorderGlow(width, pitch)
-				if e != nil {
-					s.err = e
+			if list.Sticky && item.Checked {
+				if s.mountBrushGlow(button, style, true, report) == nil {
 					return
 				}
-				paint, e := s.prepareCellPaint(button, skin, gfc.Rect{Width: pitch, Height: pitch}, report)
-				if e != nil {
-					s.err = e
-					return
-				}
-				glow := brushGlow{paint: paint, phase: pulsePhase{present: skin.Present}}
-				glow.phase.enable()
-				if e = glow.advance(s, 0); e != nil {
-					s.err = e
-					return
-				}
-				m := s.tree.tabMount
-				m.checkedBrushes = append(m.checkedBrushes, glow)
+			} else if !list.Sticky && (item.Checked || anchor == nil) {
+				anchor, selected = button, item.Checked
 			}
 			if signal != 0 {
 				target := signal.Value().(*signalTarget)
@@ -127,9 +125,75 @@ func (s *scene) brushPage(parent nodeRef, dialog uint64, style theme.Style, sect
 			report.Widgets++
 		}
 	}
-	if !form {
-		s.mountBrushTable(parent, gfc.PaintTarget{Owner: dialog, Index: section.Node}, style, table)
+	if choice != nil {
+		choice.glow = s.mountBrushGlow(anchor, style, selected, report)
+		if choice.glow == nil {
+			return
+		}
+		m := s.tree.tabMount
+		if m.brushChoices == nil {
+			m.brushChoices = make(map[gfc.PaintTarget]*brushChoice)
+		}
+		m.brushChoices[key] = choice
 	}
+	if !form {
+		s.mountBrushTable(parent, key, style, table)
+	}
+}
+
+type brushChoice struct {
+	grids []nodeRef
+	glow  *brushGlow
+}
+
+func (c *brushChoice) button(s *scene, a gfc.CellAddress) nodeRef {
+	if c == nil || a.Row < 0 || int(a.Row) >= len(c.grids) || a.Ordinal < 0 {
+		return nil
+	}
+	grid := c.grids[a.Row]
+	if grid == nil || int(a.Ordinal) >= s.integer(grid, "get_child_count") {
+		return nil
+	}
+	return s.child(grid, int(a.Ordinal))
+}
+
+func (c *brushChoice) selectCell(s *scene, a gfc.CellAddress) error {
+	button := c.button(s, a)
+	if s.err != nil {
+		return s.err
+	}
+	if button == nil {
+		return fmt.Errorf("missing palette cell %v", a)
+	}
+	root := c.glow.paint.root
+	if s.borrowedNode(root, "get_parent") != button {
+		s.set(root, "reparent", button, false)
+	}
+	c.glow.phase.enable()
+	return c.glow.advance(s, 0)
+}
+
+func (s *scene) mountBrushGlow(button nodeRef, style theme.Style, selected bool, report *SceneReport) *brushGlow {
+	skin, err := style.MultiListBorderGlow(brushCell, brushPitch)
+	if err != nil {
+		s.err = err
+		return nil
+	}
+	paint, err := s.prepareCellPaint(button, skin, gfc.Rect{Width: brushPitch, Height: brushPitch}, report)
+	if err != nil {
+		s.err = err
+		return nil
+	}
+	glow := &brushGlow{paint: paint, phase: pulsePhase{phase: 3, present: skin.Present}}
+	if selected {
+		glow.phase.enable()
+		if s.err = glow.advance(s, 0); s.err != nil {
+			return nil
+		}
+	}
+	m := s.tree.tabMount
+	m.checkedBrushes = append(m.checkedBrushes, glow)
+	return glow
 }
 
 type brushGlow struct {

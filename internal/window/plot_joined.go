@@ -14,7 +14,7 @@ import (
 )
 
 type plotBatchMeshes struct {
-	fog         mapFogSource
+	fog         *mapFogSource
 	mapShifts   []vec3
 	source      []*terrain.PlotBatch
 	omitted     []bool
@@ -31,7 +31,7 @@ type PlotBatchReport struct {
 
 func (l *Land) drawPlotBatches(world *terrain.Surface, n *plotNodes, b *terrain.PlotBody, batches []*terrain.PlotBatch, fogChanged bool) error {
 	if slices.Equal(n.joined.source, batches) {
-		n.joined.fog = mapFogSourceOf(world)
+		n.joined.fog = l.retainMapFog(mapFogSourceOf(world))
 		if len(n.joined.mapShifts) != len(n.joined.figure.parts) {
 			return errors.New("Plot joined fog lost its native instance frames")
 		}
@@ -40,16 +40,16 @@ func (l *Land) drawPlotBatches(world *terrain.Surface, n *plotNodes, b *terrain.
 				continue
 			}
 			shift := n.joined.mapShifts[i]
-			if err := l.bindModelMapFog(&n.joined.figure.parts[i], n.joined.fog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
+			if err := l.bindModelMapFog(&n.joined.figure.parts[i], *n.joined.fog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	fresh := plotBatchMeshes{source: slices.Clone(batches), fog: mapFogSourceOf(world), mapShifts: make([]vec3, len(batches)), omitted: make([]bool, len(batches))}
+	fresh := plotBatchMeshes{source: slices.Clone(batches), fog: l.retainMapFog(mapFogSourceOf(world)), mapShifts: make([]vec3, len(batches)), omitted: make([]bool, len(batches))}
 	fresh.figure.parts = make([]spatialPart, len(batches))
 	for i, batch := range batches {
-		report, err := l.attachPlotBatch(fresh.fog, &fresh.figure.parts[i], n, b, batch)
+		report, err := l.attachPlotBatch(*fresh.fog, &fresh.figure.parts[i], n, b, batch)
 		if err != nil {
 			err = fmt.Errorf("plot (%d,%d) %s/%s: %w", b.At.X, b.At.Y, batch.Attachment, batch.Group, err)
 
@@ -168,7 +168,7 @@ func (l *Land) publishPlotBatchImage(n *plotNodes, role terrain.PlotEntityPart, 
 	if count == 0 {
 		return nil
 	}
-	if !joined.fog.reached || image < 0 {
+	if joined.fog == nil || !joined.fog.reached || image < 0 {
 		return errors.New("Plot joined image lost its actual materialization")
 	}
 	needed := (image + 1) * count
@@ -203,7 +203,7 @@ func (l *Land) publishPlotBatchImage(n *plotNodes, role terrain.PlotEntityPart, 
 				parent = n.ground
 			}
 			part.bodyClass = joined.figure.parts[i].bodyClass
-			_, buildErr := l.materializePlotBatch(joined.fog, part, parent, batch, shift)
+			_, buildErr := l.materializePlotBatch(*joined.fog, part, parent, batch, shift)
 
 			if part.node != nil {
 				s.set(part.node, "set_visible", false)
@@ -219,7 +219,7 @@ func (l *Land) publishPlotBatchImage(n *plotNodes, role terrain.PlotEntityPart, 
 		if s.err != nil {
 			return s.err
 		}
-		if err := l.bindModelMapFog(part, joined.fog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
+		if err := l.bindModelMapFog(part, *joined.fog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
 			return err
 		}
 		part.visible = !batch.Material.Hidden

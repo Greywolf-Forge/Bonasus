@@ -85,6 +85,17 @@ func (v *Visibility) SettledFog() (*image.NRGBA, error) {
 
 func (v *Visibility) CaptureFog() (*image.NRGBA, error) { return v.fogTexture(true) }
 func (v *Visibility) fogTexture(full bool) (*image.NRGBA, error) {
+	out, err := v.newFogRaster()
+	if err != nil {
+		return nil, err
+	}
+	v.fogTargets(full, func(x, y int, level float64) {
+		v.writeFogSample(out, x, y, fogGray(level))
+	})
+	return out, nil
+}
+
+func (v *Visibility) newFogRaster() (*image.NRGBA, error) {
 	tw, err := fogDimension(v.width)
 	if err != nil {
 		return nil, err
@@ -96,7 +107,10 @@ func (v *Visibility) fogTexture(full bool) (*image.NRGBA, error) {
 	if tw > math.MaxInt/4/th {
 		return nil, errors.New("fog texture exceeds address space")
 	}
-	out := image.NewNRGBA(image.Rect(0, 0, tw, th))
+	return image.NewNRGBA(image.Rect(0, 0, tw, th)), nil
+}
+
+func (v *Visibility) fogTargets(full bool, visit func(x, y int, level float64)) {
 	w, h := 4*v.width, 4*v.height
 	visLight := 1.0
 	if v.mode == FogOfWarNoVis {
@@ -108,33 +122,40 @@ func (v *Visibility) fogTexture(full bool) (*image.NRGBA, error) {
 		y = fogNeighbor(y, h, v.wrapY)
 		return intensities[v.states[(v.height-1-y/4)*v.width+x/4]]
 	}
-	write := func(x, y int, value byte) {
-		i := y*out.Stride + x*4
-		out.Pix[i], out.Pix[i+1], out.Pix[i+2], out.Pix[i+3] = value, value, value, 255
-	}
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
-			value := byte(255)
+			light := 1.0
 			if !full {
 				sum := level(x, y) + level(x, y+1) + level(x, y-1) + level(x-1, y) + level(x+1, y)
 
-				value = byte(max(0, min(255, math.Trunc(sum*float64(float32(.2))*255))))
+				light = min(1, max(0, sum*float64(float32(.2))))
 			}
-			cx, cy := fogBorder(x, w, tw, v.wrapX), fogBorder(y, h, th, v.wrapY)
-			write(x, y, value)
-			if cx != x {
-				write(cx, y, value)
-			}
-			if cy != y {
-				write(x, cy, value)
-			}
-			if cx != x && cy != y {
-				write(cx, cy, value)
-			}
+			visit(x, y, light)
 		}
 	}
-	return out, nil
 }
+
+func fogGray(level float64) byte { return byte(math.Trunc(level * 255)) }
+
+func (v *Visibility) writeFogSample(out *image.NRGBA, x, y int, value byte) {
+	write := func(px, py int) {
+		i := py*out.Stride + px*4
+		out.Pix[i], out.Pix[i+1], out.Pix[i+2], out.Pix[i+3] = value, value, value, 255
+	}
+	cx := fogBorder(x, v.width*4, out.Rect.Dx(), v.wrapX)
+	cy := fogBorder(y, v.height*4, out.Rect.Dy(), v.wrapY)
+	write(x, y)
+	if cx != x {
+		write(cx, y)
+	}
+	if cy != y {
+		write(x, cy)
+	}
+	if cx != x && cy != y {
+		write(cx, cy)
+	}
+}
+
 func fogDimension(plots int) (int, error) {
 	if plots <= 0 || plots > (math.MaxInt-23)/4 {
 		return 0, errors.New("invalid fog texture dimensions")

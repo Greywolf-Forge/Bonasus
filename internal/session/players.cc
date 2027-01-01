@@ -44,7 +44,7 @@ extern "C" int x5_roster_v1(void *mod,void *base,x5_roster *r,x5_failure *err){
 }
 extern "C" int x5_color_plan_v1(void *mod,void *base,int32_t *colors,int32_t count,x5_failure *err){
     return run(mod,base,err,[&](const Session& s){
-        if(count!=s.get<int(*)(const CvGlobals*)>("_ZNK9CvGlobals16getMaxCivPlayersEv")(s.gc)) throw std::runtime_error("incorrect player color capacity");
+        if(count!=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals18getMAX_CIV_PLAYERSEv")(s.gc)) throw std::runtime_error("incorrect player color capacity");
         auto color=s.get<PlayerColorTypes(*)(const CvInitCore*,PlayerTypes)>("_ZNK10CvInitCore8getColorE11PlayerTypes");
         auto civ=s.get<CivilizationTypes(*)(const CvInitCore*,PlayerTypes)>("_ZNK10CvInitCore6getCivE11PlayerTypes");
         auto status=s.get<SlotStatus(*)(const CvInitCore*,PlayerTypes)>("_ZNK10CvInitCore13getSlotStatusE11PlayerTypes");
@@ -81,7 +81,10 @@ extern "C" int x5_player_init_v1(void *mod,void *base,int32_t slot,int32_t color
             s.get<void(*)(CvInitCore*,PlayerTypes,LeaderHeadTypes)>("_ZN10CvInitCore9setLeaderE11PlayerTypes15LeaderHeadTypes")(&core,id,static_cast<LeaderHeadTypes>(r->barb_leader));
             color=r->barb_color;
         }
-        s.get<void(*)(CvInitCore*,PlayerTypes,PlayerColorTypes)>("_ZN10CvInitCore8setColorE11PlayerTypes16PlayerColorTypes")(&core,id,static_cast<PlayerColorTypes>(color));
+
+
+        if (slot < r->civ_players || slot == r->barbarian)
+            s.get<void(*)(CvInitCore*,PlayerTypes,PlayerColorTypes)>("_ZN10CvInitCore8setColorE11PlayerTypes16PlayerColorTypes")(&core,id,static_cast<PlayerColorTypes>(color));
         s.get<void(*)(CvPlayer*,PlayerTypes)>("_ZN8CvPlayer4initE11PlayerTypes")(&player,id);
         out->slot=s.get<PlayerTypes(*)(const CvPlayer*)>("_ZNK8CvPlayer5getIDEv")(&player);
         out->alive=s.get<bool(*)(const CvPlayer*)>("_ZNK8CvPlayer7isAliveEv")(&player);
@@ -90,6 +93,8 @@ extern "C" int x5_player_init_v1(void *mod,void *base,int32_t slot,int32_t color
         out->civ=s.get<CivilizationTypes(*)(const CvPlayer*)>("_ZNK8CvPlayer19getCivilizationTypeEv")(&player);
         out->leader=s.get<LeaderHeadTypes(*)(const CvPlayer*)>("_ZNK8CvPlayer13getLeaderTypeEv")(&player);
         out->color=s.get<PlayerColorTypes(*)(const CvInitCore*,PlayerTypes)>("_ZNK10CvInitCore8getColorE11PlayerTypes")(&core,id);
+        if (out->alive && (out->color < 0 || out->color >= r->colors))
+            throw std::runtime_error("invalid SDK color for live player "+std::to_string(slot));
         out->gold=s.get<int(*)(const CvPlayer*)>("_ZNK8CvPlayer7getGoldEv")(&player);
         out->cities=s.get<int(*)(const CvPlayer*)>("_ZNK8CvPlayer12getNumCitiesEv")(&player);
         out->units=s.get<int(*)(const CvPlayer*)>("_ZNK8CvPlayer11getNumUnitsEv")(&player);

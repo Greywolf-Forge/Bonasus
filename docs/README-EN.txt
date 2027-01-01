@@ -1,4 +1,4 @@
-Bonasus 0.1.4-alpha  |  Linux x64 and experimental Windows x64
+Bonasus 0.1.5-alpha  |  Linux x64 and experimental Windows x64
 Greywolf Forge
 
 First launch
@@ -42,6 +42,9 @@ the catalogue has no compatible library. If the catalogue is unreachable,
 try again or use a locally installed GameCore. You can switch back to an
 older library after updating. Confirm the selected mod with OK.
 
+To start with a mod every time, set Mod = Mods\Mod Name in the [CONFIG]
+section of the CivilizationIV.ini in your Bonasus player data.
+
 For Advanced Civ and Better BTS AI, select the 18 or 48 civilization
 version in Load a Mod. The installed versions can coexist. Resume each
 save with its original variant. If you copy a library into Assets by
@@ -72,6 +75,7 @@ Profiles in this alpha
   Realism Invictus 3.81               Realism Invictus
   Realism Invictus 4.0 or 4.01        Realism
   Chronicles of Mankind 1.3.4         Chronicles of Mankind 1.3.4
+  Caveman2Cosmos SVN r11687           Caveman2Cosmos
   Rhye’s and Fall of Civilization     Rhye's and Fall of Civilization
   The Road to War                     The Road to War
   Final Frontier and FfH Age of Ice   BTS 3.19 GameCore
@@ -86,6 +90,11 @@ To set up Chronicles of Mankind 1.3.4 on either system, use your own
 folder and leave the old DLL in 1.3.3. Follow the setup guide at
 https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4
 
+For Caveman2Cosmos, install the game in a folder whose full path uses only
+ASCII characters. The mod's scripts cannot read their settings otherwise.
+Keep a backup. In C2C, the AI can make different decisions from the
+original game even when both load the same save.
+
 Mods that use BUG create their settings files when you first enter a game.
 Restart the game before changing BUG options you want to keep.
 
@@ -97,7 +106,10 @@ running it on Windows.
 
 Linux needs X11 or XWayland, a Vulkan or OpenGL driver and PulseAudio
 or a compatible PipeWire server for sound. The temporary directory must
-allow programs to run. Some mods need user namespaces for bubblewrap.
+allow programs to run. Bonasus uses bubblewrap to isolate mods. If the
+system denies user namespaces, you can cancel or allow a trusted mod to
+run without this sandbox for one launch. The mod code can then access
+your files. Cancel is selected by default. A launcher error stops the mod.
 
 The default renderer uses Vulkan. If you have display issues, try OpenGL
 for one session. Look under Options → Bonasus for graphics settings and

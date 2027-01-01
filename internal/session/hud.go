@@ -4,6 +4,7 @@ package session
 
 /*
 #include "hud.h"
+#include "persistence.h"
 */
 import "C"
 
@@ -20,6 +21,9 @@ type HUDMessage struct {
 }
 type hudState struct {
 	log                *TurnLog
+	rows               hudLines
+	publish            func(*string)
+	current            *string
 	force              bool
 	clearEvents        bool
 	pending, published []HUDMessage
@@ -113,6 +117,35 @@ func (h *services) recordHUD(v *C.x5_hud_message) bool {
 		return false
 	}
 	return true
+}
+
+func (h *services) displayOnlyMessage(p gamecore.Provider, player, turn int, text string) error {
+	var duration C.int32_t
+	var failure C.x5_failure
+	if C.x5_message_time_v1(p.Handle, p.Base, &duration, &failure) == 0 {
+		return errors.New(C.GoString(&failure.text[0]))
+	}
+	const displayOnly = 1
+	return h.publishHUD(HUDMessage{Player: player, Turn: turn, Length: int(duration), Force: true, Type: displayOnly, Color: -1, X: -1, Y: -1, Text: text})
+}
+
+func DisplayMessage(p gamecore.Provider, key string) error {
+	h, err := postMenuOwner(p)
+	if err != nil {
+		return err
+	}
+	if h.hud.publish == nil {
+		return nil
+	}
+	seat, err := playerTurnIdentity(p, -1)
+	if err != nil || seat.Player < 0 {
+		return err
+	}
+	text, err := h.translations.Plain(key)
+	if err != nil {
+		return err
+	}
+	return h.displayOnlyMessage(p, seat.Player, seat.Turn, text)
 }
 
 func (h *services) publishHUD(message HUDMessage) error {

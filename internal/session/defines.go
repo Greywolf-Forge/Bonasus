@@ -54,12 +54,23 @@ func ReadDefine(path string, catalog *assets.Catalog, file, key string) (r Defin
 func loadDefines(p gamecore.Provider, host *services) error {
 	host.defineTypes = map[string]string{
 		"FOW_WAS_VISIBLE_COLOR": "", "FOW_MINIMAP_WAS_VISIBLE_COLOR": "",
-		"CIV4_VERSION": "", "SAVE_VERSION": "",
+		"CIV4_VERSION": "", "SAVE_VERSION": "", "MAX_NUM_LANGUAGES": "",
 	}
 	for _, key := range postDefineKeys() {
 		host.defineTypes[key] = ""
 	}
-	languages, err := readDefines(p, host, "", "MAX_NUM_LANGUAGES")
+	if _, err := readDefines(p, host, "", ""); err != nil {
+		return err
+	}
+
+	switch host.defineTypes["MAX_NUM_LANGUAGES"] {
+	case "":
+		return nil
+	case "int":
+	default:
+		return errors.New("SDK MAX_NUM_LANGUAGES has a non-integer type")
+	}
+	languages, err := getDefineInt(p, "MAX_NUM_LANGUAGES")
 	if err == nil && languages <= 0 {
 		return fmt.Errorf("SDK MAX_NUM_LANGUAGES must be positive, got %d", languages)
 	}
@@ -102,7 +113,9 @@ func readDefines(p gamecore.Provider, host *services, file, key string) (int32, 
 	if types == nil {
 		types = make(map[string]string, 1)
 	}
-	types[encoded] = ""
+	if key != "" {
+		types[encoded] = ""
+	}
 	query := defineQuery{types: types}
 	host.define = &query
 	defer func() { host.define = nil }()
@@ -122,8 +135,11 @@ func readDefines(p gamecore.Provider, host *services, file, key string) (int32, 
 			return 0, err
 		}
 	}
+	if key == "" {
+		return 0, nil
+	}
 	if types[encoded] != "int" {
-		return 0, errors.New("SDK integer define is missing or has another type")
+		return 0, fmt.Errorf("SDK integer define %s is missing or has another type", key)
 	}
 	return getDefineInt(p, encoded)
 }

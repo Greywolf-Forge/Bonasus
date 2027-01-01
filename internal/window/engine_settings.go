@@ -8,7 +8,6 @@ package window
 import "C"
 
 import (
-	"encoding/binary"
 	"errors"
 	"math"
 
@@ -29,7 +28,6 @@ func (w *Window) SetEngineSettings(s *presentation.EngineSettings) error {
 		if w.native == nil {
 			return errors.New("sampling update without a live renderer")
 		}
-
 		var params [12]C.float
 		params[0] = C.float(sampling.WorldBias)
 		params[1] = C.float(sampling.UIBias)
@@ -37,8 +35,8 @@ func (w *Window) SetEngineSettings(s *presentation.EngineSettings) error {
 		if sampling.SharpenDetail {
 			params[3] = 1
 		}
-		for i := range 4 {
-			params[i+4] = C.float(binary.LittleEndian.Uint16(sampling.DetailMarker[i*2:]))
+		for i, word := range samplingMarker(sampling.DetailMarker) {
+			params[i+4] = C.float(word)
 		}
 		params[8], params[9] = C.float(sampling.PreviewTarget[0]), C.float(sampling.PreviewTarget[1])
 		var failure C.x5_win_error

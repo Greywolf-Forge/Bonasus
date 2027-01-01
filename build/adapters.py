@@ -122,6 +122,12 @@ def adapter_options(args, name, source):
     if (headers / "CvInfo_All.h").is_file():
         flags.extend(["-include", "CvInfos.h"])
     flags += ["-D" + key for key in PROFILES[name]["features"][args.target]]
+    if PROFILES[name].get("toolchain") == "fastbuild":
+        flags.extend(["-Wno-cpp", "-Wno-attributes"])
+        for prefix, label in ((args.xerces / "include", "xerces"), (args.boost, "boost"), (args.sparsehash, "sparsehash")):
+            flags.extend(["-isystem", prefix, f"-ffile-prefix-map={prefix}={label}"])
+        if windows:
+            flags.extend(["-include", "range_adapter.hpp"])
     if source.name == "reader.cpp":
         flags.append(f"-I{ROOT}/internal/gamecore")
     if (abi / "save").is_dir() and source.name in ("saved_game.cc", "saved_map.cc", "saved_team.cc", "saved_player.cc"):
@@ -140,11 +146,20 @@ def adapter(args, name):
         inputs.append(ROOT / "internal/gamecore/image_windows.cpp")
     if spec["tagged"]:
         inputs.append(ROOT / "tools/rom-init/reader.cpp")
+    ranged = spec.get("toolchain") == "fastbuild"
+    prefix = []
+    if ranged and not windows:
+        front = build / "front.hpp"
+        front.write_text('#include "range_adapter.hpp"\n')
+        flags = adapter_options(args, name, front)
+        subprocess.run([*compiler, *flags, "-x", "c++-header", "-c", front, "-o", front.with_suffix(".hpp.gch")],
+                       check=True)
+        prefix = ["-include", front, "-Winvalid-pch"]
 
     def compile_one(source):
         obj = build / f"{source.parent.name}-{source.stem}.o"
         flags = adapter_options(args, name, source)
-        subprocess.run([*compiler, *flags, "-o", obj, "-c", source.name],
+        subprocess.run([*compiler, *flags, *prefix, "-o", obj, "-c", source.name],
                        cwd=source.parent, check=True)
         return obj
 
@@ -168,6 +183,8 @@ def adapter(args, name):
         exports = build / "exports.map"
         exports.write_text("{ global: x5_sdk_adapter_v1; local: *; };\n")
         link = ["-fPIC", "-Wl,--version-script=" + str(exports), "-Wl,-z,now", f"-L{args.pylib}", "-lpython3.14", "-ldl"]
+    if ranged:
+        link = ["-Wl,--gc-sections"] + ([args.xerces / "lib64/libxerces-c.a"] if windows else []) + link
     subprocess.run([*compiler, "-std=c++17", "-O1", "-g0", "-shared", f"-I{build}",
                     f'-DX5_PROFILE="{name}"', f"-ffile-prefix-map={ROOT}=.", driver,
                     *objects, *shlex.split(os.environ.get("LDFLAGS", "")), *link, "-o", output], check=True)

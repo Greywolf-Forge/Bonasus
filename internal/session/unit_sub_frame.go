@@ -363,6 +363,10 @@ func advanceUnitFrame(p gamecore.Provider, frame presentation.UnitFrame, afterMa
 			}
 			nextLatch = &value
 		}
+
+		if err := h.advanceFrameFog(publication); err != nil {
+			return err
+		}
 		if err := h.selectWaterViews(p, publication); err != nil {
 			return &unitFrameWaterFailure{err}
 		}

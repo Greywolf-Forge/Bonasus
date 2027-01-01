@@ -93,7 +93,7 @@ func (l *TurnLog) TakeDirty() []int {
 	slices.Sort(ids)
 	return ids
 }
-func WithTurnLog(p gamecore.Provider, log *TurnLog, run func() error) error {
+func WithWorldHUD(p gamecore.Provider, log *TurnLog, publish func(*string), run func() error) error {
 	h, e := postMenuOwner(p)
 	if e != nil {
 		return e
@@ -101,8 +101,11 @@ func WithTurnLog(p gamecore.Provider, log *TurnLog, run func() error) error {
 	if log == nil || run == nil || h.hud.log != nil {
 		return errors.New("invalid or already attached turn log")
 	}
-	h.hud.log = log
-	defer func() { h.hud.log = nil; log.Close() }()
+	h.hud.log, h.hud.publish = log, publish
+	defer func() {
+		h.hud.log, h.hud.publish = nil, nil
+		log.Close()
+	}()
 	return run()
 }
 

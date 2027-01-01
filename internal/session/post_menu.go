@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"strings"
 	"unsafe"
 
@@ -80,6 +81,21 @@ func (h *services) convertPostDefines(p gamecore.Provider) (map[string]DefineRef
 		h.defineTypes[key] = "int"
 	}
 	return refs, nil
+}
+
+func loadedActionPrefix(rows []BasicInfo, xml map[string]int, count int, digest hash.Hash) error {
+	if len(rows) < count {
+		return fmt.Errorf("expected %d native rows, found %d", count, len(rows))
+	}
+	digest.Reset()
+	for index, row := range rows[:count] {
+		if _, ok := xml[row.Type]; !ok || row.Type == "" {
+			return fmt.Errorf("ordinal %d (%q) has no XML record", index, row.Type)
+		}
+		digest.Write([]byte(row.Type))
+		digest.Write([]byte{'\n'})
+	}
+	return nil
 }
 
 func (h *services) checkActionInputs(p gamecore.Provider, preMenu bool) error {
@@ -151,8 +167,22 @@ func (h *services) checkActionInputs(p gamecore.Provider, preMenu bool) error {
 		if count < prefix.Count {
 			return fmt.Errorf("SDK %s enum requires %d addressable Info rows, active profile has %d", s.record, prefix.Count, count)
 		}
+		origin := "XML"
+		if !preMenu && s.record == "MissionInfo" {
+
+			rows, err := h.readBasicRows(p, s.record)
+			if err != nil {
+				return fmt.Errorf("loaded %s table: %w", s.record, err)
+			}
+			if len(rows) != 0 {
+				if err := loadedActionPrefix(rows, names, prefix.Count, digest); err != nil {
+					return fmt.Errorf("loaded %s table: %w", s.record, err)
+				}
+				origin = "SDK table"
+			}
+		}
 		if hex.EncodeToString(digest.Sum(nil)) != prefix.Digest {
-			return fmt.Errorf("active %s XML does not match the first %d native enum ordinals of GameCore %s", s.record, prefix.Count, p.ImageSHA256)
+			return fmt.Errorf("active %s %s does not match the first %d native enum ordinals of GameCore %s", s.record, origin, prefix.Count, p.ImageSHA256)
 		}
 		for _, ref := range s.references {
 

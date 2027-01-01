@@ -151,7 +151,7 @@ func (r *Runtime) publishUserProfile(p *userprofile.Profile, display *presentati
 	}
 	r.profileHost.profile = p
 	r.profileHost.clockOn, r.profileHost.hours24 = p.Clock, p.Hours24
-	r.profileHost.names, r.profileHost.listed = nil, false
+	r.profileHost.names = nil
 	return nil
 }
 

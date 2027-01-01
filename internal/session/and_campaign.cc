@@ -18,8 +18,13 @@ extern "C" int x5_campaign_identity_v1(void *module, void *base, x5_campaign_ide
         auto &loaded=s.core("_ZN9CvGlobals17getLoadedInitCoreEv");
         using Number=int(*)(const CvInitCore *);
         using Checksum=unsigned(*)(const CvInitCore *);
+#ifdef X5_SDK_RANGE
+        out->revision=SAVE_FORMAT_VERSION;
+        out->saved_revision=s.get<Number>("x5_read_format")(&loaded);
+#else
         out->revision=s.get<Number>("_ZNK10CvInitCore9getSvnRevEv")(&active);
         out->saved_revision=s.get<Number>("_ZNK10CvInitCore17getGameSaveSvnRevEv")(&loaded);
+#endif
         out->checksum=s.get<Checksum>("_ZNK10CvInitCore16getAssetCheckSumEv")(&active);
         out->saved_checksum=s.get<Checksum>("_ZNK10CvInitCore24getSavegameAssetCheckSumEv")(&loaded);
     });

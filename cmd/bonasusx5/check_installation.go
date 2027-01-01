@@ -48,11 +48,6 @@ func checkInstallation(args []string, out io.Writer) (err error) {
 	if err = s.CheckMenu(); err != nil {
 		return err
 	}
-	if (gamecore.IsolatedCampaign(rules) || c.InstalledModSettings()) && checkCampaignHost != nil {
-		if err = checkCampaignHost(); err != nil {
-			return err
-		}
-	}
 	if err = gamecore.BindProfileAdapter(rules); err != nil {
 		return err
 	}

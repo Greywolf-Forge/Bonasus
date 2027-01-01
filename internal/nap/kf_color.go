@@ -51,6 +51,15 @@ func bindMaterialColorInputs(id string, input *KFInterpolator, f *KFFile, curren
 	return result, nil
 }
 func (m *materialColor) apply(property *NIFMaterialPropertyRaw, t float32) error {
+	color, err := m.sample(t)
+	if err != nil {
+		return err
+	}
+	m.store(property, color)
+	return nil
+}
+
+func (m *materialColor) sample(t float32) ([3]float32, error) {
 	color := m.posed
 	if m.spline != nil {
 		v := m.spline.at(t)
@@ -61,8 +70,14 @@ func (m *materialColor) apply(property *NIFMaterialPropertyRaw, t float32) error
 			color[i] = channel(*m.track, t, i)
 		}
 		if !finite32(color[i]) {
-			return errors.New("nonfinite material colour")
+			return color, errors.New("nonfinite material colour")
 		}
+	}
+	return color, nil
+}
+
+func (m *materialColor) store(property *NIFMaterialPropertyRaw, color [3]float32) {
+	for i := range color {
 		color[i] = max(float32(0), min(float32(1), color[i]))
 	}
 	v := NIFVec3{color[0], color[1], color[2]}
@@ -76,5 +91,4 @@ func (m *materialColor) apply(property *NIFMaterialPropertyRaw, t float32) error
 	case "SELF_ILLUM":
 		property.Emissive = v
 	}
-	return nil
 }

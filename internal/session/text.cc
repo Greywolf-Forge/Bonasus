@@ -26,12 +26,16 @@ extern "C" int x5_game_text_v1(void *module,void *base,int32_t language,x5_failu
         auto dtor=entry<void(*)(L*)>(module,base,"_ZN16CvXMLLoadUtilityD1Ev");
         auto load=entry<bool(*)(L*)>(module,base,"_ZN16CvXMLLoadUtility14LoadGlobalTextEv");
         auto actual_languages=entry<const int*>(module,base,"_ZN10CvGameText13NUM_LANGUAGESE");
+        x5xml::ReadScope reading(x5xml::Contract::GlobalText);
+#ifdef X5_SDK_RANGE
+        int maximum=*actual_languages;
+#else
         auto gc=entry<CvGlobals*>(module,base,"gGlobals");
         auto get=entry<int(*)(CvGlobals*,const char*)>(module,base,"_ZNK9CvGlobals12getDefineINTEPKc");
-        x5xml::ReadScope reading(x5xml::Contract::GlobalText);
 
         int maximum=get(gc,"MAX_NUM_LANGUAGES");
-        if(language>=maximum) throw std::runtime_error("language outside active SDK MAX_NUM_LANGUAGES");
+#endif
+        if(maximum<=0 || language>=maximum) throw std::runtime_error("language outside active SDK text table");
         alignas(L) unsigned char storage[sizeof(L)];
         auto *loader=reinterpret_cast<L*>(storage);
         ctor(loader);

@@ -111,8 +111,13 @@ func bindAdapter(pair rulesPair) error {
 		return err
 	}
 	defer f.Close()
+
+	fd, err := residentImage(f)
+	if err != nil {
+		return err
+	}
 	var diag [512]C.char
-	if C.x5_adapter_load_v1(id, C.x5_file(f.Fd()), &diag[0], C.size_t(len(diag))) == 0 {
+	if C.x5_adapter_load_v1(id, C.x5_file(fd), &diag[0], C.size_t(len(diag))) == 0 {
 		return fmt.Errorf("SDK adapter %s: %s", pair.adapter, C.GoString(&diag[0]))
 	}
 	resident.adapter = pair.adapter

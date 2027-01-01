@@ -154,7 +154,7 @@ func (b *worldLink) persistence(s *singlePlayerSaves) error {
 			}
 			if e == nil {
 				var report *liveSaveReport
-				report, e = s.manual(slot)
+				report, e = s.publishManual(slot, true, saveQuick)
 				if e == nil {
 					b.quickSave = report
 				}
@@ -184,7 +184,7 @@ func (b *worldLink) completeFileSelection(s *singlePlayerSaves, reply fileReply)
 		if reply.path != prompt.ConfirmPath {
 			return fmt.Errorf("save confirmation does not match the selected file")
 		}
-		saved, e := s.manual(reply.path)
+		saved, e := s.publishManual(reply.path, true, saveSelected)
 		if e != nil {
 			if errors.Is(e, atomicfile.ErrPublishedSync) {
 				return e
@@ -217,7 +217,7 @@ func (b *worldLink) completeFileSelection(s *singlePlayerSaves, reply fileReply)
 				if !info.IsDir() {
 					return fmt.Errorf("group save destination is not a directory")
 				}
-				saved, err := s.publishManual(path, false, false)
+				saved, err := s.publishManual(path, false, saveGroup)
 				return b.finishSelectedSave(s, prompt, path, saved, err)
 			}
 			return b.finishSelectedSave(s, prompt, path, nil, e)
@@ -227,7 +227,7 @@ func (b *worldLink) completeFileSelection(s *singlePlayerSaves, reply fileReply)
 		}
 		return err
 	}
-	saved, e := s.writeManual(reply.path, false)
+	saved, e := s.publishManual(reply.path, false, saveSelected)
 	return b.finishSelectedSave(s, prompt, reply.path, saved, e)
 }
 

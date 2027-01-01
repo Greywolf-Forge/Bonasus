@@ -26,6 +26,7 @@ type FogEffect struct {
 	tree              *nap.CurrentTree
 	object            int
 	mapSize           image.Point
+	transition        presentation.FogTransition
 	projection        [9]float32
 	translation       nap.NIFVec3
 	projected         bool
@@ -224,6 +225,10 @@ func (f *FogEffect) TakeUnfinishedTexture() nap.CurrentSourceTextureReference {
 }
 
 func (f *FogEffect) UpdateVisibility(view *presentation.Visibility) error {
+	return f.targetVisibility(view, false)
+}
+
+func (f *FogEffect) targetVisibility(view *presentation.Visibility, animate bool) error {
 	if f == nil || f.retired {
 		return errors.New("FoW update has no live manager")
 	}
@@ -233,6 +238,14 @@ func (f *FogEffect) UpdateVisibility(view *presentation.Visibility) error {
 	if view == nil || view.Size() != f.mapSize {
 		return errors.New("FoW visibility belongs to different map geometry")
 	}
+	raster, err := f.transition.Target(view, animate)
+	if err != nil {
+		return err
+	}
+	return f.writeVisibility(raster)
+}
+
+func (f *FogEffect) writeVisibility(raster *image.NRGBA) error {
 	pixels, err := f.primary.Borrow().PixelData()
 	if err != nil {
 		return err
@@ -253,18 +266,10 @@ func (f *FogEffect) UpdateVisibility(view *presentation.Visibility) error {
 		current.Faces != 1 || current.BytesPerPixel != 4 || len(current.MipMaps) != 1 {
 		return &nap.UnsupportedCurrent{Operation: "FoW cache hit has another actual pixel format"}
 	}
-	raster, err := view.SettledFog()
-	if err != nil {
-		return err
-	}
 	mip := current.MipMaps[0]
 	if mip.Offset != 0 || mip.Width != uint32(raster.Rect.Dx()) ||
 		mip.Height != uint32(raster.Rect.Dy()) || size != len(raster.Pix) {
 		return &nap.UnsupportedCurrent{Operation: "FoW cache hit has different retained storage dimensions"}
-	}
-
-	for i := 0; i < len(raster.Pix); i += 4 {
-		raster.Pix[i], raster.Pix[i+2] = raster.Pix[i+2], raster.Pix[i]
 	}
 
 	if observation.PixelsEqual(raster.Pix) {
@@ -289,6 +294,7 @@ func (f *FogEffect) Release() error {
 	if err := f.primary.Clear(); err != nil {
 		return err
 	}
+	f.transition = presentation.FogTransition{}
 	f.retired = true
 	return nil
 }

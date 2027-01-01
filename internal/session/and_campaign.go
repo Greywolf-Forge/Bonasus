@@ -30,6 +30,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"os"
 	"runtime/cgo"
 	"unsafe"
 
@@ -57,6 +58,15 @@ type TaggedIdentity struct {
 	Revision, Bytes, Players, Turn, Victories, Options int
 	Checksum                                           uint32
 	MapScript                                          string
+	LockedAssets                                       bool
+}
+
+func (expected TaggedIdentity) checkVersion(active, loaded int, current, saved uint32, checksSavedAssets bool) error {
+	if active != expected.Revision || loaded != active || saved != expected.Checksum ||
+		current != saved && (expected.LockedAssets || !checksSavedAssets) {
+		return fmt.Errorf("tagged identity mismatch: active r%d/%08x, loaded r%d/%08x, preflight r%d/%08x", active, current, loaded, saved, expected.Revision, expected.Checksum)
+	}
+	return nil
 }
 
 func RestoreTaggedInit(p gamecore.Provider, e *save.Envelope, expected TaggedIdentity) (ColdInit, error) {
@@ -79,8 +89,12 @@ func RestoreTaggedInit(p gamecore.Provider, e *save.Envelope, expected TaggedIde
 		if C.x5_campaign_identity_v1(p.Handle, p.Base, &actual, &f) == 0 {
 			return errors.New(C.GoString(&f.text[0]))
 		}
-		if int(actual.revision) != expected.Revision || actual.revision != actual.saved_revision || uint32(actual.checksum) != expected.Checksum || actual.checksum != actual.saved_checksum {
-			return fmt.Errorf("AND identity mismatch: active r%d/%08x, loaded r%d/%08x, preflight r%d/%08x", actual.revision, actual.checksum, actual.saved_revision, actual.saved_checksum, expected.Revision, expected.Checksum)
+		if err := expected.checkVersion(int(actual.revision), int(actual.saved_revision), uint32(actual.checksum), uint32(actual.saved_checksum), p.ChecksSavedAssets()); err != nil {
+			return err
+		}
+		if actual.checksum != actual.saved_checksum {
+
+			fmt.Fprintf(os.Stderr, "Saved XML %08x differs from active XML %08x. GameCore handles modifier recalculation on load.\n", actual.saved_checksum, actual.checksum)
 		}
 		return Check(p)
 	})

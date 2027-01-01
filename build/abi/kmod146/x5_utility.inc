@@ -33,7 +33,7 @@ bool IsModem() override { x5abi::HostCallback host; return x5_host_modem(service
 void SetModem(bool bModem) override { x5abi::HostCallback host; x5_host_modem(services_,1,bModem?1:0); }
 void AcceptBuddy(const char * szName, int iRequestID) override { unsupported("AcceptBuddy"); }
 void RejectBuddy(const char * szName, int iRequestID) override { unsupported("RejectBuddy"); }
-void messageControlLog(char* s) override { unsupported("messageControlLog"); }
+void messageControlLog(char* s) override { message("MPLog", s, false); }
 int getChtLvl() override { x5abi::HostCallback host;return x5_effective_level_v1(services_,module_,base_); }
 void setChtLvl(int iLevel) override { x5abi::HostCallback host;x5_set_level_v1(services_,module_,base_,iLevel); }
 bool GetWorldBuilderMode() override { return playerHost(X5_WB_MODE); }

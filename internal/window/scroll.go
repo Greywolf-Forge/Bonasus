@@ -2,7 +2,11 @@
 
 package window
 
-import "bonasusx5/internal/gfc"
+import (
+	"fmt"
+
+	"bonasusx5/internal/gfc"
+)
 
 type scrollPosition struct {
 	edit       *staticEditState
@@ -52,8 +56,17 @@ func (w *Window) collectScroll(frame *gfc.Frame, previous *DialogTree) (map[cont
 	return next, nil
 }
 
-func (s *scene) mountScreenScroll(viewport, content nodeRef, screen uint64, widget gfc.ScreenWidget) error {
-	panel, err := s.newPixelScroll(viewport, content, widget.NamedStyle)
+func (s *scene) mountScreenScroll(back, viewport, content nodeRef, r gfc.Rect, screen uint64, widget gfc.ScreenWidget) error {
+	metrics, err := widget.NamedStyle.ScrollPanelMetrics()
+	if err != nil {
+		return err
+	}
+	if len(metrics.Inner) != 0 {
+		if _, err = s.filePaint(back, r, metrics.Inner); err != nil {
+			return fmt.Errorf("%s background: %w", widget.Name, err)
+		}
+	}
+	panel, err := s.pixelScroll(viewport, content, widget.NamedStyle, metrics)
 	if err != nil {
 		return err
 	}

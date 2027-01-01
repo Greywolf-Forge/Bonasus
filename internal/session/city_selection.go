@@ -89,6 +89,7 @@ func (s citySelection) dirtyList() {
 }
 func (s citySelection) refresh(old C.x5_city_ref) error {
 	h := s.host
+	h.publishEventMessages()
 
 	if h.input != nil {
 		if hover := h.input.hover.Load(); hover != nil && hover.Widget != nil {

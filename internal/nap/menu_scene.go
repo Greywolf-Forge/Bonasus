@@ -61,6 +61,7 @@ func LoadMenuScene(c *assets.Catalog, path string) (*MenuScene, error) {
 	if e != nil {
 		return nil, e
 	}
+	source.wholeScene = true
 	m := &MenuScene{AssetRef: asset, Channels: source, Camera: camera, Lens: *walk.Records[camera].Camera}
 	m.Lights = make([][]StaticLightRig, len(geometry.Shapes))
 	m.effects = make([]int, len(geometry.Shapes))
@@ -162,8 +163,9 @@ func menuStaticLight(r *Rig, id int) (StaticLightRig, error) {
 	}
 	out.Direction = lightDirection(rs, chain)
 	out.Diffuse = [3]float32{l.Diffuse.X, l.Diffuse.Y, l.Diffuse.Z}
+	out.Specular = [3]float32{l.Specular.X, l.Specular.Y, l.Specular.Z}
 	for i := range 3 {
-		if !finite32(out.Direction[i]) || !finite32(out.Ambient[i]) || !finite32(out.Diffuse[i]) {
+		if !finite32(out.Direction[i]) || !finite32(out.Ambient[i]) || !finite32(out.Diffuse[i]) || !finite32(out.Specular[i]) {
 			return StaticLightRig{}, fmt.Errorf("menu light #%d has nonfinite inputs", id)
 		}
 	}

@@ -137,15 +137,42 @@ func (s *singlePlayerSaves) capture(path string, report *liveSaveReport) (*save.
 	return env, native.Checksum, nil
 }
 
+type saveOrigin uint8
+
+const (
+	saveCheckpoint saveOrigin = iota
+	saveSelected
+	saveQuick
+	saveGroup
+	saveAutomatic
+)
+
+func (s *singlePlayerSaves) announceWrite(origin saveOrigin) {
+	var key string
+	switch origin {
+	case saveSelected:
+		key = "TXT_KEY_SAVING_GAME"
+	case saveQuick:
+		key = "TXT_KEY_QUICK_SAVING"
+	case saveAutomatic:
+		key = "TXT_KEY_AUTOSAVING"
+	default:
+		return
+	}
+	if err := session.DisplayMessage(s.p, key); err != nil {
+		fmt.Fprintf(os.Stderr, "Save notice %s: %v\n", key, err)
+	}
+}
+
 func (s *singlePlayerSaves) manual(path string) (*liveSaveReport, error) {
 	return s.writeManual(path, true)
 }
 
 func (s *singlePlayerSaves) writeManual(path string, replace bool) (*liveSaveReport, error) {
-	return s.publishManual(path, replace, true)
+	return s.publishManual(path, replace, saveCheckpoint)
 }
 
-func (s *singlePlayerSaves) publishManual(path string, replace, drain bool) (*liveSaveReport, error) {
+func (s *singlePlayerSaves) publishManual(path string, replace bool, origin saveOrigin) (*liveSaveReport, error) {
 	defer playwatch.File.Enter(playwatch.SaveManual).Leave()
 	var report liveSaveReport
 	publish := save.PublishFrom
@@ -154,7 +181,7 @@ func (s *singlePlayerSaves) publishManual(path string, replace, drain bool) (*li
 	}
 	err := publish(path, func() (*save.Envelope, []byte, error) {
 
-		if drain {
+		if origin != saveGroup {
 			if _, err := session.DrainMessages(s.p); err != nil {
 				return nil, nil, err
 			}
@@ -170,12 +197,18 @@ func (s *singlePlayerSaves) publishManual(path string, replace, drain bool) (*li
 				return nil, nil, fmt.Errorf("observe physical Signs for manual save %q: %w", path, err)
 			}
 		}
+		s.announceWrite(origin)
 		return env, checksum, nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &report, nil
+}
+
+func (s *singlePlayerSaves) initial(flags map[string]bool, moment session.AutoSaveMoment) error {
+	s.flags = flags
+	return s.automatic(moment)
 }
 
 func (s *singlePlayerSaves) automatic(moment session.AutoSaveMoment) error {
@@ -192,7 +225,11 @@ func (s *singlePlayerSaves) automatic(moment session.AutoSaveMoment) error {
 	var report liveSaveReport
 	date := func(turn int32) (string, error) { return session.SaveDate(s.p, turn) }
 	path, err := store.Write(moment.Initial, moment.Turn, moment.HasUnits, moment.Disabled, date, func() (*save.Envelope, []byte, error) {
-		return s.capture("", &report)
+		env, checksum, e := s.capture("", &report)
+		if e == nil {
+			s.announceWrite(saveAutomatic)
+		}
+		return env, checksum, e
 	})
 	if path != "" {
 		report.Path = path

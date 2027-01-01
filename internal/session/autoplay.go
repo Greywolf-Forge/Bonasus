@@ -5,6 +5,7 @@ package session
 
 /*
 #include "autoplay.h"
+#include "turn_log_player.h"
 */
 import "C"
 import (
@@ -34,4 +35,19 @@ func AutoPlay(p gamecore.Provider, seat, turns int) (int, error) {
 		return 0, fmt.Errorf("SDK autoplay counter %d after request for %d", remaining, turns)
 	}
 	return int(remaining), nil
+}
+
+func PlayerAlive(p gamecore.Provider, seat int) (bool, error) {
+	if _, err := postMenuOwner(p); err != nil {
+		return false, err
+	}
+	if seat < 0 || seat > math.MaxInt32 {
+		return false, fmt.Errorf("invalid player %d", seat)
+	}
+	var state C.x5_log_player
+	var f C.x5_failure
+	if C.x5_log_player_v1(p.Handle, p.Base, C.int32_t(seat), &state, &f) == 0 {
+		return false, errors.New(C.GoString(&f.text[0]))
+	}
+	return state.alive != 0, Check(p)
 }

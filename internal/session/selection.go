@@ -164,7 +164,7 @@ func (h *services) syncSelection(p gamecore.Provider) error {
 	ids := make([]selectedObject, 0, int(v.count))
 	holders := make([]unsafe.Pointer, 0, int(v.count))
 	for _, u := range unsafe.Slice(v.units, int(v.count)) {
-		holder := h.entities.bySDK[uintptr(u.sdk)]
+		holder := u.entity
 		if b := h.entities.byHolder[holder]; b == nil || b.Kind != UnitEntity {
 			return errors.New("unregistered SDK unit in the selection group")
 		}
@@ -282,7 +282,7 @@ func x5_selection_call(token C.uintptr_t, op C.int, arg unsafe.Pointer, flags C.
 		}
 		return C.uintptr_t(truth(removed))
 	case C.X5_S_INSERT:
-		key, err := h.unitSelectionKey(arg)
+		key, err := h.unitSelectionKey(p, arg)
 		if failed(err) {
 			return 0
 		}
@@ -317,7 +317,9 @@ func x5_selection_call(token C.uintptr_t, op C.int, arg unsafe.Pointer, flags C.
 		if h.err != nil || !added {
 			return 0
 		}
-		if failed(h.insertEngineUnit(p, key)) {
+
+		key, err = h.unitSelectionKey(p, arg)
+		if failed(err) || failed(h.insertEngineUnit(p, key)) {
 			return 0
 		}
 		if failed(h.syncSelection(p)) {

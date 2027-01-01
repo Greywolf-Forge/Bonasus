@@ -53,25 +53,55 @@ func privateLightTerms(lights []nap.StaticLightRig, ambient, diffuse string) (st
 			return lightRGB(nap.NIFVec3{X: a[0] * l.Dimmer, Y: a[1] * l.Dimmer, Z: a[2] * l.Dimmer})
 		}
 		if l.Point != nil {
-			v := l.Point.Position
-			var falloff string
-			if l.Point.Source.Spot != nil {
-				axis, cone, err := fixedSpotCone(nap.CurrentLightState{Value: l.Point.Source,
-					Direction: nap.NIFVec3{X: l.Direction[0], Y: l.Direction[2], Z: -l.Direction[1]}})
-				if err != nil {
-					return "", err
-				}
-				if cone.X >= 1 || cone.Y < 0 {
-					return "", errors.New("invalid static spotlight cone")
-				}
-				incoming := lightRGB(nap.NIFVec3{X: -axis.X, Y: -axis.Y, Z: -axis.Z})
-				falloff = fmt.Sprintf("*(d>0.0 && dot(%[1]s,delta/d)>%[2]s ? pow(clamp((dot(%[1]s,delta/d)-%[2]s)/(1.0-%[2]s),0.0,1.0),%[3]s) : 0.0)", incoming, shaderFloat(cone.X), shaderFloat(cone.Y))
+			position, falloff, err := privateLocalLight(l)
+			if err != nil {
+				return "", err
 			}
-			code += localLightShaderTerms(nap.NIFVec3{X: v.X, Y: v.Z, Z: -v.Y}, ambient, diffuse, rgb(l.Ambient), rgb(l.Diffuse), l.Point.Source.Attenuation, falloff)
+			code += localLightShaderTerms(position, ambient, diffuse, rgb(l.Ambient), rgb(l.Diffuse), l.Point.Source.Attenuation, falloff)
 			continue
 		}
-		dir := nap.NIFVec3{X: -l.Direction[0], Y: -l.Direction[2], Z: l.Direction[1]}
-		code += "lit+=" + rgb(l.Ambient) + "*" + ambient + "+" + rgb(l.Diffuse) + "*" + diffuse + "*max(0.,dot(n," + lightRGB(dir) + "));"
+		code += "lit+=" + rgb(l.Ambient) + "*" + ambient + "+" + rgb(l.Diffuse) + "*" + diffuse + "*max(0.,dot(n," + lightRGB(privateLightSource(l)) + "));"
 	}
 	return code, nil
+}
+
+func privateHighlightTerms(lights []nap.StaticLightRig, power string) (string, error) {
+	code := ""
+	for _, l := range lights {
+		toward, energy, weight := lightRGB(privateLightSource(l)), l.Specular, ""
+		if l.Point != nil {
+			position, falloff, err := privateLocalLight(l)
+			if err != nil {
+				return "", err
+			}
+			v, a := l.Point.Source.Specular, l.Point.Source.Attenuation
+			toward, energy = lightRGB(position)+"-pos", [3]float32{v.X, v.Y, v.Z}
+			weight = falloff + "/(" + shaderFloat(a[0]) + "+" + shaderFloat(a[1]) + "*d+" + shaderFloat(a[2]) + "*d*d)"
+		}
+		code += fmt.Sprintf("{vec3 delta=%s;float d=length(delta);vec3 toward=delta/max(d,1e-6);if(dot(n,toward)>0.){spec+=%s*pow(max(dot(n,normalize(toward+view)),0.),%s)%s;}}",
+			toward, lightRGB(nap.NIFVec3{X: energy[0] * l.Dimmer, Y: energy[1] * l.Dimmer, Z: energy[2] * l.Dimmer}), power, weight)
+	}
+	return code, nil
+}
+
+func privateLightSource(l nap.StaticLightRig) nap.NIFVec3 {
+	return nap.NIFVec3{X: -l.Direction[0], Y: -l.Direction[2], Z: l.Direction[1]}
+}
+
+func privateLocalLight(l nap.StaticLightRig) (position nap.NIFVec3, falloff string, err error) {
+	v := l.Point.Position
+	position = nap.NIFVec3{X: v.X, Y: v.Z, Z: -v.Y}
+	if l.Point.Source.Spot == nil {
+		return position, "", nil
+	}
+	axis, cone, err := fixedSpotCone(nap.CurrentLightState{Value: l.Point.Source,
+		Direction: nap.NIFVec3{X: l.Direction[0], Y: l.Direction[2], Z: -l.Direction[1]}})
+	if err != nil {
+		return position, "", err
+	}
+	if cone.X >= 1 || cone.Y < 0 {
+		return position, "", errors.New("invalid static spotlight cone")
+	}
+	incoming := lightRGB(nap.NIFVec3{X: -axis.X, Y: -axis.Y, Z: -axis.Z})
+	return position, fmt.Sprintf("*(d>0.0 && dot(%[1]s,delta/d)>%[2]s ? pow(clamp((dot(%[1]s,delta/d)-%[2]s)/(1.0-%[2]s),0.0,1.0),%[3]s) : 0.0)", incoming, shaderFloat(cone.X), shaderFloat(cone.Y)), nil
 }

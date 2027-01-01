@@ -203,8 +203,16 @@ std::shared_ptr<x5_window::Value> mesh_shader(x5_window &w,const std::string &co
 
 void record_mesh_program(const x5_unit_mesh &part,const std::string &code,bool multi=false) {
     auto &w=part.w;
+    if(!w.programLimit && !w.collectLoadingShaders)return;
+    auto &program=w.spatialShaders.at(code);
+    if(w.collectLoadingShaders && !program.scheduled){
+
+
+        w.loadingShaders.emplace_back(program.shader);
+        program.scheduled=true;
+    }
     if(!w.programLimit)return;
-    auto &seen=w.spatialShaders.at(code).observedLayouts;
+    auto &seen=program.observedLayouts;
     const uint16_t key=(part.source_display_profile<<8)|part.data->layout|(multi?X5_LAYOUT_MULTI:0);
     if(std::find(seen.begin(),seen.end(),key)!=seen.end())return;
     auto header=std::to_string(key)+"\n";
@@ -426,16 +434,41 @@ int32_t compile_shader_variant(x5_window &w,const x5_window::Value &rid,int32_t 
         default:throw std::runtime_error("unrecognized provider compile result");
     }
 }
+int32_t observe_shader_variant(x5_window &w,x5_window::Value &shader,int32_t family,int32_t variant,uint64_t specialization) {
+    x5_window::Value rid(w);
+    w.run(as_object(w,shader),"get_rid",nullptr,0,rid);
+    require(w.type(rid.data)==GDEXTENSION_VARIANT_TYPE_RID,"Shader lease lost its actual RID");
+    return compile_shader_variant(w,rid,family,variant,specialization);
+}
+}
+extern "C" int x5_loading_shaders(x5_window *w,int active){
+    if(active && w->collectLoadingShaders)return 0;
+    w->collectLoadingShaders=active!=0;
+    w->loadingShaders.clear();
+    if(!active){
+        for(auto &entry:w->spatialShaders)entry.second.scheduled=false;
+    }
+    return 1;
+}
+extern "C" int x5_loading_shader_next(x5_window *w,int32_t variant,uint64_t specialization,int *found,int32_t *status,x5_win_error *e){
+    *found=0;
+    *status=X5_SHADER_UNAVAILABLE;
+    return attempt(e,[&]{
+        while(!w->loadingShaders.empty()){
+            auto shader=w->loadingShaders.back().lock();
+            w->loadingShaders.pop_back();
+            if(!shader)continue;
+            *found=1;
+            *status=observe_shader_variant(*w,*shader,X5_SHADER_FAMILY_GLES3,variant,specialization);
+            break;
+        }
+    });
 }
 extern "C" int x5_unit_program_observe_variant(x5_unit_program *program,int32_t family,int32_t variant,uint64_t specialization,int32_t *status,x5_win_error *e) {
     if(status)*status=X5_SHADER_UNAVAILABLE;
     return attempt(e,[&]{
         require(program && program->shader && status,"missing retained Shader compile receiver");
-        auto &w=program->w;
-        x5_window::Value rid(w);
-        w.run(as_object(w,*program->shader),"get_rid",nullptr,0,rid);
-        require(w.type(rid.data)==GDEXTENSION_VARIANT_TYPE_RID,"Shader lease lost its actual RID");
-        *status=compile_shader_variant(w,rid,family,variant,specialization);
+        *status=observe_shader_variant(program->w,*program->shader,family,variant,specialization);
     });
 }
 extern "C" int x5_unit_program_compile_variant(x5_unit_program *program,int32_t variant,uint64_t specialization,int32_t *status,x5_win_error *e) {

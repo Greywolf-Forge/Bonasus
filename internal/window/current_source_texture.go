@@ -316,7 +316,16 @@ func (p *GeometryResidency) UpdateSourceTexture(source nap.CurrentSourceTextureR
 		currentSourceTexturePaletteMatches(current.palette, observed.Palette()) {
 		return current, true, nil
 	}
-	value := observed.Value()
+	var staging []byte
+	if current != nil {
+
+		staging, p.updatePixels = p.updatePixels, nil
+	}
+	value := observed.ValueInto(staging)
+	if current != nil {
+
+		defer func() { p.updatePixels = value.Pixels[:0] }()
+	}
 	var upload currentSourceTextureUpload
 	if errorTexture {
 
@@ -329,7 +338,7 @@ func (p *GeometryResidency) UpdateSourceTexture(source nap.CurrentSourceTextureR
 		if readErr != nil {
 			return held, false, readErr
 		}
-		upload, err = currentSourceTextureUploadPlanWithPalette(value, preferences, observed.Palette(), func() (bool, error) {
+		upload, err = convertSourcePixels(value, preferences, sourcePaletteEntries(observed.Palette()), current != nil, func() (bool, error) {
 			process, ownerErr := source.SourceTexturePolicyOwner()
 			if ownerErr != nil {
 				return false, ownerErr

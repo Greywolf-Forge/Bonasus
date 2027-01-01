@@ -27,8 +27,13 @@ func BindApplicationRuntime(p gamecore.Provider) error {
 	if h.applicationRuntime != nil {
 		return errors.New("application Runtime lifetime already bound")
 	}
+
+	var failure C.x5_failure
+	if C.x5_text_mgr_initialize_v1(p.Handle, p.Base, &failure) == 0 {
+		return errors.New(C.GoString(&failure.text[0]))
+	}
 	h.applicationRuntime = &applicationRuntimeTerminal{}
-	return nil
+	return Check(p)
 }
 
 func (h *services) closeApplicationRuntime(p gamecore.Provider) error {

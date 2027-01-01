@@ -126,7 +126,10 @@ struct x5_window : NativeSurface {
         std::weak_ptr<Value> text;
         bool adapted = false;
         std::vector<uint16_t> observedLayouts{};
+        bool scheduled = false;
     };
+    bool collectLoadingShaders{};
+    std::vector<std::weak_ptr<Value>> loadingShaders;
     size_t programLimit{},programBytes{};
     std::string observedPrograms;
     std::unordered_map<std::string,SpatialShader> spatialShaders;

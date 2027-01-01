@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"bonasusx5/internal/atomicfile"
@@ -57,6 +58,18 @@ func SeedProfileInts(dir *os.Root, name, section string, keys []string, values [
 }
 
 func updateProfileInts(dir *os.Root, name, section string, keys []string, values []int32, defaults bool) error {
+	text := make([]string, len(values))
+	for i, value := range values {
+		text[i] = strconv.FormatInt(int64(value), 10)
+	}
+	return updateProfileValues(dir, name, section, keys, text, defaults)
+}
+
+func SeedProfileValues(dir *os.Root, name, section string, keys, values []string) error {
+	return updateProfileValues(dir, name, section, keys, values, true)
+}
+
+func updateProfileValues(dir *os.Root, name, section string, keys, values []string, defaults bool) error {
 	if len(values) != len(keys) || len(keys) == 0 || section == "" || strings.ContainsAny(section, "[]\r\n\x00") {
 		return errors.New("invalid private INI update")
 	}
@@ -72,7 +85,10 @@ func updateProfileInts(dir *os.Root, name, section string, keys []string, values
 		if key == "" || strings.ContainsAny(key, "=[];\r\n\x00") {
 			return errors.New("invalid private INI key")
 		}
-		updated = putProfileInt(updated, section, key, values[i], defaults)
+		if strings.ContainsAny(values[i], "\r\n\x00") {
+			return errors.New("invalid private INI value")
+		}
+		updated = putProfileValue(updated, section, key, values[i], defaults)
 	}
 	if len(updated) > maxSelectedBytes {
 		return fmt.Errorf("private INI exceeds %d bytes", maxSelectedBytes)

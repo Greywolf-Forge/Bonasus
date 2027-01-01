@@ -32,7 +32,8 @@ type UnitFramePublication struct {
 	Views                []WorldFrame
 	Exclusions           *SpatialExclusions `json:"-"`
 	Draws                []UnitCurrentDrawSegment
-	Partial              []string `json:",omitempty"`
+	FogEffect            *nap.CurrentEffectObservation `json:"-"`
+	Partial              []string                      `json:",omitempty"`
 }
 
 type UnitCurrentDrawSegment struct {

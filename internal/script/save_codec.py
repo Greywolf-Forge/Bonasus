@@ -878,12 +878,17 @@ _asset_os.path = _types.ModuleType('os.path')
 _asset_os.path.__dict__.update(vars(_host_os.path))
 
 def _path_probe(probe):
-    def check(path):
-        return probe(_asset_filename(path))
+    def check(path, *args, **kwargs):
+        return probe(_asset_filename(path), *args, **kwargs)
     return check
 
 for _predicate in ('isfile', 'isdir', 'exists', 'lexists', 'islink'):
     setattr(_asset_os.path, _predicate, _path_probe(getattr(_host_os.path, _predicate)))
+
+
+
+for _operation in ('mkdir', 'makedirs', 'remove', 'unlink', 'rmdir', 'stat', 'lstat', 'access'):
+    setattr(_asset_os, _operation, _path_probe(getattr(_host_os, _operation)))
 
 
 
@@ -976,7 +981,36 @@ _legacy_winreg.OpenKey = _registry_open
 _legacy_winreg.OpenKeyEx = _registry_open
 _legacy_winreg.QueryValueEx = _registry_query
 
-_asset_libraries = {'pickle': _pickle_library('pickle', _FileWriter),
+
+
+class _InputApp:
+    def MainLoop(self):
+        return 0
+
+
+_wx_keys = {8: 'BACKSPACE', 9: 'TAB', 13: 'RETURN', 27: 'ESCAPE', 32: 'SPACE',
+            127: 'DELETE', 310: 'PAUSE', 312: 'PGUP', 313: 'PGDN',
+            314: 'END', 315: 'HOME', 316: 'LEFT', 317: 'UP',
+            318: 'RIGHT', 319: 'DOWN', 324: 'INSERT'}
+_wx_keys.update((code, chr(code)) for code in (*range(48, 58), *range(65, 91)))
+_wx_keys.update((code + 339, 'F%d' % code) for code in range(1, 13))
+
+
+def _wx_key_down(code):
+    modifier = {306: 4, 307: 1, 308: 2}.get(code)
+    if modifier:
+        return _input_key_down(0, modifier)
+    import CvPythonExtensions as target
+    return _input_key_down(int(getattr(target.InputTypes, 'KB_' + _wx_keys[code])), 0)
+
+
+_wx_core = _types.ModuleType('_core')
+_wx_core.App = _InputApp
+_wx_misc = _types.ModuleType('_misc')
+_wx_misc.GetKeyState = _wx_key_down
+_wx_misc.LaunchDefaultBrowser = lambda url: False
+
+_asset_libraries = {'_core': _wx_core, '_misc': _wx_misc, 'pickle': _pickle_library('pickle', _FileWriter),
                     'cPickle': _pickle_library('cPickle', _CFileWriter),
                     'cStringIO': _legacy_cstringio, 'csv': _legacy_csv,
                     'copy_reg': _legacy_copy_reg, 'inspect': _legacy_inspect,

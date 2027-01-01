@@ -52,7 +52,11 @@ func (w *Window) currentTabScrollBars() []*tabScrollBar {
 		if owner.alive() {
 			for _, v := range owner.screenScrolls {
 				if c := v.client; c.current() == owner && c.configured {
-					bars = append(bars, c.presentation[:]...)
+					for _, b := range c.presentation {
+						if b != nil {
+							bars = append(bars, b)
+						}
+					}
 				}
 			}
 		}
@@ -106,8 +110,25 @@ func (b *tabScrollBar) paint(active bool, hover nodeRef) error {
 	}
 	s := c.scene()
 	enabled := b.enabled()
+	if b.axis == 0 && c.corner != nil && c.presence.Vertical {
+		name := "Default"
+		if !enabled || !c.presentation[1].enabled() {
+			name = "Disable"
+		}
+		if !active {
+			if name == "Default" {
+				name = "Winoff"
+			} else {
+				name = "WinoffDisable"
+			}
+		}
+		c.cornerSkin.show(&s, name)
+	}
 	w := c.window
 	for end, a := range b.arrows {
+		if a == nil {
+			continue
+		}
 		state := "Default"
 		if !active {
 			state = "Winoff"

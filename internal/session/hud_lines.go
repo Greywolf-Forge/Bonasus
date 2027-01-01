@@ -9,7 +9,7 @@ import (
 	"bonasusx5/internal/gfc"
 )
 
-type HUDLines struct {
+type hudLines struct {
 	ticks, stagger int64
 	lines          []hudLine
 	markers        hudMarkers
@@ -22,7 +22,7 @@ type hudLine struct {
 
 const hudVisibleRows = 6
 
-func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func() (int32, error), format func(HUDMessage) (string, error)) (string, bool, error) {
+func (l *hudLines) advance(owner *services, busy bool, delay int64, bullet func() (int32, error), format func(HUDMessage) (string, error)) (string, bool, error) {
 	h := &owner.hud
 	changed := false
 	if h.clearEvents {
@@ -30,7 +30,7 @@ func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func(
 		l.lines = nil
 		h.clearEvents = false
 	}
-	if !busy {
+	if !busy || owner.cityScreen {
 		l.ticks++
 		live := l.lines[:0]
 		for _, line := range l.lines {
@@ -42,6 +42,8 @@ func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func(
 		}
 		clear(l.lines[len(live):])
 		l.lines = live
+	}
+	if !busy {
 		l.stagger++
 		if len(h.published) == 0 && len(h.pending) > 0 && l.stagger > 4*delay {
 			if err := owner.releaseHUDHead(); err != nil {
@@ -56,7 +58,8 @@ func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func(
 		if err != nil {
 			return "", false, err
 		}
-		if m.Text == "" {
+
+		if m.Text == "" || m.Length < 0 {
 			continue
 		}
 		if len(l.lines) == hudVisibleRows {
@@ -90,19 +93,42 @@ func (l *HUDLines) advance(owner *services, busy bool, delay int64, bullet func(
 	return b.String(), true, nil
 }
 
-func (l *HUDLines) Quarter(p gamecore.Provider, busy bool) (string, bool, error) {
+func (h *services) publishEventMessages() {
+	if h.hud.publish == nil {
+		return
+	}
+	text := h.hud.current
+	if h.cityScreen || h.catalog.NoEventMessages() {
+		text = nil
+	}
+	h.hud.publish(text)
+}
+
+func (h *services) updateEventMessages(text string, changed bool, err error) error {
+	if err != nil {
+		return err
+	}
+	if changed {
+		h.hud.current = &text
+		h.publishEventMessages()
+	}
+	return nil
+}
+
+func AdvanceHUDLines(p gamecore.Provider, busy bool) error {
 	h, err := postMenuOwner(p)
 	if err != nil {
-		return "", false, err
+		return err
 	}
+	l := &h.hud.rows
 	var delay int32
 	if !busy && len(h.hud.pending) > 0 && len(h.hud.published) == 0 {
 		delay, err = getDefineInt(p, "EVENT_MESSAGE_STAGGER_TIME")
 		if err != nil {
-			return "", false, err
+			return err
 		}
 	}
-	return l.advance(h, busy, int64(delay), func() (int32, error) {
+	return h.updateEventMessages(l.advance(h, busy, int64(delay), func() (int32, error) {
 
 		if code := h.engineSettings.Int("MessageBullet", 0); code > 0 && code < 256 {
 			text, err := h.codePage.Decode([]byte{byte(code)})
@@ -127,7 +153,7 @@ func (l *HUDLines) Quarter(p gamecore.Provider, busy bool) (string, bool, error)
 			return "", err
 		}
 		return hudLineText(m.Text, c)
-	})
+	}))
 }
 
 func hudLineText(text string, color [4]float32) (string, error) {

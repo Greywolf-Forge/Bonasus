@@ -80,7 +80,7 @@ func (a *CurrentAssets) loadAVMemory(m *currentAVMemoryRoundtrip, data []byte) e
 	if err != nil {
 		return err
 	}
-	m.rig, err = geometry.prepareSourceRig(retained)
+	m.rig, err = geometry.prepareRig(retained)
 	if err != nil {
 		return err
 	}

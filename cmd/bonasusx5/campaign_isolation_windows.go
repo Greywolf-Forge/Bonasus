@@ -13,19 +13,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"bonasusx5/internal/platform"
 )
-
-type campaignView struct {
-	BTS   string
-	Mod   string
-	Paths map[string]string
-}
-
-const profileEnv = "X5_CAMPAIGN_PROFILE"
-const viewEnv = "X5_CAMPAIGN_VIEW"
 
 func campaignDirectory(dir string) (string, error) {
 	info, err := os.Stat(dir)
@@ -36,30 +26,6 @@ func campaignDirectory(dir string) (string, error) {
 		return "", fmt.Errorf("campaign path is not a directory: %q", dir)
 	}
 	return filepath.Abs(dir)
-}
-
-func campaignDataRoot(dir string) string {
-	if profile := os.Getenv(profileEnv); profile != "" && dir == os.Getenv("X5_CAMPAIGN_DIR") {
-		return profile
-	}
-	return dir
-}
-
-func (data *campaignData) windowsView(bts, mod string) (*campaignView, error) {
-	view := &campaignView{BTS: bts, Mod: mod, Paths: make(map[string]string)}
-	for _, path := range data.bindings {
-		view.Paths[path.target] = path.source
-	}
-	if data.defaults != "" {
-		name := mod + ".ini"
-		path := filepath.Join(data.defaults, name)
-		if err := existingCampaignFile(path); err == nil {
-			view.Paths[filepath.Join(bts, "Mods", mod, name)] = path
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-	}
-	return view, nil
 }
 
 func pinCampaignInput(path string, snapshot []byte) (*os.File, error) {
@@ -122,7 +88,7 @@ func (w campaignWorkspace) renderCache() (app, spatial string, err error) {
 }
 
 func (w campaignWorkspace) run(argv, env []string, snapshot []byte, out io.Writer) error {
-	view, err := w.data.windowsView(w.bts, w.mod)
+	view, err := w.data.view(w.bts, w.mod)
 	if err != nil {
 		return err
 	}
@@ -164,55 +130,4 @@ func (w campaignWorkspace) run(argv, env []string, snapshot []byte, out io.Write
 	return cmd.Run()
 }
 
-func checkCampaignMounts(root, mod, dir string) error {
-	if dir != os.Getenv("X5_CAMPAIGN_DIR") || !filepath.IsAbs(dir) {
-		return errors.New("invalid campaign process environment")
-	}
-	var view campaignView
-	if err := json.Unmarshal([]byte(os.Getenv(viewEnv)), &view); err != nil {
-		return err
-	}
-	bts, err := os.Stat(filepath.Join(root, "Beyond the Sword"))
-	if err != nil {
-		return err
-	}
-	mapped, err := os.Stat(view.BTS)
-	if err != nil || !bts.IsDir() || !os.SameFile(bts, mapped) || !strings.EqualFold(mod, view.Mod) {
-		return errors.New("campaign directory bindings belong to a different mod")
-	}
-	cwd, err := os.Stat(".")
-	if err != nil {
-		return err
-	}
-	home, err := os.Stat(filepath.Join(dir, "home", "Beyond the Sword"))
-	if err != nil || !os.SameFile(cwd, home) {
-		return errors.New("missing private campaign working directory")
-	}
-	profile := campaignDataRoot(dir)
-	for _, name := range append([]string{"local", "Documents"}, campaignWritable[:]...) {
-		target := filepath.Join(profile, name)
-		if profile != dir && view.Paths[filepath.Join(dir, name)] != target {
-			return fmt.Errorf("missing campaign data binding for %s", name)
-		}
-		st, err := os.Lstat(target)
-		if err != nil || !st.IsDir() {
-			return fmt.Errorf("invalid campaign data directory %s", target)
-		}
-	}
-	for _, name := range campaignWritable {
-		installed := filepath.Join(view.BTS, "Mods", view.Mod, name)
-		target := filepath.Join(profile, name)
-		if view.Paths[installed] != target {
-			return fmt.Errorf("missing private binding for %s", name)
-		}
-		if src, err := os.Stat(installed); err == nil {
-			dst, err := os.Stat(target)
-			if err != nil || os.SameFile(src, dst) {
-				return fmt.Errorf("mod data shares the installation directory %s", name)
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
-}
+func checkCampaignMounts(root, mod, dir string) error { return checkCampaignView(root, mod, dir) }

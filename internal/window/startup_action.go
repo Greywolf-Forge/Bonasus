@@ -14,12 +14,13 @@ import (
 type StartupAction struct {
 	Product, Target, Detail string
 	Busy, Retry             string
+	ConfirmOnly             bool
 	Run                     func(context.Context) string
 }
 
 func (s *scene) startupAction(root nodeRef, page ChoicePage, listen func(nodeRef, string, func()), finish func(int)) (func(), func(), error) {
 	a := page.Startup
-	if a.Run == nil || page.Accept == "" || page.Back == "" {
+	if (a.Run == nil) != a.ConfirmOnly || page.Accept == "" || page.Back == "" {
 		return nil, nil, errors.New("incomplete startup prompt")
 	}
 	s.set(root, "set_anchors_and_offsets_preset", 15)
@@ -80,6 +81,11 @@ func (s *scene) startupAction(root nodeRef, page ChoicePage, listen func(nodeRef
 	s.modalCancel(root, false, dismiss)
 	listen(accept, "pressed", func() {
 		if result != nil || closed {
+			return
+		}
+		if a.ConfirmOnly {
+			closed = true
+			finish(0)
 			return
 		}
 		ctx, cancelTask := context.WithCancel(context.Background())

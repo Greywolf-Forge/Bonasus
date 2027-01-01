@@ -55,6 +55,7 @@ type selectedMap struct {
 	mapGenerationCalls                                                                     uint64
 	mapGenerationLost                                                                      bool
 	elementsReady, diplomacyReady, startsReady, finalized, turnPrepared, gameStartReported bool
+	awaitingStartEvent                                                                     bool
 	grid                                                                                   Layout
 	terrainReady, elementsStarted                                                          bool
 	name                                                                                   string

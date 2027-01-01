@@ -19,8 +19,6 @@ type campaignMenuRequest struct{ mod, choice string }
 
 func (*campaignMenuRequest) Error() string { return "return to the original menu profile" }
 
-var checkCampaignHost func() error
-
 const requestedMenu = "menu-selection"
 const returnToMainEnv = "BONASUSX5_RETURN_TO_MAIN"
 const customScenarioStage = 12

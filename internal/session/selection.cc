@@ -64,6 +64,7 @@ extern "C" int x5_native_selection_v1(void *mod,void *base,void *list,int op,voi
     case X5_N_RESOLVE_ID:{
         const auto& id=*static_cast<const x5_sel_id*>(arg);
         out->ptr=resolve(IDInfo(static_cast<PlayerTypes>(id.owner),id.id));return;}
+    case X5_N_ENTITY:out->ptr=u->getEntity();return;
     case X5_N_HEAD:out->ptr=head(g);return;
     case X5_N_NEXT:out->ptr=next(g,static_cast<Node*>(arg));return;
     case X5_N_AT:
@@ -115,7 +116,7 @@ extern "C" int x5_native_selection_v1(void *mod,void *base,void *list,int op,voi
             if(i>=count)throw std::runtime_error("inconsistent native selection list");
             auto *unit=resolve(n->m_data);
             if(!unit)throw std::runtime_error("retired unit in native selection list");
-            rows[i++]={int32_t(n->m_data.eOwner),n->m_data.iID,reinterpret_cast<uintptr_t>(unit)};
+            rows[i++]={int32_t(n->m_data.eOwner),n->m_data.iID,unit->getEntity()};
         }
         if(i!=count)throw std::runtime_error("inconsistent native selection count");
         out->units=lifetime.release();out->count=i;return;}

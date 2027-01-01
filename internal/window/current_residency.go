@@ -25,6 +25,7 @@ type GeometryResidency struct {
 	privateSceneImageCalls privateSceneImageCallOwner
 	sourceTexturePolicy    *SourceTexturePolicy
 	sourceTextureResidents []*residentSourceTexture
+	updatePixels           []byte
 	renderedImages         []*residentRenderedImage
 	privateImageGroups     []*privateSceneRenderTargetGroup
 	privateSceneImagePool  *presentation.PrivateSceneImagePool
@@ -326,6 +327,7 @@ func (p *GeometryResidency) Close() error {
 		texture.dropSourceTextureOnOwner(sourceDropPoolClose)
 	}
 	p.sourceTextureResidents = nil
+	p.updatePixels = nil
 	p.sourceTexturePolicy = nil
 	p.unitPrograms = nil
 	p.resources = nil

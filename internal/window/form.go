@@ -97,7 +97,11 @@ func (s *scene) drawForm(root nodeRef, q gfc.PopupForm, headerJustify int32, rai
 		for side := range 4 {
 			s.set(label, "set_offset", side, float64(flow.bodyCaption.Offset[side%2]))
 		}
-		s.formCaption(label, text, align, flow.metrics.Body, literal)
+		if literal {
+			s.formCaption(label, text, align, flow.metrics.Body, true)
+		} else {
+			s.setLabelCaption(label, text, align, flow.metrics.Body, "Default")
+		}
 		s.titleColors(label, flow.bodyCaption)
 		return slot
 	}

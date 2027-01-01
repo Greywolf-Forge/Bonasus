@@ -9,6 +9,7 @@ import (
 type TableScrollMetrics struct {
 	Scroll                   [2]int32
 	BarArrows                [2][2]ScrollArrow
+	NoArrows                 [2]bool
 	BarMiddle                [2]ScrollMiddle
 	BarBlockLineCount        [2]uint32
 	BarPreferred, BarMinimum [2][2]int32
@@ -46,24 +47,30 @@ func (s Style) TableScrollMetrics() (m TableScrollMetrics, err error) {
 		if e != nil {
 			return m, e
 		}
-		m.BarPreferred[axis], m.BarMinimum[axis], e = bar.staticEditBarQueries(axis == 1)
-		if e != nil {
-			return m, e
-		}
-		m.BarBlockLineCount[axis], e = bar.scrollBlockLineCount()
-		if e != nil {
-			return m, e
-		}
-		m.BarArrows[axis], e = bar.scrollArrows(axis == 1)
-		if e != nil {
-			return m, e
-		}
-		m.BarMiddle[axis], e = bar.scrollMiddle(axis == 1)
-		if e != nil {
+		if e = m.loadBar(axis, bar); e != nil {
 			return m, e
 		}
 	}
 	return
+}
+
+func (m *TableScrollMetrics) loadBar(axis int, bar Style) (e error) {
+	if !m.NoArrows[axis] {
+		m.BarPreferred[axis], m.BarMinimum[axis], e = bar.staticEditBarQueries(axis == 1)
+		if e != nil {
+			return e
+		}
+		m.BarArrows[axis], e = bar.scrollArrows(axis == 1)
+		if e != nil {
+			return e
+		}
+	}
+	m.BarBlockLineCount[axis], e = bar.scrollBlockLineCount()
+	if e != nil {
+		return e
+	}
+	m.BarMiddle[axis], e = bar.scrollMiddle(axis == 1)
+	return e
 }
 
 func (m TableScrollMetrics) ValidatePaintLayers(axis int) error {
@@ -81,6 +88,9 @@ func (m TableScrollMetrics) ValidatePaintLayers(axis int) error {
 		}
 	}
 	styles := []Style{m.BarMiddle[axis].GripStyle, m.BarArrows[axis][0].Style, m.BarArrows[axis][1].Style}
+	if m.NoArrows[axis] {
+		styles = styles[:1]
+	}
 	for i, style := range styles {
 		backgrounds, err := style.ButtonBackgrounds()
 		if err != nil {

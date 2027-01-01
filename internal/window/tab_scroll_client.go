@@ -28,6 +28,8 @@ type tabScrollClient struct {
 	style         theme.Style
 	metrics       theme.ScrollPanelMetrics
 	bars          [2]nodeRef
+	corner        nodeRef
+	cornerSkin    sliderSkin
 	full, client  [2]int32
 	presence      gfc.StaticEditPresence
 	ready, dirty  bool
@@ -48,6 +50,9 @@ func (s *scene) mountSourceScroll(key gfc.PaintTarget, root int, viewport, conte
 	metrics, err := n.NamedStyle.ScrollPanelMetrics()
 	if len(n.Flags) != 0 && err == nil {
 		err = fmt.Errorf("explicit ScrollPanel flags are outside the ordinary factory profile")
+	}
+	if len(metrics.Inner) != 0 && err == nil {
+		err = fmt.Errorf("%s gives a tab ScrollPanel a Panel background", n.NamedStyle.Name)
 	}
 	if err != nil {
 		s.tree.report.PendingGraphics = append(s.tree.report.PendingGraphics, n.Name+": source ScrollPanel client: "+err.Error())
@@ -78,6 +83,9 @@ func (v *tabSourceScroll) configureClient(s *scene) {
 		return
 	}
 	for axis, bar := range c.bars {
+		if metrics.Hidden[axis] {
+			continue
+		}
 		s.projectScrollBarCross(bar, axis, metrics.Bars.Scroll[1-axis])
 		if s.err != nil {
 			return
@@ -161,7 +169,21 @@ func (c *tabScrollClient) plan(s *scene, viewport nodeRef, extent [2]int32) (p t
 	if c.presence.Horizontal {
 		entry[1] -= bar[1]
 	}
-	p.client, p.presence, err = gfc.StaticEditBars(entry, extent, bar, c.presence)
+	if hidden := c.metrics.Hidden; hidden[0] || hidden[1] {
+		p.client = p.full
+		p.presence = gfc.StaticEditPresence{
+			Horizontal: !hidden[0] && extent[0] > p.full[0],
+			Vertical:   !hidden[1] && extent[1] > p.full[1],
+		}
+		if p.presence.Horizontal {
+			p.client[1] -= bar[1]
+		}
+		if p.presence.Vertical {
+			p.client[0] -= bar[0]
+		}
+	} else {
+		p.client, p.presence, err = gfc.StaticEditBars(entry, extent, bar, c.presence)
+	}
 	p.ready = err == nil
 	if p.ready {
 
@@ -199,6 +221,12 @@ func (c *tabScrollClient) project(s *scene, viewport nodeRef, p tabScrollClientP
 }
 
 func (c *tabScrollClient) checkBarExtent(s *scene, axis int) error {
+	if c.metrics.Hidden[axis] {
+		if s.integer(c.bars[axis], "is_visible") != 0 {
+			return fmt.Errorf("unpainted ScrollPanel axis %d is visible", axis)
+		}
+		return s.err
+	}
 	intrinsic := s.vector2(c.bars[axis], "get_minimum_size")
 	bound := s.vector2(c.bars[axis], "get_bound_minimum_size")
 	if s.err != nil {
@@ -250,6 +278,9 @@ func (c *tabScrollClient) valid(s *scene, viewport nodeRef, class func(nodeRef, 
 			s.err = err
 			return false
 		}
+		if c.metrics.Hidden[axis] {
+			continue
+		}
 		b := c.presentation[axis]
 		if b == nil || b.client != c || b.axis != axis || !class(b.hit, "Control") ||
 			s.borrowedNode(b.hit, "get_parent") != c.bars[axis] || s.integer(b.hit, "get_mouse_filter") != 0 ||
@@ -265,6 +296,9 @@ func (c *tabScrollClient) valid(s *scene, viewport nodeRef, class func(nodeRef, 
 			return false
 		}
 		for _, arrow := range b.arrows {
+			if c.metrics.Bars.NoArrows[axis] && arrow == nil {
+				continue
+			}
 			if arrow == nil || !class(arrow.node, "Control") || s.borrowedNode(arrow.node, "get_parent") != c.bars[axis] {
 				return false
 			}

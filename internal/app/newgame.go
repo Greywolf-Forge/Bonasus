@@ -27,7 +27,8 @@ const (
 )
 
 type NewGame struct {
-	OnInitProgress func(presentation.LoadingPhase) `json:"-"`
+	OnInitProgress func(presentation.LoadingPhase)                     `json:"-"`
+	OnAutoSave     func(map[string]bool, session.AutoSaveMoment) error `json:"-"`
 
 	AfterSetup                 func() error `json:"-"`
 	Setup                      session.GameSetup
@@ -152,11 +153,27 @@ func (r NewGame) initialize(p gamecore.Provider, w *World) error {
 	if err = record(p, session.InitializeItems, &w.Starts); err != nil || r.Through < Final {
 		return err
 	}
-	if err = record(p, session.FinalizeWorld, &w.Final); err != nil || r.Through < TurnEntry {
-		return err
+	return r.finish(p, w)
+}
+
+func (r NewGame) finish(p gamecore.Provider, w *World) error {
+	start := func() error {
+		if err := record(p, session.FinalizeWorld, &w.Final); err != nil || r.Through < TurnEntry {
+			return err
+		}
+		if err := record(p, session.PrepareTurn, &w.Entry); err != nil || r.Through < GameStart {
+			return err
+		}
+		if err := record(p, session.ReportGameStart, &w.StartEvent); err != nil {
+			return err
+		}
+		w.Final.FinalInitialized = w.StartEvent.FinalInitialized
+		return nil
 	}
-	if err = record(p, session.PrepareTurn, &w.Entry); err != nil || r.Through < GameStart {
-		return err
+	if r.OnAutoSave == nil {
+		return start()
 	}
-	return record(p, session.ReportGameStart, &w.StartEvent)
+	return session.WithAutoSave(p, func(moment session.AutoSaveMoment) error {
+		return r.OnAutoSave(w.Setup.Options, moment)
+	}, start)
 }

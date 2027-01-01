@@ -49,6 +49,25 @@ func TestAStalledQueueIsIndependentOfTheSimulation(t *testing.T) {
 	}
 }
 
+func TestFrameStagesDoNotCountAsWindowProgress(t *testing.T) {
+	var m monitor
+	var got []string
+	var r record
+	r.owner.Store(42)
+	for i, stage := range []Stage{FrameWait, FramePending, FrameBlocked, FrameApply, FrameBlocked, FramePending, Poll} {
+		r.stages[Display].Store(uint64(i)<<8 | uint64(stage))
+		if stage == Poll {
+			r.polls.Add(1)
+		}
+		m.observe(time.Unix(int64(i), 0), r.read(), false, func(e event) {
+			got = append(got, e.Channel+"."+e.Status+" "+e.Display)
+		})
+	}
+	if !slices.Equal(got, []string{"window.delay frame.pending", "window.progress godot.process_events"}) {
+		t.Fatal(got)
+	}
+}
+
 func TestSDKFileAndProcessExit(t *testing.T) {
 	var m monitor
 	var got []string

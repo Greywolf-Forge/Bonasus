@@ -120,6 +120,11 @@ func WithApplication(path string, catalog *assets.Catalog, profile session.Profi
 				return err
 			}
 		}
+		if profile.PreMenu || profile.PostMenu {
+			if err := session.ReportApplicationActive(p); err != nil {
+				return err
+			}
+		}
 		if use != nil {
 			return use(active, p, text)
 		}

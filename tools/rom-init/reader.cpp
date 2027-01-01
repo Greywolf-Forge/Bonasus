@@ -5,8 +5,10 @@
 #include "CvGlobals.h"
 #include "CvDLLUtilityIFaceBase.h"
 #include "CvTaggedSaveFormatWrapper.h"
+#ifndef X5_SDK_RANGE
 #include "rom_asset_reader_contract.h"
 #include "rom_platform_contract.h"
+#endif
 #include "stream.hpp"
 #include "environment.hpp"
 #include "tagged_calls.hpp"
@@ -135,6 +137,7 @@ public:
   LONG_SLOTS(unsigned long)
 };
 
+#ifndef X5_SDK_RANGE
 static int readAsset(void *owner, const char *path, uint32_t n, uint64_t limit,
                      void *context, CvRomCopyAssetV1 copy) noexcept {
   if (!owner || !path || !n || !copy || !context || n > (1u << 20))
@@ -161,6 +164,8 @@ static int readAsset(void *owner, const char *path, uint32_t n, uint64_t limit,
   }
 }
 
+#endif
+
 extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
                                  const char *cache) try {
   Input in;
@@ -169,7 +174,12 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
   using x5abi::image_export;
   using x5abi::sdk_symbol;
   auto &globals = *static_cast<cvInternalGlobals **>(image_export(module, base, "gGlobals"));
-  auto &dll = *static_cast<CvDLLUtilityIFaceBase **>(image_export(module, base, "g_DLL"));
+#ifdef X5_SDK_RANGE
+  const char* utilitySlot = "gDLL";
+#else
+  const char* utilitySlot = "g_DLL";
+#endif
+  auto &dll = *static_cast<CvDLLUtilityIFaceBase **>(image_export(module, base, utilitySlot));
   auto proxy = sdk_symbol<CvGlobals *>(module, base, "gGlobalsProxy");
   auto attach = sdk_symbol<void (*)(CvGlobals *, CvDLLUtilityIFaceBase *)>(
       module, base, "_ZN9CvGlobals11setDLLIFaceEP21CvDLLUtilityIFaceBase");
@@ -178,12 +188,14 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
   check(!globals && !dll, "already attached");
   attach(proxy, &utility);
   check(globals && dll == &utility, "incomplete attach");
+#ifndef X5_SDK_RANGE
   CvRomPlatformV1 platform{
       1, sizeof(CvRomPlatformV1), 0, 0, assets, cache, nullptr, nullptr};
   CvRomAssetReaderV1 reader{
       1, sizeof(CvRomAssetReaderV1), 1, 0, &utility, readAsset};
   check(sdk_symbol<CvRomBindPlatformV1>(module, base, "cv_rom_bind_platform_v1")(&platform) == 1, "platform bind");
   check(sdk_symbol<CvRomBindAssetReaderV1>(module, base, "cv_rom_bind_asset_reader_v1")(&reader) == 1, "asset reader bind");
+#endif
 
   auto registry = [&](const std::string &prefix) {
     unsigned budget = 16u << 20, count;
@@ -227,6 +239,12 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
   };
   int rev = -1, count = -1, type = -1;
   unsigned checksum = 0;
+#ifdef X5_SDK_RANGE
+  scalar("CvInitCore::SAVE_FORMAT_VERSION", rev);
+  check(rev == SAVE_FORMAT_VERSION, "unsupported SDK save format version");
+  scalar("CvInitCore::m_uiSavegameAssetCheckSum", checksum);
+  count = 0;
+#else
   scalar("CvInitCore::m_svnRev", rev);
   scalar("CvInitCore::m_uiSavegameAssetCheckSum", checksum);
   scalar("CvInitCore::numModControlVectors", count);
@@ -236,6 +254,7 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
     std::string value;
     tags.ReadString("CvInitCore::ModControlVector", hint, seq, value);
   }
+#endif
   scalar("CvInitCore::m_eType", type);
   auto wide = [&](const char *key) {
     int hint = 0, seq = -1;
@@ -299,6 +318,34 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
     check(in.GetPosition() == pos + 1, "unread option");
     return value;
   };
+  auto classBits = [&](const char* key, RemappedClassType cls, unsigned count) {
+    unsigned pos =
+        in.payload(key, SAVE_VALUE_TYPE_CLASS_BOOL_ARRAY, 8 + count);
+    check(in.word(pos) == unsigned(cls) && in.word(pos + 4) == count &&
+              tags.getNumClassEnumValues(cls) == int(count),
+          "invalid class option table");
+    in.flags(pos + 8, count);
+    std::string bits(count, '0');
+    for (unsigned i = 0; i < count; ++i) {
+      int id = tags.getNewClassEnumValue(cls, i, true);
+      check(id >= 0 && unsigned(id) < count && bits[id] == '0',
+            "unresolved class option");
+      bits[id] = '1';
+    }
+    std::unique_ptr<bool[]> values(new bool[count]());
+    int hint = 0, seq = -1;
+    tags.ReadClassArray(key, hint, seq, cls, count, values.get());
+    check(in.GetPosition() == pos + 8 + count, "unread class options");
+    for (unsigned i = 0; i < count; i++)
+      bits[i] = values[i] ? '1' : '0';
+    return bits;
+  };
+#ifdef X5_SDK_RANGE
+  int savedCount = integer("CvInitCore::GC.getNumGameOptionInfos()");
+  check(savedCount > 0 && unsigned(savedCount) == gameTypes.size(),
+        "game option count differs from mounted XML");
+  auto gameBits = classBits("CvInitCore::m_abOptions", REMAPPED_CLASS_TYPE_GAMEOPTIONS, savedCount);
+#else
   int savedCount = integer("CvInitCore::NUM_GAMEOPTION_TYPES");
   check(savedCount > 0 && unsigned(savedCount) == gameTypes.size(),
         "game option count differs from mounted XML");
@@ -318,27 +365,8 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
       gameBits[it->second] = '1';
     gameTypes.erase(it);
   }
-  const char *mpKey = "CvInitCore::m_abMPOptions";
-  auto cls = REMAPPED_CLASS_TYPE_MPOPTIONS;
-  unsigned pos =
-      in.payload(mpKey, SAVE_VALUE_TYPE_CLASS_BOOL_ARRAY, 8 + mpCount);
-  check(in.word(pos) == unsigned(cls) && in.word(pos + 4) == mpCount &&
-            tags.getNumClassEnumValues(cls) == int(mpCount),
-        "invalid MP option table");
-  in.flags(pos + 8, mpCount);
-  std::string mpBits(mpCount, '0');
-  for (unsigned i = 0; i < mpCount; ++i) {
-    int id = tags.getNewClassEnumValue(cls, i, true);
-    check(id >= 0 && unsigned(id) < mpCount && mpBits[id] == '0',
-          "unresolved MP option");
-    mpBits[id] = '1';
-  }
-  std::unique_ptr<bool[]> mp(new bool[mpCount]());
-  int mpHint = 0, mpSeq = -1;
-  tags.ReadClassArray(mpKey, mpHint, mpSeq, cls, mpCount, mp.get());
-  check(in.GetPosition() == pos + 8 + mpCount, "unread MP options");
-  for (unsigned i = 0; i < mpCount; i++)
-    mpBits[i] = mp[i] ? '1' : '0';
+#endif
+  auto mpBits = classBits("CvInitCore::m_abMPOptions", REMAPPED_CLASS_TYPE_MPOPTIONS, mpCount);
   bool stats = flag("CvInitCore::m_bStatReporting");
   int turn = integer("CvInitCore::m_iGameTurn");
   int maxTurns = integer("CvInitCore::m_iMaxTurns");
@@ -426,6 +454,17 @@ extern "C" int x5_tagged_init_v1(void *module, void *base, const char *assets,
   auto claim = integers("CvInitCore::m_aeSlotClaim");
   auto playable = booleans("CvInitCore::m_abPlayableCiv");
   auto minor = booleans("CvInitCore::m_abMinorNationCiv");
+#ifdef X5_SDK_RANGE
+
+
+  for (unsigned i = MAX_PC_PLAYERS; i < slots; ++i) {
+    if (status[i] == SS_MAX_SLOT_STATUS && !playable[i]) {
+      status[i] = SS_CLOSED;
+      if (claim[i] == NUM_SLOTCLAIMS)
+        claim[i] = SLOTCLAIM_UNASSIGNED;
+    }
+  }
+#endif
   check(in.atObjectEnd(), "unexpected InitCore trailer");
   tags.ReadEndObject();
   check(!in.remaining(), "incomplete InitCore");

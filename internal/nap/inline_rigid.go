@@ -12,6 +12,7 @@ import (
 type InlineRig struct {
 	sourceRecords []NIFRecordRange
 	stateOnly     bool
+	wholeScene    bool
 	rig           *Rig
 	channels      []inlineChannel
 	raster        []InlineRaster
@@ -567,6 +568,9 @@ func (p *InlinePlayback) sampleChannel(i int, caller float32, cache *InlineTimeC
 		return e
 	}
 	if c.lookAtInput != nil {
+		if p.source.wholeScene {
+			return p.sampleSceneLookAt(c, at)
+		}
 		return unsupportedCurrent("LookAt requires its physical CURRENT context")
 	}
 	if !changed {

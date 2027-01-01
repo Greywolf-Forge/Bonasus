@@ -183,6 +183,10 @@ func (t *DialogTree) applyTabPaint(s *scene, mount *tabMount, previous *DialogTr
 		s.applyTabBoxLayout(mount.layoutBoxes[key], *paint.BoxLayout, true)
 		return
 	}
+	if paint.Kind == "BrushChoice" {
+		s.err = mount.brushChoices[key].selectCell(s, paint.Brush)
+		return
+	}
 	if paint.Kind == "SliderWidth" {
 		c := t.tabValues[key]
 		m, _, err := c.sliderStyle.SliderMetrics(c.vertical)

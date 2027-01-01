@@ -141,11 +141,18 @@ func (b *tabScrollBar) command(command, count uint32) error {
 
 func (c *tabScrollClient) wheel(forward, ctrl bool) error {
 	axis := 1
-	if c.presence.Horizontal && c.owner.extent[0] > c.client[0] && (!c.presence.Vertical || ctrl) {
+	x, y := c.presence.Horizontal, c.presence.Vertical
+	if c.metrics.Hidden[0] {
+		x = c.owner.extent[0] > c.client[0]
+	}
+	if c.metrics.Hidden[1] {
+		y = c.owner.extent[1] > c.client[1]
+	}
+	if x && c.owner.extent[0] > c.client[0] && (!y || ctrl) {
 		axis = 0
 	}
 	b := c.presentation[axis]
-	if b == nil || !b.enabled() {
+	if !c.metrics.Hidden[axis] && (b == nil || !b.enabled()) {
 		return nil
 	}
 	command := uint32(7)
@@ -159,6 +166,9 @@ func (c *tabScrollClient) wheel(forward, ctrl bool) error {
 	next, err := gfc.ScrollPixelCommand(c.offset, c.client, c.owner.extent, axis, command, 1)
 	if err != nil {
 		return err
+	}
+	if c.metrics.Hidden[axis] {
+		return c.publishOffset(next)
 	}
 	r := b.rangeState
 	if err = r.SetValue(next[axis]); err != nil {

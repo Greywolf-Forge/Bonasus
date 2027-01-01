@@ -10,12 +10,13 @@ var stageNames = [stageCount]string{
 	Movie: "video.advance", Controls: "window.controls",
 	Idle: "idle", Open: "window.open", Setup: "window.setup", Menu: "menu",
 	Loading: "loading", World: "world", Closing: "window.close",
-	Poll: "godot.process_events", Iteration: "godot.iteration",
+	Poll: "godot.process_events", Iteration: "godot.iteration", Shaders: "godot.shaders",
 	Geometry: "geometry", Textures: "textures", ScreenDraw: "draw",
 	Bootstrap: "sdk.bootstrap", NewGame: "game.create", Restore: "game.restore",
 	Update: "gamecore.update", Interface: "python.interface", SaveManual: "save.manual",
 	SaveAuto: "save.auto", ReadSave: "save.read", SaveWrite: "save.write",
 	Dispatch: "gamecore.messages", FrameWait: "frame.wait",
+	FramePending: "frame.pending", FrameBlocked: "frame.blocked", FrameApply: "frame.apply",
 	InputBatch: "sdk.input", Prepare: "sdk.prepare", Resolution: "sdk.resolution", PlotRegions: "sdk.plot_regions", GameTick: "sdk.tick", Other: "sdk.other",
 }
 

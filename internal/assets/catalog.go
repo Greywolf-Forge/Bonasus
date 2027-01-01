@@ -71,6 +71,7 @@ type Catalog struct {
 	autoInterval, maxAutoSaves        int32
 	maxTurns                          int32
 	noTechSplash, noIntroMovie        bool
+	noEventMessages                   bool
 	scriptErrorPopups                 bool
 	endSlides, popSlides              bool
 	hideMovieBackground               bool
@@ -218,6 +219,7 @@ func MountSinglePlayer(civ4Root, modName, gameINI string, user UserAssets) (*Cat
 	cat := &Catalog{maxTurns: iniNumber(game, "maxturns", 0), autoInterval: iniNumber(config, "autosaveinterval", 4), maxAutoSaves: iniNumber(config, "maxautosaves", 5), noTechSplash: iniNonzero(config["notechsplash"]), bandwidth: asciiFold(strings.TrimSpace(config["bandwidth"])), modName: modName, modular: flags.modular}
 
 	cat.scriptErrorPopups = iniNumber(config, "hidepythonexceptions", 1) == 0
+	cat.noEventMessages = iniNonzero(config["noeventmessages"])
 	cat.hideCommonMaps, cat.singlePlayerOnly = flags.hideCommonMaps, flags.singlePlayerOnly
 	cat.noCustomScenario = flags.noCustomScenario
 	cat.screenWidth, cat.screenHeight = iniNumber(debug, "screenwidth", 0), iniNumber(debug, "screenheight", 0)
@@ -464,11 +466,15 @@ type assetLookup uint8
 const (
 	allLayers assetLookup = iota
 	installationLayers
-	mountedProbe
+	mountedLayers
 )
 
+func (c *Catalog) OpenMountedAsset(logical string) (io.ReadCloser, Source, error) {
+	return c.openAsset(logical, "", mountedLayers)
+}
+
 func (c *Catalog) MountedAssetExists(logical string) (bool, error) {
-	file, _, err := c.openAsset(logical, "", mountedProbe)
+	file, _, err := c.OpenMountedAsset(logical)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return false, nil
@@ -493,7 +499,7 @@ func (c *Catalog) openAsset(logical, archiveKey string, mode assetLookup) (io.Re
 	}
 	key := asciiFold(name)
 	var probe uint32
-	indexed := mode == mountedProbe && !strings.Contains(name, "~") && utf8.RuneCountInString(name) == len(name)
+	indexed := mode == mountedLayers && !strings.Contains(name, "~") && utf8.RuneCountInString(name) == len(name)
 	if indexed {
 		probe = CatalogCRC(enumName(name))
 	}
@@ -733,3 +739,5 @@ func (c *Catalog) NoIntroMovie() bool { return c != nil && c.noIntroMovie }
 func (c *Catalog) ScriptErrorPopups() bool { return c != nil && c.scriptErrorPopups }
 
 func (c *Catalog) NoTechSplash() bool { return c != nil && c.noTechSplash }
+
+func (c *Catalog) NoEventMessages() bool { return c != nil && c.noEventMessages }

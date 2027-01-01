@@ -5,6 +5,7 @@ package window
 import (
 	"bonasusx5/internal/gfc"
 	"bonasusx5/internal/nap"
+	"bonasusx5/internal/presentation"
 	"errors"
 	"fmt"
 	"os"
@@ -201,7 +202,7 @@ func (s *scene) portraitActor(vp nodeRef, target spatialTargetBorrow, src loaded
 	var figure spatialFigure
 	dst := &figure
 	if actor != nil {
-		pose = actor.playback.Mesh
+		pose = actor.state.pose()
 		dst = &actor.meshes
 	} else {
 
@@ -381,17 +382,36 @@ func portraitShader(sh *nap.RestShape) string {
 }
 
 type speakerPortrait struct {
-	mount         *tabMount
-	camera        *speakerCamera
-	backdrop      bool
-	motion        gfc.PortraitMotion
-	start         time.Time
-	idle          *nap.Clip
-	actionSeconds float64
-	playback      *nap.Playback
-	meshes        spatialFigure
-	indices       []int
-	fur           map[int]*nap.LeaderFur
+	mount    *tabMount
+	camera   *speakerCamera
+	backdrop bool
+	motion   gfc.PortraitMotion
+	state    *speakerState
+	meshes   spatialFigure
+	indices  []int
+	fur      map[int]*nap.LeaderFur
+}
+
+type speakerState struct {
+	idle    *nap.Clip
+	single  *nap.Playback
+	action  *nap.KFMPlayback
+	stamp   time.Time
+	elapsed float32
+}
+
+func (p *speakerState) pose() *nap.Pose {
+	if p.action != nil {
+		return p.action.Mesh()
+	}
+	return p.single.Mesh
+}
+
+func (p *speakerState) tick(now time.Time) {
+	if !p.stamp.IsZero() {
+		p.elapsed += presentation.LeaderFrameSeconds(float32(now.Sub(p.stamp).Seconds()))
+	}
+	p.stamp = now
 }
 
 func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera *speakerCamera, backdrop bool) (*speakerPortrait, error) {
@@ -410,26 +430,35 @@ func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera 
 	if idle.err != nil {
 		return nil, idle.err
 	}
-	now := time.Now()
-	p := &speakerPortrait{camera: camera, backdrop: backdrop, motion: m, start: now, idle: idle.clip}
+	p := &speakerPortrait{camera: camera, backdrop: backdrop, motion: m}
 	if s.previous != nil {
 		for _, prev := range s.previous.speakers {
-			if prev.motion == m {
-				p.start = prev.start
+			if prev.motion == m && prev.backdrop == backdrop && prev.state != nil && prev.state.idle == idle.clip {
+				p.state = prev.state
 				break
 			}
 		}
 	}
-	if m.Action != -1 && uint16(m.Action) != id {
-		action := s.w.groundClip(m.KFM, src, uint16(m.Action))
-		if action.err == nil {
-			p.actionSeconds = action.clip.Duration()
-			p.playback = action.clip.Instance()
-		} else if !action.absent {
-			return nil, action.err
+	if p.state == nil {
+		p.state = &speakerState{idle: idle.clip}
+		if m.Action != -1 && uint16(m.Action) != id {
+			if _, e := manager.Action(uint16(m.Action)); e == nil {
+				p.state.action, err = manager.PlayAction(uint16(m.Action), id, func(id uint16) (*nap.Clip, error) {
+					clip := s.w.groundClip(m.KFM, src, id)
+					return clip.clip, clip.err
+				})
+				if err != nil {
+					return nil, err
+				}
+			} else if !errors.Is(e, nap.ErrAbsentAction) {
+				return nil, e
+			}
+		}
+		if p.state.action == nil {
+			p.state.single = idle.clip.Instance()
 		}
 	}
-	if e := p.sample(now); e != nil {
+	if e := p.sample(); e != nil {
 		return nil, e
 	}
 	if first {
@@ -438,20 +467,16 @@ func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera 
 	return p, nil
 }
 
-func (p *speakerPortrait) sample(now time.Time) error {
-	elapsed := max(0., now.Sub(p.start).Seconds())
-	if elapsed >= p.actionSeconds {
-		elapsed -= p.actionSeconds
-		if p.idle != nil {
-			p.playback = p.idle.Instance()
-			p.idle = nil
-		}
+func (p *speakerPortrait) sample() error {
+	if p.state.action != nil {
+		return p.camera.lens.AtKFM(p.state.action, float64(p.state.elapsed), p.backdrop)
 	}
-	return p.camera.lens.At(p.playback, elapsed, p.backdrop)
+	return p.camera.lens.At(p.state.single, float64(p.state.elapsed), p.backdrop)
 }
 
 func (p *speakerPortrait) advance(s *scene, now time.Time) error {
-	if err := p.sample(now); err != nil {
+	p.state.tick(now)
+	if err := p.sample(); err != nil {
 		return err
 	}
 	if !p.backdrop {
@@ -459,9 +484,10 @@ func (p *speakerPortrait) advance(s *scene, now time.Time) error {
 			return err
 		}
 	}
+	pose := p.state.pose()
 	for j, i := range p.indices {
 		part := &p.meshes.parts[j]
-		shape := &p.playback.Mesh.Shapes[i]
+		shape := &pose.Shapes[i]
 		if part.mesh == nil || part.resident != nil || len(part.points) != len(shape.Positions) {
 			return errors.New("speaker lost mutable geometry")
 		}
@@ -476,7 +502,7 @@ func (p *speakerPortrait) advance(s *scene, now time.Time) error {
 				if err := fur.Directions(part.normalSource); err != nil {
 					return err
 				}
-			} else if err := p.playback.Mesh.LeaderBasis(i, part.normalSource, part.tangentSource, part.binormalSource); err != nil {
+			} else if err := pose.LeaderBasis(i, part.normalSource, part.tangentSource, part.binormalSource); err != nil {
 				return err
 			}
 			slot := 0

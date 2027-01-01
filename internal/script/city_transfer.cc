@@ -27,9 +27,29 @@ template<class F> int checked(x5_python_failure *failure, F f) noexcept {
     return 0;
 }
 
+template<class City>
+CvCity *target(City& city) {
+
+
+    if constexpr (std::is_default_constructible_v<City>) return city.getCity();
+    else return city.x5CityTarget();
+}
+
+template<class City>
+void detach(const py::type& type, const std::vector<py::object>& wrappers) {
+    if constexpr (std::is_default_constructible_v<City>) {
+        const auto empty = type();
+        auto& none = empty.cast<City&>();
+        if (none.getCity() != nullptr) throw py::value_error("default CyCity must be empty");
+        for (auto& obj : wrappers) obj.cast<City&>() = none;
+    } else {
+        for (auto& obj : wrappers) obj.cast<City&>().x5DetachCity();
+    }
+}
+
 CyCity& live(py::handle object) {
     auto& wrapper = object.cast<CyCity&>();
-    if (!wrapper.getCity()) throw py::value_error("empty city in SDK ownership event");
+    if (!target(wrapper)) throw py::value_error("empty city in SDK ownership event");
     return wrapper;
 }
 }
@@ -63,8 +83,14 @@ extern "C" int x5_python_city_event_v1(void *module, void *base, void *args,
         out->owner = sdk.get<PlayerTypes(*)(const CvCity*)>("_ZNK6CvCity8getOwnerEv")(city);
         if (out->event == X5_CITY_ACQUIRED) {
             out->previous = py::handle(PyTuple_GET_ITEM(event, 1)).cast<int>();
-            if (py::handle(PyTuple_GET_ITEM(event, 2)).cast<int>() != out->owner)
-                throw py::value_error("cityAcquired owner differs from live city");
+            const auto next = py::handle(PyTuple_GET_ITEM(event, 2)).cast<int>();
+            if (next != out->owner) {
+                if (out->previous != out->owner)
+                    throw py::value_error("cityAcquired owner differs from both parties");
+
+
+                out->event = X5_CITY_NO_EVENT;
+            }
         }
         out->city = item;
     });
@@ -75,9 +101,6 @@ extern "C" int x5_python_city_detach_v1(void *city, void **out, x5_python_failur
     return checked(failure, [&] {
         const auto *retiring = live(py::handle(static_cast<PyObject*>(city))).getCity();
         const auto type = py::type::of<CyCity>();
-        const auto empty = type();
-        auto& none = empty.cast<CyCity&>();
-        if (!none.isNone()) throw py::value_error("default CyCity must be empty");
         std::vector<py::object> wrappers;
 
 
@@ -86,11 +109,11 @@ extern "C" int x5_python_city_detach_v1(void *city, void **out, x5_python_failur
             auto *obj = reinterpret_cast<PyObject*>(instance);
             if (!PyObject_TypeCheck(obj, reinterpret_cast<PyTypeObject*>(type.ptr()))) continue;
             auto& handle = py::handle(obj).cast<CyCity&>();
-            if (address == &handle && handle.getCity() == retiring)
+            if (address == &handle && target(handle) == retiring)
                 wrappers.push_back(py::reinterpret_borrow<py::object>(obj));
         }
-        for (auto& obj : wrappers) obj.cast<CyCity&>() = none;
         if (wrappers.empty()) return;
+        detach<CyCity>(type, wrappers);
         py::list refs;
         for (auto& obj : wrappers) refs.append(py::weakref(obj));
         *out = refs.release().ptr();
@@ -104,7 +127,7 @@ extern "C" int x5_python_city_attach_v1(void *city, void *refs, x5_python_failur
             auto obj = ref();
             if (obj.is_none()) continue;
             auto& wrapper = obj.cast<CyCity&>();
-            if (!wrapper.isNone()) throw py::value_error("retired CyCity already has an owner");
+            if (target(wrapper) != nullptr) throw py::value_error("retired CyCity already has an owner");
             wrapper = current;
         }
     });

@@ -49,7 +49,10 @@ void observePlots(const Session& s,CvMap& map,x5_layout *out) {
         auto *p=plot(&map,i);
         if(!p || id(p)<0)throw std::runtime_error("unassigned SDK plot");
         auto *a=area(&map,id(p));
-        if(!a || isWater(a)!=plotWater(p))throw std::runtime_error("invalid SDK area membership");
+        if(!a)throw std::runtime_error("invalid SDK area membership");
+
+
+        if(isWater(a)!=plotWater(p))++out->stale;
         ++out->assigned;
     }
 }

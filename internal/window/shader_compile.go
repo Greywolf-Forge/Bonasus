@@ -52,12 +52,16 @@ func (p *currentUnitProgram) ObserveVariant(key ProgramCompileKey) (ProgramCompi
 	if err := p.check(); err != nil {
 		return ProgramUnavailable, err
 	}
+	return p.pool.w.observeSpatialVariant(p.native, key)
+}
+
+func (w *Window) observeSpatialVariant(program *C.x5_unit_program, key ProgramCompileKey) (ProgramCompilation, error) {
 	if err := key.checkFamily(); err != nil {
 		return ProgramUnavailable, err
 	}
-	upload := p.pool.w.borrowSceneCall("", 0)
-	defer p.pool.w.releaseSceneCall(upload)
-	if C.x5_unit_program_observe_variant(p.native, C.int32_t(key.Family), C.int32_t(key.Variant),
+	upload := w.borrowSceneCall("", 0)
+	defer w.releaseSceneCall(upload)
+	if C.x5_unit_program_observe_variant(program, C.int32_t(key.Family), C.int32_t(key.Variant),
 		C.uint64_t(key.Specialization), &upload.shaderStatus, &upload.failure) == 0 {
 		return ProgramUnavailable, errors.New(C.GoString(&upload.failure.text[0]))
 	}

@@ -116,6 +116,10 @@ func (a *CurrentActor) LoadSequence(id uint16, clip *Clip) error {
 	if a.origin.physicalSource {
 		return unsupportedCurrent("physical SOURCE Actor requires LoadCurrentSequence and its actual owning KF")
 	}
+	return a.loadClip(id, clip, a.bindSequence)
+}
+
+func (a *CurrentActor) loadClip(id uint16, clip *Clip, bind func(*currentActorSequence) error) error {
 	if id >= CurrentNoSequence {
 		return fmt.Errorf("CURRENT sequence ID %d is a native sentinel", id)
 	}
@@ -133,7 +137,7 @@ func (a *CurrentActor) LoadSequence(id uint16, clip *Clip) error {
 		a.currentActorSequence = *sequence
 		sequence = &a.currentActorSequence
 	}
-	accepted, err := a.acceptSequence(id, sequence, a.bindSequence)
+	accepted, err := a.acceptSequence(id, sequence, bind)
 	if err != nil {
 		return err
 	}

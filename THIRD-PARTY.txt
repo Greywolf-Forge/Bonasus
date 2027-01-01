@@ -1,4 +1,4 @@
-Bonasus 0.1.4-alpha  |  Credits and third-party software
+Bonasus 0.1.5-alpha  |  Credits and third-party software
 
 Bonasus is an independent Greywolf Forge project for players who own
 Civilization IV and Beyond the Sword. Game data, mods and GameCore
@@ -39,6 +39,8 @@ Parts of the Python 2.4.1 standard library are in internal/script/stdlib
 with LICENSE.Python-2.4.1. The runtime embeds CPython 3.14.8. See the Python
 Software Foundation licence in Python-3.14-LICENSE.txt. See also
 pybind11-LICENSE.txt, Boost-License.txt and Go-LICENSE.txt.
+The Caveman2Cosmos adapter uses Xerces-C++, sparsehash and picojson.
+See Xerces-LICENSE.txt, Xerces-NOTICE.txt, sparsehash.txt and picojson.txt.
 
 Audio and video
 dr_mp3 by David Reid and contributors. See dr_libs-LICENSE.txt.

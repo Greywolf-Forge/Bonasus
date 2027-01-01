@@ -183,15 +183,30 @@ type CurrentPixelDataObservation struct {
 }
 
 func (o *CurrentPixelDataObservation) Value() NIFPixelData {
+	return o.ValueInto(nil)
+}
+
+func (o *CurrentPixelDataObservation) ValueInto(dst []byte) NIFPixelData {
 	if o == nil {
 		return NIFPixelData{}
 	}
-	value := cloneCurrentPixelValue(o.value)
-	if o.chunks != nil {
-		value.Pixels = make([]byte, o.chunks.size())
-		for i, part := range o.chunks {
-			copy(value.Pixels[i*pixelChunkSize:], part)
+	value := o.value
+	value.MipMaps = slices.Clone(value.MipMaps)
+	if o.chunks == nil {
+		if dst == nil {
+			value.Pixels = slices.Clone(value.Pixels)
+		} else {
+			value.Pixels = append(dst[:0], value.Pixels...)
 		}
+		return value
+	}
+	size := o.chunks.size()
+	if cap(dst) < size {
+		dst = make([]byte, size)
+	}
+	value.Pixels = dst[:size]
+	for i, part := range o.chunks {
+		copy(value.Pixels[i*pixelChunkSize:], part)
 	}
 	return value
 }

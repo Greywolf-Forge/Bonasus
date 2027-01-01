@@ -9,6 +9,14 @@
 #include "CvUnit.h"
 #include <cstdlib>
 #include <memory>
+#include <type_traits>
+#include <utility>
+
+namespace {
+template<class Game, class = void> struct ScriptFinalizer : std::false_type {};
+template<class Game> struct ScriptFinalizer<Game, std::void_t<decltype(
+    std::declval<Game&>().onFinalInitialized(true))>> : std::true_type {};
+}
 
 extern "C" int x5_init_diplomacy_v1(void *module,void *base,x5_relations *out,x5_failure *failure) {
     return x5world::run(module,base,failure,[&](const x5world::Session& s){
@@ -62,6 +70,14 @@ extern "C" int x5_init_items_v1(void *module,void *base,int free_units,x5_starts
         int slots=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals14getMAX_PLAYERSEv")(s.gc);
         auto rows=std::make_unique<Starts>();
         initial(&game);
+#ifdef X5_SDK_RANGE
+        if (!free_units) {
+            auto handicap=s.get<HandicapTypes(*)(const CvGame*)>("_ZNK6CvGame15getHandicapTypeEv")(&game);
+            int count=s.get<int(*)(CvGlobals*)>("_ZN9CvGlobals19getNumHandicapInfosEv")(s.gc);
+            if (handicap<0 || handicap>=count)
+                throw std::runtime_error("SDK did not select a valid global difficulty in setInitialItems");
+        }
+#endif
         for(int id=0;id<slots;id++){
             auto &p=player(static_cast<PlayerTypes>(id));
             if(!alive(&p))continue;
@@ -103,7 +119,11 @@ extern "C" int x5_finish_world_v1(void *module,void *base,int32_t phase,x5_final
             return;}
         case X5_FINALIZE:
             s.get<void(*)(CvGame*,bool)>("_ZN6CvGame19setFinalInitializedEb")(&game,true);
+            [[fallthrough]];
+        case X5_VERIFY_FINAL:
             out->finalized=s.get<bool(*)(const CvGame*)>("_ZNK6CvGame18isFinalInitializedEv")(&game);
+            if (phase==X5_FINALIZE && !out->finalized && ScriptFinalizer<CvGame>::value)
+                out->finalized=X5_FINAL_PENDING_EVENT;
             out->turn=s.get<int(*)(CvGame*)>("_ZN6CvGame11getGameTurnEv")(&game);
             return;
         default:throw std::runtime_error("unknown world finalization phase");}

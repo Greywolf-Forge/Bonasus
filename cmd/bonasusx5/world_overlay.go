@@ -36,7 +36,6 @@ type worldOverlay struct {
 type overlayCycle struct {
 	contact     worldContact
 	log         worldTurnLog
-	messages    session.HUDLines
 	messageText atomic.Pointer[string]
 	status      atomic.Pointer[window.HUDStatus]
 	state       atomic.Pointer[playInterfaceReport]

@@ -113,14 +113,7 @@ func (m groupSaveMessage) execute(p gamecore.Provider) error {
 	if active < 0 || active >= count {
 		return errors.New("group save lost its active player")
 	}
-	var duration C.int32_t
-	var failure C.x5_failure
-	if C.x5_message_time_v1(p.Handle, p.Base, &duration, &failure) == 0 {
-		return errors.New(C.GoString(&failure.text[0]))
-	}
-	const displayOnly = 1
-	if err := h.publishHUD(HUDMessage{Player: int(active), Turn: sender.Turn, Length: int(duration), Force: true, Type: displayOnly, Color: -1, X: -1, Y: -1,
-		Text: sender.Name + " initiated a Save.  Saving Game..."}); err != nil {
+	if err := h.displayOnlyMessage(p, int(active), sender.Turn, sender.Name+" initiated a Save.  Saving Game..."); err != nil {
 		return err
 	}
 	return m.write(m.name)

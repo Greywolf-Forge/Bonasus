@@ -51,9 +51,6 @@ func inspectModLibraries(ctx context.Context, loader playLoader, personal string
 				fmt.Fprintf(os.Stderr, "GameCore %s: %v\n", r.Name, row.Warning)
 			}
 		}
-		if row.err == nil && checkCampaignHost != nil && (r.PrivateSettings || gamecore.IsolatedCampaign(r.DLL.SHA256) || len(row.Authors) > 0) {
-			row.err = checkCampaignHost()
-		}
 	}
 	return rows, nil
 }

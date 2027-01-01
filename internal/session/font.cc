@@ -22,6 +22,12 @@ extern "C" int x5_max_font_symbols_v1(void *mod,void *base,int *out,x5_failure *
         *out=s.get<int(*)(const CvGlobals*)>("_ZNK9CvGlobals16getMaxNumSymbolsEv")(s.gc);
     });
 }
+extern "C" int x5_text_mgr_initialize_v1(void *mod,void *base,x5_failure *error){
+    return x5world::run(mod,base,error,[&](const x5world::Session &s){
+        auto &mgr=s.get<CvGameTextMgr&(*)()>("_ZN13CvGameTextMgr11GetInstanceEv")();
+        s.get<void(*)(CvGameTextMgr*)>("_ZN13CvGameTextMgr10InitializeEv")(&mgr);
+    });
+}
 extern "C" int x5_text_mgr_deinitialize_v1(void *mod,void *base,x5_failure *error){
     return x5world::run(mod,base,error,[&](const x5world::Session &s){
         auto &mgr=s.get<CvGameTextMgr&(*)()>("_ZN13CvGameTextMgr11GetInstanceEv")();

@@ -18,6 +18,9 @@ def options():
     p.add_argument("--fetch", action="store_true", help="download missing SDK archives")
     p.add_argument("--python", type=Path, help="target CPython 3.14 prefix")
     p.add_argument("--pybind", type=Path, help="directory with pybind11 headers")
+    p.add_argument("--boost", type=Path, help="Boost include directory")
+    p.add_argument("--sparsehash", type=Path, help="sparsehash include directory")
+    p.add_argument("--xerces", type=Path, help="target Xerces-C++ prefix")
     p.add_argument("--runtime", type=Path, help="runtime components for the portable player")
     p.add_argument("--jobs", "-j", type=int, default=4)
     p.add_argument("--until", choices=("sdk", "adapters", "host", "player"), default="player")
@@ -32,7 +35,15 @@ def options():
         py = (a.python or Path(sys.prefix)).resolve()
         a.pyinclude = py / ("include" if a.target == "windows" else "include/python3.14")
         a.pylib = py / ("libs" if a.target == "windows" else "lib")
-        for path in (a.pyinclude / "Python.h", a.pybind / "pybind11/pybind11.h"):
+        if not (a.boost and a.sparsehash and a.xerces):
+            p.error("set --boost, --sparsehash and --xerces for the FASTBuild headers")
+        a.boost, a.sparsehash, a.xerces = a.boost.resolve(), a.sparsehash.resolve(), a.xerces.resolve()
+        required = [a.pyinclude / "Python.h", a.pybind / "pybind11/pybind11.h",
+                    a.boost / "boost/version.hpp", a.sparsehash / "google/sparse_hash_map",
+                    a.xerces / "include/xercesc/util/XercesVersion.hpp"]
+        if a.target == "windows":
+            required.append(a.xerces / "lib64/libxerces-c.a")
+        for path in required:
             if not path.is_file():
                 p.error("missing " + str(path))
     a.cross = "x86_64-w64-mingw32-" if a.target == "windows" else ""

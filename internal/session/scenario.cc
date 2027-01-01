@@ -12,8 +12,8 @@ extern "C" int x5_scenario_schema_v1(void *mod, void *base,
                                      x5_scenario_schema *out, x5_failure *f) {
   return run(mod, base, f, [&](const Session &s) {
     auto &c = s.core();
-    *out = {s.get<int (*)(const CvGlobals *)>(
-                "_ZNK9CvGlobals16getMaxCivPlayersEv")(s.gc),
+    *out = {s.get<int (*)(CvGlobals *)>(
+                "_ZN9CvGlobals18getMAX_CIV_PLAYERSEv")(s.gc),
             s.get<int (*)(CvGlobals *)>("_ZN9CvGlobals16getMAX_CIV_TEAMSEv")(s.gc),
             s.gameOptionCount(),
             NUM_MPOPTION_TYPES,

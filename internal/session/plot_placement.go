@@ -161,6 +161,16 @@ func (h *services) drainPlotQueue(p gamecore.Provider, target *terrain.PlotRegio
 	return changed, false, nil
 }
 
+func (r *entityRegistry) withdrawPlotPlacement(body *terrain.PlotBody) error {
+	r.plotCircles.Remove(body.Serial)
+	r.plotCircles.Remove(body.Ground)
+	if err := body.PublishLayout(nil); err != nil {
+		return err
+	}
+	body.ParentBound.Radius, body.GroundBound.Radius = 0, 0
+	return nil
+}
+
 func (h *services) finishPlotRequest(p gamecore.Provider, b *entityBinding, q *terrain.PlotRegionRequest) (err error) {
 	b.plotRebuild = plotPlacementCompleting
 	defer func() {
@@ -178,12 +188,9 @@ func (h *services) finishPlotRequest(p gamecore.Provider, b *entityBinding, q *t
 	if body.Preparing == nil {
 		return errors.New("missing current plot layout")
 	}
-	r.plotCircles.Remove(body.Serial)
-	r.plotCircles.Remove(body.Ground)
-	if err := body.PublishLayout(nil); err != nil {
+	if err := r.withdrawPlotPlacement(body); err != nil {
 		return err
 	}
-	body.ParentBound.Radius, body.GroundBound.Radius = 0, 0
 	v := body.Preparing.Clone()
 	body.Preparing = &v
 	var reason string

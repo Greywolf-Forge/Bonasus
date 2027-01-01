@@ -19,6 +19,9 @@ struct Visuals final : CvDLLSymbolIFaceBase, CvDLLFeatureIFaceBase,
                        CvDLLRouteIFaceBase,
                        CvDLLRiverIFaceBase,
                        CvDLLFlagEntityIFaceBase {
+#if __has_include("x5_entity_delegate.inc")
+#include "x5_entity_delegate.inc"
+#endif
   uintptr_t owner;
   void *module,*base;
   x5world::CoordinateReaders<CvPlot> xy;

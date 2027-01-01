@@ -110,8 +110,17 @@ static void close_python(x5_python *p) {
         const bool clean=std::all_of(r.registered_types_py.begin(),r.registered_types_py.end(),
                     [](const auto &entry){return entry.second.empty();});
         if (!clean || !r.registered_types_cpp.empty() || !r.registered_instances.empty()
-                || !r.patients.empty() || !r.native_enum_type_map.empty())
+                || !r.patients.empty() || !r.native_enum_type_map.empty()) {
+            std::fprintf(stderr, "Python registry after shutdown: types=%zu instances=%zu patients=%zu enums=%zu\n",
+                         r.registered_types_cpp.size(), r.registered_instances.size(),
+                         r.patients.size(), r.native_enum_type_map.size());
+            size_t shown=0;
+            for (const auto &item:r.registered_types_cpp) {
+                if (++shown>12) break;
+                std::fprintf(stderr, "retained type %s\n", item.first.name());
+            }
             terminal("live SDK Python objects after finalization");
+        }
     }
 }
 
@@ -655,6 +664,14 @@ extern "C" int x5_python_view_bind_v1(x5_python *p,uintptr_t token,x5_python_fai
     return attempt(f,[&]{
         x5_bind_event_popups(p->module,p->bootstrap,token);
         const auto thread=std::this_thread::get_id();
+        py::reinterpret_borrow<py::module_>(p->bootstrap).attr("_input_key_down") =
+            py::cpp_function([token,thread](int32_t key, uint32_t modifier) {
+                if(std::this_thread::get_id()!=thread) throw std::runtime_error("key read off Python owner");
+                x5abi::HostCallback host;
+                int state=x5_script_key_down(token,key,modifier);
+                if(state<0) throw std::runtime_error("retired Python input");
+                return state!=0;
+            });
         auto read=py::cpp_function([token,thread]{
             if(std::this_thread::get_id()!=thread) throw std::runtime_error("view read off Python owner");
             x5_view view{};

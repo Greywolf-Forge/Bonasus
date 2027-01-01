@@ -21,9 +21,10 @@ type menuPass struct {
 	layers             []menuLayer
 	reflection         *nap.PlainReflection
 	second             *uint32
-	colors             [3]nap.NIFVec3
+	colors             [4]nap.NIFVec3
 	initialized        bool
 	lit, vertexDiffuse bool
+	highlight          bool
 }
 
 func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, reflection *nap.PlainReflection) (string, error) {
@@ -69,7 +70,7 @@ func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, re
 		opacity = "scene_opacity"
 	}
 	if pass.lit {
-		if len(sh.Normals) != len(sh.Positions) || sh.Specular != nil && sh.Specular.Flags&1 != 0 {
+		if len(sh.Normals) != len(sh.Positions) {
 			return "", fmt.Errorf("unbound directional menu inputs on %s", sh.Name)
 		}
 
@@ -78,8 +79,23 @@ func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, re
 		if err != nil {
 			return "", err
 		}
+
+		pass.highlight = sh.Specular != nil && sh.Specular.Flags&1 != 0 && sh.Material.Specular != (nap.NIFVec3{})
+		shine := ""
+		if pass.highlight {
+			if sh.Material.Glossiness <= 0 {
+				return "", fmt.Errorf("menu highlight without a power on %s", sh.Name)
+			}
+			shine, err = privateHighlightTerms(lights, shaderFloat(sh.Material.Glossiness))
+			if err != nil {
+				return "", err
+			}
+			setup += "uniform vec3 scene_specular;varying vec3 scene_shine;"
+			shine = "vec3 view=normalize(INV_VIEW_MATRIX[3].xyz-pos);vec3 spec=vec3(0.);" + shine +
+				"scene_shine=clamp(spec*scene_specular,vec3(0.),vec3(1.));"
+		}
 		vertex += "{vec3 pos=VERTEX;vec3 n=vec3(CUSTOM0.x,CUSTOM0.z,-CUSTOM0.y);vec3 lit=emissive;" +
-			terms + "scene_light=clamp(lit,vec3(0.),vec3(1.));}"
+			terms + "scene_light=clamp(lit,vec3(0.),vec3(1.));" + shine + "}"
 		primary = "scene_light"
 	}
 	if reflection != nil {
@@ -115,6 +131,9 @@ func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, re
 				return "", errors.New("missing menu texture descriptor")
 			}
 			d := sh.Texturing.Textures[i]
+			if i == 3 && pass.highlight {
+				return "", fmt.Errorf("unbound menu gloss map over a highlight on %s", sh.Name)
+			}
 			if i == 3 && reflection == nil {
 				continue
 			}
@@ -164,6 +183,9 @@ func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, re
 	if gloss != "" {
 		gloss += ";"
 	}
+	if pass.highlight {
+		gloss += "rgb=clamp(rgb,vec3(0.),vec3(1.))+scene_shine;"
+	}
 	return fmt.Sprintf("shader_type spatial;render_mode unshaded,%s,%s;%s%s uniform float opacity=1.0;void fragment(){vec4 v=%s;float alpha=v.a*%s;%s%s vec3 rgb=v.rgb*%s;%s ALBEDO=display_rgb(rgb);ALPHA=%s;}", raster, mode, spatialDisplayRGB, setup+vertex, base, opacity, decal, cut, primary, gloss, alpha), nil
 }
 
@@ -187,12 +209,12 @@ func (pass *menuPass) apply(s *scene, part *spatialPart, sh *nap.RestShape, refl
 			}
 		}
 	}
-	for i, v := range [3]nap.NIFVec3{sh.Material.Emissive, sh.Material.Ambient, sh.Material.Diffuse} {
-		if i > 0 && (!pass.lit || pass.vertexDiffuse) {
-			break
+	for i, v := range [4]nap.NIFVec3{sh.Material.Emissive, sh.Material.Ambient, sh.Material.Diffuse, sh.Material.Specular} {
+		if i > 0 && i < 3 && (!pass.lit || pass.vertexDiffuse) || i == 3 && !pass.highlight {
+			continue
 		}
 		if !pass.initialized || pass.colors[i] != v {
-			s.set(part.material, "set_shader_parameter", [...]string{"emissive", "scene_ambient", "scene_diffuse"}[i], vec3{v.X, v.Y, v.Z})
+			s.set(part.material, "set_shader_parameter", [...]string{"emissive", "scene_ambient", "scene_diffuse", "scene_specular"}[i], vec3{v.X, v.Y, v.Z})
 			pass.colors[i] = v
 		}
 	}

@@ -96,10 +96,8 @@ func (p *EffectIssuer) openCurrentSourceFileWith(filename string, open currentSo
 }
 
 func (p *EffectIssuer) openCurrentGameSourceFileWith(filename string, saved *string, open currentSourceFileOpener) (io.ReadCloser, assets.Source, error) {
+
 	filename = sourceCString(filename)
-	if err := admitCurrentSourceFileName(filename); err != nil {
-		return nil, assets.Source{}, err
-	}
 	reader, source, err := open(filename)
 	if err == nil || !errors.Is(err, fs.ErrNotExist) {
 		return reader, source, err
@@ -131,9 +129,6 @@ func (p *EffectIssuer) openCurrentGameSourceFileWith(filename string, saved *str
 				return hold(e)
 			}
 			return nil, assets.Source{}, err
-		}
-		if e := admitCurrentSourceFileName(candidate); e != nil {
-			return hold(e)
 		}
 		reader, source, err = open(candidate)
 		if err == nil {

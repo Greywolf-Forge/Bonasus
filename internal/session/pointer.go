@@ -117,6 +117,11 @@ func HandleGroundPointer(p gamecore.Provider, k GroundPointer, screens []int32, 
 	defer h.useGroundEvent(GroundHover{X: k.ClientX, Y: k.ClientY, View: k.View, Active: true})()
 	defer h.input.useEventModifiers(k.Alt, k.Ctrl, k.Shift)()
 	if wheel {
+		if k.Button == 4 {
+			h.input.wheel += 120
+		} else {
+			h.input.wheel -= 120
+		}
 		focused, e := InterfaceFocused(p)
 		if e != nil {
 			return r, e

@@ -27,13 +27,24 @@ func (l *layer) mountResource(installation *os.Root, layerDir string) error {
 }
 
 func (c *Catalog) OpenUI(logical string) (io.ReadCloser, Source, error) {
+	return c.openUI(logical, allLayers)
+}
+
+func (c *Catalog) OpenMountedImage(logical, archiveKey string) (io.ReadCloser, Source, error) {
+	if archiveKey != "" {
+		return c.openAsset(logical, archiveKey, mountedLayers)
+	}
+	return c.openUI(logical, mountedLayers)
+}
+
+func (c *Catalog) openUI(logical string, mode assetLookup) (io.ReadCloser, Source, error) {
 	name, err := cleanPath(logical)
 	if err != nil {
 		return nil, Source{}, err
 	}
 	namespace, relative, ok := strings.Cut(name, "/")
 	if !ok || !strings.EqualFold(namespace, "resource") {
-		return c.Open(name)
+		return c.openAsset(name, "", mode)
 	}
 	return c.openResource(name, relative, "", false)
 }

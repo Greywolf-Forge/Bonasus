@@ -103,7 +103,7 @@ void apply_spatial_sampling(std::string &code) {
     for(auto &s:samplers) {
         const std::string tag="x5_color_"+s.first;
         for(size_t i=3;i<t.size();++i) {
-            if(source_display_match(t,i,{"const","vec4",tag.c_str(),"=","vec4","("})) {
+            if(source_display_match(t,i,{"uniform","vec4",tag.c_str(),";"})) {
                 marked=s.second.marked=true;
                 break;
             }

@@ -18,7 +18,7 @@ type WidgetAction struct{ Type, Data1, Data2 int32 }
 
 type StyleLookup func(string) (*theme.Style, error)
 
-func (o *Owner) BindWidgetHelpSource(source func() (HelpSource, error)) {
+func (o *Owner) BindWidgetHelpSource(source func() (HelpSource, bool, error)) {
 	o.widgetHelpSource = source
 }
 
@@ -27,7 +27,7 @@ func (o *Owner) localWidgetHelp() (HelpSource, error) {
 	if o.widgetHelpSource == nil {
 		return none, nil
 	}
-	src, err := o.widgetHelpSource()
+	src, local, err := o.widgetHelpSource()
 	id := src.Local
 	if err != nil || id[0] == 0 {
 		return none, err
@@ -56,12 +56,14 @@ func (o *Owner) localWidgetHelp() (HelpSource, error) {
 		return none, nil
 	}
 
-	if s.mainSlot {
-		if !s.Help.Floating {
+	if !local {
+		if s.mainSlot {
+			if !s.Help.Floating {
+				return none, nil
+			}
+		} else if s.PassInput || !o.NonpassingScreen() {
 			return none, nil
 		}
-	} else if s.PassInput || !o.NonpassingScreen() {
-		return none, nil
 	}
 	for i := range s.Widgets {
 		w := &s.Widgets[i]

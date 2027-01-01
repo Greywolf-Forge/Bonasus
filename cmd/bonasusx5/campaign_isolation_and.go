@@ -18,10 +18,12 @@ import (
 
 var campaignWritable = [...]string{"UserSettings", "Autolog"}
 
+var errCampaignCanceled = errors.New("mod launch canceled")
+
 type campaignWorkspace struct {
-	dir, home, bts, mod, exe, input, profile string
-	graphical                                bool
-	data                                     *campaignData
+	dir, home, root, bts, mod, exe, input, profile string
+	graphical                                      bool
+	data                                           *campaignData
 }
 
 func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root, mod, saveKey, input string, snapshot []byte, work, dest string, graphical bool) error {
@@ -132,9 +134,12 @@ func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root,
 			env = append(env, "X5_COLONIZATION_ROOT="+waterRoot)
 		}
 	}
-	w := campaignWorkspace{dir: dir, home: home, bts: bts, mod: mod, exe: exe, input: input,
+	w := campaignWorkspace{dir: dir, home: home, root: root, bts: bts, mod: mod, exe: exe, input: input,
 		profile: profile, graphical: graphical, data: mounts}
 	if err := w.run(args, env, snapshot, out); err != nil {
+		if errors.Is(err, errCampaignCanceled) {
+			return nil
+		}
 		return fmt.Errorf("campaign in %s: %w", dir, err)
 	}
 

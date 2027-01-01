@@ -69,6 +69,11 @@ func WindowsEntries(root *os.Root) ([]fs.DirEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	sortWindowsEntries(files)
+	return files, nil
+}
+
+func sortWindowsEntries(files []fs.DirEntry) {
 
 	wide := func(s string) []uint16 { return utf16.Encode([]rune(strings.Map(unicode.ToUpper, s))) }
 	slices.SortStableFunc(files, func(a, b fs.DirEntry) int {
@@ -77,7 +82,6 @@ func WindowsEntries(root *os.Root) ([]fs.DirEntry, error) {
 		}
 		return strings.Compare(a.Name(), b.Name())
 	})
-	return files, nil
 }
 
 func scenarioField(data []byte, key string, word bool) string {

@@ -73,7 +73,7 @@ type plotModelFigure struct {
 
 	materialAttempted []bool
 	materialFailure   error
-	materialFog       mapFogSource
+	materialFog       *mapFogSource
 	unitLight         string
 	diagnostics       plotMaterialDiagnostics
 	alternate         *plotModelFigure
@@ -501,7 +501,7 @@ func (l *Land) plotFog(m *plotModelFigure, world *terrain.Surface) error {
 }
 
 func (l *Land) bindPlotFog(m *plotModelFigure, fog mapFogSource) error {
-	m.materialFog = fog
+	m.materialFog = l.retainMapFog(fog)
 	if m.alternate != nil {
 		if err := l.bindPlotFog(m.alternate, fog); err != nil {
 			return err

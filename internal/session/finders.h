@@ -5,6 +5,7 @@ class CvDLLFAStarIFaceBase;
 CvDLLFAStarIFaceBase *x5_finders_new(uintptr_t);
 void x5_finders_delete(CvDLLFAStarIFaceBase *);
 void x5_finders_detach(CvDLLFAStarIFaceBase *);
+void x5_finders_globals_ready(CvDLLFAStarIFaceBase *);
 void x5_finders_end_world(CvDLLFAStarIFaceBase *);
 void x5_finders_attach(CvDLLFAStarIFaceBase *, void *, void *);
 extern "C" {

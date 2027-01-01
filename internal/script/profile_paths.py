@@ -2,8 +2,11 @@
 
 
 
+
 def _bind_profile_paths():
+    import codecs
     import json
+    import shutil
     global _asset_filename, _asset_open
     host = _host_os
     path = host.path
@@ -12,6 +15,7 @@ def _bind_profile_paths():
     session = host.environ['X5_CAMPAIGN_DIR']
     profile = host.environ.get('X5_CAMPAIGN_PROFILE') or session
     original_open = _asset_open
+    native_separators = _asset_filename
 
     def key(name):
         return path.normcase(path.normpath(name))
@@ -20,7 +24,7 @@ def _bind_profile_paths():
     mounts = {key(name): target for name, target in layout['Paths'].items()}
 
     def absolute(name):
-        value = host.fsdecode(name)
+        value = host.fsdecode(native_separators(name))
         return path.abspath(path.join(base, value))
 
     def resolve(name, write=False):
@@ -67,6 +71,26 @@ def _bind_profile_paths():
                 items.append(host.fsencode(leaf) if isinstance(name, bytes) else leaf)
         return items
 
+    def walk(top, *args, **kwargs):
+        actual = resolve(top)
+        for folder, dirs, files in host.walk(actual, *args, **kwargs):
+            yield top + folder[len(actual):], dirs, files
+
+    def copy(action):
+        def apply(src, dst, *args, **kwargs):
+            return action(resolve(src), resolve(dst, True), *args, **kwargs)
+        return apply
+
+    def codec_open(filename, mode='r', *args, **kwargs):
+        return codecs.open(resolve(filename, any(c in mode for c in 'wax+')), mode, *args, **kwargs)
+
+
+    def library(module, **functions):
+        view = _types.ModuleType(module.__name__)
+        view.__dict__.update(vars(module))
+        view.__dict__.update(functions)
+        _asset_libraries[module.__name__] = view
+
     def abspath(name):
         value = absolute(name)
         return host.fsencode(value) if isinstance(name, bytes) else value
@@ -78,6 +102,10 @@ def _bind_profile_paths():
     _asset_os.path.abspath = abspath
     _asset_os.open = descriptor_open
     _asset_os.listdir = listing
+    _asset_os.walk = walk
+    library(codecs, open=codec_open)
+    library(shutil, move=move(shutil.move), rmtree=route(shutil.rmtree, True),
+            **{func: copy(getattr(shutil, func)) for func in ('copyfile', 'copy', 'copy2', 'copytree')})
     for func in ('mkdir', 'makedirs', 'remove', 'unlink', 'rmdir', 'chmod', 'utime'):
         setattr(_asset_os, func, route(getattr(host, func), True))
     for func in ('rename', 'replace'):

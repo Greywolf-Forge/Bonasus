@@ -30,7 +30,7 @@ func playerPaths() (player, error) {
 		return filepath.Join(base, "BonasusX5")
 	}
 	if !filepath.IsAbs(home) {
-		return player{}, errors.New("HOME musi być ścieżką bezwzględną")
+		return player{}, errors.New("HOME must be an absolute path")
 	}
 	return player{target("XDG_DATA_HOME", ".local/share"), target("XDG_CACHE_HOME", ".cache"),
 		target("XDG_STATE_HOME", ".local/state")}, nil

@@ -34,7 +34,6 @@ type profileHost struct {
 	profile                             *userprofile.Profile
 	alarm                               *presentation.Alarm
 	names                               []string
-	listed                              bool
 }
 
 func (r *Runtime) BindCloudFog(publish func(bool)) error {
@@ -216,17 +215,14 @@ func (h *profileHost) read(method int, index int64) (any, error) {
 		}
 		return bus.Muted, nil
 	case C.X5_LIST_LOAD:
-		h.names, h.listed = nil, false
+		h.names = nil
 		names, err := h.profile.Selection.Names()
 		if err != nil {
 			return nil, err
 		}
-		h.names, h.listed = names, true
+		h.names = names
 		return nil, nil
 	case C.X5_LIST_COUNT, C.X5_LIST_NAME:
-		if !h.listed {
-			return nil, errors.New("profile file list has not been loaded")
-		}
 		if method == C.X5_LIST_COUNT {
 			return int64(len(h.names)), nil
 		}

@@ -18,7 +18,7 @@ func PrepareWorldGraphics(p gamecore.Provider) error {
 	if e != nil {
 		return e
 	}
-	if h.mapScript == nil || !h.mapScript.finalized || !h.plots.requested {
+	if h.mapScript == nil || !h.mapScript.readyForEntry() || !h.plots.requested {
 		return errors.New("initial scene requires a finalized map bound to the graphical client")
 	}
 	_, e = prepareWorldGraphics(p, h)

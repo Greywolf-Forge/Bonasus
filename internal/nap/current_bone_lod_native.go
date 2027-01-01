@@ -81,6 +81,10 @@ func (m *currentAnimationSnapshot) boneLOD(source *currentPhysicalBoneLOD) *curr
 	}
 	out := *source
 	state, err := source.state.snapshot(func(node *plotCurrentAV) (*plotCurrentAV, error) {
+
+		if m.avs[node] == nil && releasedBoneLODShape(node) {
+			return node, m.issue
+		}
 		value := m.av(node)
 		return value, m.issue
 	}, func(slot CurrentSkinSlot) (CurrentSkinSlot, error) {

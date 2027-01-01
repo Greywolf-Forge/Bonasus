@@ -4,12 +4,12 @@
 
 [English](#english) · [Polski](#polski) · [Mods / Mody](#mods--mody) · [GameCores](https://github.com/Greywolf-Forge/Bonasus-Gamecores)
 
-| Bonasus 0.1.4-alpha | Download / Pobierz | Run / Uruchom |
+| Bonasus 0.1.5-alpha | Download / Pobierz | Run / Uruchom |
 | --- | --- | --- |
-| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/Bonasus-0.1.4-alpha-linux-x64.tar.gz) | `Bonasus` |
-| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/Bonasus-0.1.4-alpha-windows-x64.zip) | `Bonasus.exe` |
+| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/Bonasus-0.1.5-alpha-linux-x64.tar.gz) | `Bonasus` |
+| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/Bonasus-0.1.5-alpha-windows-x64.zip) | `Bonasus.exe` |
 
-[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.4-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.4-alpha/SHA256SUMS)
+[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.5-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/SHA256SUMS)
 
 ## English
 
@@ -96,6 +96,7 @@ mapę, turę i kroki potrzebne do odtworzenia błędu. Usuń prywatne dane z log
 | RevolutionDCM | 2.90 / 3.00 preview | r687 / r701 |
 | RFC Dawn of Civilization | 1.18.4 | Dawn of Civilization |
 | Rise of Mankind – A New Dawn | r1091, r1093 | A New Dawn |
+| Caveman2Cosmos | SVN r11687 | C2C |
 | Realism Invictus | 3.81, 4.0, 4.01 | RI 3.81 / RI 4.0 / RI 4.01 |
 | [Chronicles of Mankind](https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4) | 1.3.4 | CoM 1.3.4 |
 
@@ -109,6 +110,10 @@ GameCore. A New Dawn r1091 and r1093 share the same library.
 For Chronicles of Mankind 1.3.4, use the linked installer instructions and
 your own 1.3.3 media. The installer writes a file identifying the rules.
 The 1.3.3 media lack some of the newer building models and icons.
+For Caveman2Cosmos, install the game in a folder whose full path uses only
+ASCII characters. The mod's scripts cannot read their settings otherwise.
+Keep a backup. In C2C, the AI can make different decisions from the
+original game even when both load the same save.
 
 W menu **Wczytaj mod** wybierz **18 lub 48 cywilizacji** dla Advanced Civ
 i Better BTS AI. Możesz zachować obie biblioteki. Wznów zapis z tym samym
@@ -120,6 +125,11 @@ zawartości. Wersje r1091 i r1093 A New Dawn korzystają z tej samej biblioteki.
 W przypadku Chronicles of Mankind 1.3.4 kliknij nazwę moda w tabeli.
 Instalator korzysta z Twoich plików 1.3.3 i zapisuje oznaczenie wersji reguł.
 W plikach 1.3.3 brakuje części modeli i ikon nowych budynków.
+Dla Caveman2Cosmos zainstaluj grę w katalogu, którego pełna ścieżka nie
+zawiera polskich liter ani innych znaków spoza ASCII. Inaczej skrypty moda
+nie odczytają swoich ustawień.
+Zachowaj kopię zapisu. W C2C kolejne decyzje AI mogą różnić się od
+tych w oryginale, nawet gdy gra startuje z tego samego zapisu.
 
 ### Local GameCores / Własne GameCore
 

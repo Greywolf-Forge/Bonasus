@@ -35,6 +35,31 @@ func (z *OrdinaryZoom) TurnMainCamera(left bool, increment float32) error {
 	return nil
 }
 
+func (z *OrdinaryZoom) MainCameraAngles() (turn, pitch float32) {
+	return z.desired.BaseTurn, z.desired.BasePitch
+}
+
+func (z *OrdinaryZoom) SetMainCameraBaseTurn(degrees float32) error {
+	if err := z.MainCameraControlReady(); err != nil {
+		return err
+	}
+	radians := float32(pc24.MulWide(float64(degrees), math.Float64frombits(0x3f91df46a2529d39)))
+	angle, err := cameraSourceNormalizeAngle(radians)
+	if err != nil {
+		return err
+	}
+	z.desired.BaseTurn = float32(pc24.MulWide(angle, math.Float64frombits(0x404ca5dc1a63c1f8)))
+	return nil
+}
+
+func (z *OrdinaryZoom) SetMainCameraBasePitch(degrees float32) error {
+	if err := z.MainCameraControlReady(); err != nil {
+		return err
+	}
+	z.desired.BasePitch = degrees
+	return nil
+}
+
 func (z *OrdinaryZoom) restoreMainCameraAutoTurn() {
 	z.desired.Flags[cameraSourceAutoTurn] = 0
 	if !z.MainCameraSatellite() && !z.MainCameraOrtho() {

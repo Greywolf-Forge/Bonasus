@@ -250,10 +250,10 @@ func (l *Land) publishCurrentPlotModelUnder(n *plotNodes, m *plotModelFigure, ro
 			m.diagnostics = l.plotMaterialDiagnostics(n, placedModelOwner{serial: m.details.Owner})
 			err := l.materializePlotPartUnder(n, m, i, root, part, report)
 			if err == nil && part.mesh != nil {
-				if !m.materialFog.reached {
+				if m.materialFog == nil || !m.materialFog.reached {
 					err = errors.New("legacy CURRENT first materialization has no reached Plot fog publication")
 				} else {
-					err = l.bindModelMapFog(part, m.materialFog, [3]float32{shift.X, shift.Y, shift.Z})
+					err = l.bindModelMapFog(part, *m.materialFog, [3]float32{shift.X, shift.Y, shift.Z})
 				}
 			}
 			if err != nil {
@@ -268,10 +268,10 @@ func (l *Land) publishCurrentPlotModelUnder(n *plotNodes, m *plotModelFigure, ro
 			continue
 		}
 		if view != nil {
-			if !m.materialFog.reached {
+			if m.materialFog == nil || !m.materialFog.reached {
 				return errors.New("Plot image lost its actual materialization Surface")
 			}
-			if err := l.bindModelMapFog(part, m.materialFog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
+			if err := l.bindModelMapFog(part, *m.materialFog, [3]float32{shift.X, shift.Y, shift.Z}); err != nil {
 				return err
 			}
 		}

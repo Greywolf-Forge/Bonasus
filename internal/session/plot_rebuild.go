@@ -242,6 +242,12 @@ func (o plotRebuildBorrow) rebuild(c plotRebuildCalls) (err error) {
 		return err
 	}
 	if !visible {
+
+		if published != nil {
+			if err := o.registry.withdrawPlotPlacement(o.body); err != nil {
+				return err
+			}
+		}
 		b.plotRebuild = plotBuildingLayout
 		generation := o.body.Generation
 		if err := o.call(plotBuildingLayout, plotBuildingLayout, c.materializeEmpty); err != nil {

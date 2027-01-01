@@ -44,7 +44,7 @@ func scratch(need uint64) (string, error) {
 			}
 		}
 	}
-	return "", errors.Join(append(failures, fmt.Errorf("brak katalogu tymczasowego z prawem wykonania i %d MiB wolnego miejsca", (need+(1<<20)-1)>>20))...)
+	return "", errors.Join(append(failures, fmt.Errorf("no temporary folder allows running programs and has %d MiB free", (need+(1<<20)-1)>>20))...)
 }
 
 const minInterpSize = 80

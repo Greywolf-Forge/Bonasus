@@ -20,7 +20,7 @@ func (s *scene) filePaint(parent nodeRef, r gfc.Rect, layers []theme.PanelLayer)
 		return nil, err
 	}
 	if why != "" {
-		return nil, fmt.Errorf("file chooser paint: %s", why)
+		return nil, fmt.Errorf("theme paint: %s", why)
 	}
 	group, err := s.paintLayers(parent, plans, &s.tree.report)
 	if err != nil {

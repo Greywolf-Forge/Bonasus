@@ -31,6 +31,7 @@ type InputState struct {
 	cursor             atomic.Pointer[CursorArt]
 	cursorChanges      async.Inbox[CursorArt]
 	buttons            atomic.Uint32
+	wheel              int32
 	requestGroundFocus atomic.Bool
 	eventButtons       uint32
 	hover              atomic.Pointer[GroundHover]
@@ -82,6 +83,17 @@ func (i *InputState) useEventModifiers(alt, control, shift bool) func() {
 	const active = 1 << 31
 	i.eventModifiers = active | modifierBits(alt, control, shift)
 	return func() { i.eventModifiers = previous }
+}
+
+func InputKeyDown(p gamecore.Provider, key int32, modifier uint32) (bool, error) {
+	if err := Check(p); err != nil {
+		return false, err
+	}
+	h := activeClient.Load().host
+	if modifier != 0 {
+		return h.input.modifier(modifier) != 0, nil
+	}
+	return h.processInput != nil && h.processInput.Pressed(key), nil
 }
 
 func UsePointerModifiers(p gamecore.Provider, alt, ctrl, shift bool) (func(), error) {
@@ -184,8 +196,37 @@ func x5_player_host(token C.uintptr_t, op, value C.int32_t) C.int {
 			return 1
 		}
 		return 0
+	case C.X5_CLIENT_INPUT:
+		sample := h.currentHover()
+		if value == 4 && h.input != nil {
+			return C.int(h.input.wheel)
+		}
+		if sample != nil {
+			switch value {
+			case 0:
+				return C.int(sample.View.ClientW)
+			case 1:
+				return C.int(sample.View.ClientH)
+			case 2:
+				return C.int(sample.X)
+			case 3:
+				return C.int(sample.Y)
+			}
+		}
+		if (value == 0 || value == 1) && h.mainCameraPixels != nil {
+			w, height, err := h.mainCameraPixels()
+			if err != nil {
+				h.fail(err)
+				return 0
+			}
+			if value == 0 {
+				return C.int(w)
+			}
+			return C.int(height)
+		}
+		return 0
 	case C.X5_MOUSE_DOWN:
-		if value == 1 || value == 2 {
+		if value >= 1 && value <= 3 {
 			return C.int(h.input.buttonMask() >> uint(value-1) & 1)
 		}
 		return 0

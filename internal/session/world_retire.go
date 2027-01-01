@@ -111,6 +111,13 @@ func (h *services) endWorldInterface(p gamecore.Provider) error {
 		}
 	}
 	if h.endWorldScreens != nil {
+
+		if err := (citySelection{p, h}).clear(); err != nil {
+			return err
+		}
+		if err := h.clearSelectionUnits(p, false); err != nil {
+			return err
+		}
 		if err := h.endWorldScreens(); err != nil {
 			return err
 		}

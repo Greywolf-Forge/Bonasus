@@ -38,6 +38,7 @@ type rulesPair struct {
 	civSlots                           int
 	initMapFlagSince, initLastVersion  uint32
 	initModuleNames, initBeforeActions bool
+	checksSavedAssets                  bool
 	scripts                            *scriptPort
 
 	actions                               [4]ActionEnumPrefix
@@ -135,6 +136,8 @@ func (p Provider) InitLayout() save.InitLayout {
 }
 
 func (p Provider) UsesTaggedSetup() bool { return p.profile().operations&taggedSetupOperation != 0 }
+
+func (p Provider) ChecksSavedAssets() bool { return p.profile().checksSavedAssets }
 
 func IsolatedCampaign(rules string) bool {
 	return identifyRules(rules).operations&campaignOperation != 0

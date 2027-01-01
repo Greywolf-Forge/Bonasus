@@ -8,6 +8,10 @@ import (
 )
 
 func putProfileInt(input []byte, section, key string, value int32, defaults bool) []byte {
+	return putProfileValue(input, section, key, strconv.FormatInt(int64(value), 10), defaults)
+}
+
+func putProfileValue(input []byte, section, key, value string, defaults bool) []byte {
 	inGroup := false
 	offset := 0
 	separator := "="
@@ -15,7 +19,7 @@ func putProfileInt(input []byte, section, key string, value int32, defaults bool
 
 		separator = " = "
 	}
-	line := []byte(key + separator + strconv.FormatInt(int64(value), 10) + "\r\n")
+	line := []byte(key + separator + value + "\r\n")
 	for offset < len(input) {
 		raw, _ := iniLine(input[offset:])
 		body := raw

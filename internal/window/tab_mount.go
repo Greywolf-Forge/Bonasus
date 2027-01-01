@@ -21,7 +21,8 @@ type tabLayoutBox struct {
 type tabMount struct {
 	tree                              *DialogTree
 	rows, scrolls, inners, inks       int
-	checkedBrushes                    []brushGlow
+	checkedBrushes                    []*brushGlow
+	brushChoices                      map[gfc.PaintTarget]*brushChoice
 	brushes                           map[gfc.PaintTarget]*brushTable
 	sourceScrolls                     map[gfc.PaintTarget]*tabSourceScroll
 	scrollOrder                       []tabScrollProjection

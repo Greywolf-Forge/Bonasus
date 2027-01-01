@@ -38,10 +38,22 @@ func (t cachedTexture) samplingTag(sampler string) string {
 	if !t.hasDXTColor {
 		return ""
 	}
-	c := t.coarseDXT
-	return fmt.Sprintf("const vec4 x5_color_%s=vec4(%d.,%d.,%d.,%d.);\n", sampler,
-		binary.LittleEndian.Uint16(c[:2]), binary.LittleEndian.Uint16(c[2:4]),
-		binary.LittleEndian.Uint16(c[4:6]), binary.LittleEndian.Uint16(c[6:]))
+	return "uniform vec4 x5_color_" + sampler + ";\n"
+}
+
+func (t cachedTexture) bindSamplingTag(s *scene, material nodeRef, sampler string) {
+	if !t.hasDXTColor {
+		return
+	}
+	s.set(material, "set_shader_parameter", "x5_color_"+sampler, samplingMarker(t.coarseDXT))
+}
+
+func samplingMarker(block [8]byte) vec4 {
+	var marker vec4
+	for i := range marker {
+		marker[i] = float32(binary.LittleEndian.Uint16(block[2*i:]))
+	}
+	return marker
 }
 
 type cachedTexture struct {
@@ -359,14 +371,8 @@ func (w *Window) readTextureSource(name, packed string, canvas, terrain bool) (c
 	if w.textures.catalog == nil {
 		return cachedTexture{}, errors.New("GFC image has no active asset source")
 	}
-	open := w.textures.catalog.OpenUI
-	if packed != "" {
-		open = func(path string) (io.ReadCloser, assets.Source, error) {
-			return w.textures.catalog.OpenEncoded(path, packed)
-		}
-	}
 	readStart := w.assetStart()
-	reader, src, err := open(name)
+	reader, src, err := w.textures.catalog.OpenMountedImage(name, packed)
 	if errors.Is(err, fs.ErrNotExist) {
 		return cachedTexture{}, &textureOpenMiss{err}
 	}
@@ -498,7 +504,7 @@ func (s *scene) attachButtonArt(node nodeRef, spec string) (SceneTexture, error)
 		return SceneTexture{}, err
 	}
 	if !source.Atlas {
-		return s.attachTexture(node, source.Path)
+		return s.attachBitmap(node, source.Path)
 	}
 	col, row := source.Column, source.Row
 	if s.err != nil {
@@ -521,17 +527,13 @@ func (s *scene) attachButtonArt(node nodeRef, spec string) (SceneTexture, error)
 	return info, nil
 }
 
-func (s *scene) attachBitmap(node nodeRef, spec string) (SceneTexture, error) {
-	info, err := s.attachButtonArt(node, spec)
+func (s *scene) attachBitmap(node nodeRef, filename string) (SceneTexture, error) {
+	info, err := s.attachTexture(node, filename)
 	var miss *textureOpenMiss
-	if err == nil || !errors.As(err, &miss) || s.w.rendererIssuer == nil {
+	if err == nil || !errors.As(err, &miss) || s.w.rendererIssuer == nil || !strings.EqualFold(path.Ext(filename), ".dds") {
 		return info, err
 	}
-	source, parseErr := selectButtonArtSource(spec)
-	if parseErr != nil || source.Atlas || !strings.EqualFold(path.Ext(source.Path), ".dds") {
-		return info, err
-	}
-	t, e := s.w.missingTexture("", source.Path)
+	t, e := s.w.missingTexture("", filename)
 	if e != nil {
 		return SceneTexture{}, errors.Join(err, e)
 	}

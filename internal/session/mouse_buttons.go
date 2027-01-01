@@ -2,14 +2,14 @@
 
 package session
 
-func (i *InputState) SetHeldButtons(mask uint32) { i.buttons.Store(mask & 3) }
+func (i *InputState) SetHeldButtons(mask uint32) { i.buttons.Store(mask & 7) }
 func (i *InputState) TakeGroundFocus() bool      { return i.requestGroundFocus.Swap(false) }
 func (i *InputState) buttonMask() uint32 {
 	if i == nil {
 		return 0
 	}
 	if i.eventButtons != 0 {
-		return i.eventButtons & 3
+		return i.eventButtons & 7
 	}
 	return i.buttons.Load()
 }

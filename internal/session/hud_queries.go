@@ -57,6 +57,9 @@ func HUDQuery(p gamecore.Provider, name string, index, extra int32) (first, seco
 		return h.input.modifier(modifierControl), 0, nil
 	case "altKey":
 		return h.input.modifier(modifierAlt), 0, nil
+	case "cameraBaseTurn", "cameraBasePitch", "cameraSetBaseTurn", "cameraSetBasePitch",
+		"cameraTurnLeft", "cameraTurnRight", "cameraZoomIn", "cameraZoomOut":
+		return h.scriptCamera(p, name, index)
 	case "renderReceiver", "readRenderBit", "setRenderBit", "clearRenderBit":
 		return h.renderQuery(name, index, extra)
 	case "getHeadSelectedCity", "isCitySelection", "isOneCitySelected", "isCitySelected":

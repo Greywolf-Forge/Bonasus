@@ -1,4 +1,4 @@
-Bonasus 0.1.4-alpha  |  Linux x64 i eksperymentalny Windows x64
+Bonasus 0.1.5-alpha  |  Linux x64 i eksperymentalny Windows x64
 Greywolf Forge
 
 Pierwsze uruchomienie
@@ -43,6 +43,9 @@ Jeśli katalogu nie udało się pobrać, spróbuj ponownie lub wybierz
 zainstalowany lokalnie GameCore. Po aktualizacji możesz wybrać starszą
 wersję biblioteki. Zatwierdź wybrany mod przyciskiem OK.
 
+Aby gra zawsze uruchamiała się z modem, wpisz Mod = Mods\Nazwa moda
+w sekcji [CONFIG] pliku CivilizationIV.ini w danych gracza Bonasusa.
+
 Dla Advanced Civ i Better BTS AI w menu Wczytaj mod wybierz wersję dla
 18 lub 48 cywilizacji. Możesz zachować obie. Przy wczytywaniu zapisu użyj
 tej, z którą rozpocząłeś grę. Jeśli kopiujesz bibliotekę ręcznie do Assets,
@@ -74,6 +77,7 @@ Profile w tej alfie
   Realism Invictus 3.81                Realism Invictus
   Realism Invictus 4.0 lub 4.01        Realism
   Chronicles of Mankind 1.3.4          Chronicles of Mankind 1.3.4
+  Caveman2Cosmos SVN r11687            Caveman2Cosmos
   Rhye’s and Fall of Civilization      Rhye's and Fall of Civilization
   The Road to War                      The Road to War
   Final Frontier i FfH Age of Ice      GameCore BTS 3.19
@@ -89,6 +93,12 @@ katalogu zachowaj Assets/BonasusGameCore.source. Nie kopiuj tam DLL
 z 1.3.3. Instrukcję znajdziesz na stronie
 https://github.com/Greywolf-Forge/Bonasus-Gamecores/tree/main/Mods/Chronicles-of-Mankind/1.3.4
 
+Dla Caveman2Cosmos zainstaluj grę w katalogu, którego pełna ścieżka nie
+zawiera polskich liter ani innych znaków spoza ASCII. Inaczej skrypty moda
+nie odczytają swoich ustawień.
+Zachowaj kopię zapisu. W C2C kolejne decyzje AI mogą różnić się od
+tych w oryginale, nawet gdy gra startuje z tego samego zapisu.
+
 Jeśli mod korzysta z BUG, przy pierwszym wejściu do gry utworzy pliki
 ustawień. Uruchom grę ponownie, zanim zmienisz opcje BUG, które chcesz
 zachować.
@@ -101,8 +111,11 @@ działa u Ciebie na Windows.
 
 Linux wymaga X11 lub XWayland, sterownika Vulkan lub OpenGL oraz
 PulseAudio lub zgodnego serwera PipeWire do dźwięku. Katalog tymczasowy
-musi pozwalać na uruchamianie programów. Część modów wymaga dostępnych
-przestrzeni nazw użytkownika dla bubblewrap.
+musi pozwalać na uruchamianie programów. Bonasus używa bubblewrap do
+izolacji modów. Gdy system odmówi utworzenia przestrzeni nazw użytkownika,
+możesz anulować lub jednorazowo uruchomić zaufany mod bez tej izolacji.
+Kod moda ma wtedy dostęp do Twoich plików. Domyślna opcja to Anuluj.
+Błąd programu uruchamiającego zatrzymuje start moda.
 
 Domyślnie działa Vulkan. Jeśli wystąpi problem z obrazem, wypróbuj OpenGL
 na jedną sesję. Ustawienia obrazu i limit klatek znajdziesz w opcjach

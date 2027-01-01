@@ -33,7 +33,7 @@ func (o *options) resolve(host string) (err error) {
 		}
 	}
 	if o.root == "" {
-		return errors.New("umieść plik wykonywalny Bonasusa obok Civ4BeyondSword.exe w katalogu Beyond the Sword lub podaj --civ4")
+		return errors.New("place the Bonasus executable next to Civ4BeyondSword.exe in the Beyond the Sword folder, or pass --civ4")
 	}
 	if o.root, err = filepath.Abs(o.root); err != nil {
 		return err
@@ -105,7 +105,7 @@ func (p player) start(ctx context.Context, runtimeDir, core, version string, o o
 		}
 		defer log.Close()
 		cmd.Stdout, cmd.Stderr = log, io.MultiWriter(os.Stderr, log)
-		fmt.Fprintln(os.Stderr, "Dziennik gry", log.Name())
+		fmt.Fprintln(os.Stderr, "Game log:", log.Name())
 	}
 
 	runtime.LockOSThread()

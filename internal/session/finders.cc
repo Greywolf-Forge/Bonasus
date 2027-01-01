@@ -13,7 +13,7 @@ using namespace x5world;
 namespace {
 struct Finder {
   int w{}, h{}, sx{}, sy{}, dx{}, dy{}, info{};
-  bool wrapX{}, wrapY{}, active{}, configured{}, global{};
+  bool wrapX{}, wrapY{}, active{}, configured{}, global{}, sdkLifetime{};
   FAPointFunc destination{};
   FAHeuristic heuristic{};
   FAStarFunc cost{}, valid{}, child{}, list{};
@@ -41,6 +41,10 @@ class Finders final : public CvDLLFAStarIFaceBase {
 
 public:
   explicit Finders(uintptr_t token) : owner(token) {}
+  void globalsReady() {
+
+    for (auto &item : owned) item.second->sdkLifetime = true;
+  }
   void attach(void *mod, void *base) {
     if (gc)
       throw std::runtime_error("pathfinders already attached");
@@ -70,22 +74,36 @@ public:
   void endWorld() {
 
 
-    if (!gc || owned.size() != published.size())
+    size_t transient = 0;
+    for (const auto& item : owned) {
+      if (!item.second->sdkLifetime) ++transient;
+      if (item.second->active)
+        throw std::runtime_error("SDK menu reset during pathfinding");
+    }
+    if (!gc || transient != published.size())
       throw std::runtime_error("SDK menu reset found unbalanced pathfinder ownership");
     for (auto *id : published) {
       auto &finder = at(id);
       if (!finder.global || finder.active)
         throw std::runtime_error("SDK menu reset during pathfinding");
     }
-    detach();
+    detach(true);
   }
-  void detach() {
+  void detach(bool menu = false) {
     if (gc)
       for (auto set : setters)
         set(gc, nullptr);
     gc = nullptr;
     {x5abi::HostCallback host; for (const auto& item: owned) x5_go_path_release(owner,item.first);}
-    owned.clear();
+    if (menu) {
+      for (auto* id : published) owned.erase(id);
+      for (auto& item : owned) {
+        *item.second = Finder{};
+        item.second->sdkLifetime = true;
+      }
+    } else {
+      owned.clear();
+    }
     published.fill(nullptr);
   }
   FAStar *create() override {
@@ -217,6 +235,9 @@ CvDLLFAStarIFaceBase *x5_finders_new(uintptr_t owner) {
 }
 void x5_finders_delete(CvDLLFAStarIFaceBase *obj) {
   delete static_cast<Finders *>(obj);
+}
+void x5_finders_globals_ready(CvDLLFAStarIFaceBase *obj) {
+  static_cast<Finders *>(obj)->globalsReady();
 }
 void x5_finders_attach(CvDLLFAStarIFaceBase *obj, void *mod, void *base) {
   static_cast<Finders *>(obj)->attach(mod, base);

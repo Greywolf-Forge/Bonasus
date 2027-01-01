@@ -221,6 +221,9 @@ func (f *BitmapFont) positioned(text string, right bool) (GlyphRun, error) {
 			continue
 		}
 		g, ok := f.Glyphs[k]
+		if !ok && f.unwritten[k] {
+			return GlyphRun{}, fmt.Errorf("GameFont U+%04X has no physical cell", k)
+		}
 		if !ok {
 			g, ok = f.Glyphs['?']
 		}

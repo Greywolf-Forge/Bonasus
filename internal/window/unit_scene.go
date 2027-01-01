@@ -1034,7 +1034,8 @@ func (w *Window) createSpatialPartUnderTargetProgram(root nodeRef, target spatia
 		}
 		kind = C.X5_SPATIAL_PROGRAM_WEIGHTED
 	}
-	if err := w.checkSpatialMaterialBudget(code); err != nil {
+	code, err := w.prepareSpatialMaterial(code)
+	if err != nil {
 		return err
 	}
 	sharedCut := false

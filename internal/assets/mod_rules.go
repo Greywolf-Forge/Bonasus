@@ -36,7 +36,7 @@ func rulesIn(root *os.Root, dir, name string, installedMod bool) ModRules {
 		return r
 	}
 	defer assets.Close()
-	r.Directory = assets.Name()
+	r.Directory = filepath.Clean(assets.Name())
 	l := layer{name: name, root: assets}
 	r.DLL, r.Native, r.Err = l.gameCoreFiles(name != "")
 	return r

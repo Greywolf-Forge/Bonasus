@@ -1,4 +1,4 @@
-//go:build bts319 && x5modules && amd64 && cgo
+//go:build bts319 && x5modules && linux && amd64 && cgo
 
 // SPDX-License-Identifier: MIT
 package script
@@ -8,11 +8,11 @@ import (
 	"os"
 )
 
-//go:embed profile_paths_windows.py
+//go:embed profile_paths.py
 var profileScript string
 
 func init() {
-	if os.Getenv("X5_CAMPAIGN_DIR") != "" {
+	if os.Getenv("X5_CAMPAIGN_VIEW") != "" {
 		profilePaths = "\n" + profileScript
 	}
 }

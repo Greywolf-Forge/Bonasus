@@ -40,6 +40,7 @@ int x5_script_text_width(uintptr_t,char*,size_t,int32_t*,char**);
 int x5_script_help(uintptr_t,char**,int32_t*,char**);
 int x5_script_hud_query(uintptr_t,char*,int32_t,int32_t,int32_t*,int32_t*,char**);
 int x5_script_view(uintptr_t,x5_view *);
+int x5_script_key_down(uintptr_t,int32_t,uint32_t);
 int x5_script_borrow_camera_zoom(uintptr_t,uintptr_t*,char**);
 int x5_script_camera_zoom(uintptr_t,float,char**);
 void x5_script_release_camera_zoom(uintptr_t);

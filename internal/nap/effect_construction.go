@@ -238,7 +238,7 @@ func (p *EffectIssuer) loadSourceBytesResolvedStream(data []byte, path string, b
 	if err != nil {
 		return fail(err)
 	}
-	whole, err := geometry.prepareSourceRig(data)
+	whole, err := geometry.prepareRig(data)
 	if err != nil {
 		return fail(err)
 	}

@@ -105,7 +105,7 @@ func integer(v value) (int, error) {
 	}
 	return i, nil
 }
-func margin(v value) (r [4]int, e error) {
+func rectMargin(v value) (r [4]int, e error) {
 	a, e := vector(v, "GRectMargin", 4)
 	if e != nil {
 		return r, e
@@ -115,8 +115,18 @@ func margin(v value) (r [4]int, e error) {
 		if e != nil {
 			return r, e
 		}
-		if r[i] < 0 {
-			return r, fmt.Errorf("negative panel inset %d", r[i])
+	}
+	return r, nil
+}
+
+func margin(v value) ([4]int, error) {
+	r, err := rectMargin(v)
+	if err != nil {
+		return r, err
+	}
+	for _, n := range r {
+		if n < 0 {
+			return r, fmt.Errorf("negative panel inset %d", n)
 		}
 	}
 	return r, nil
@@ -227,26 +237,9 @@ func (s Style) Panel(state string) (PanelSkin, error) {
 	if !slices.Equal(bv, []string{"GFC_Control_EmptyBorder_Style"}) {
 		return result, fmt.Errorf("panel uses another border %v", bv)
 	}
-	v, e := r.resolve(s.Name, "GFC_Control_Panel_Flag_Title_Pos")
+	suffix, e := s.panelTitlePosition()
 	if e != nil {
 		return result, e
-	}
-	a, e := atoms(v, "GFlags")
-	if e != nil {
-		return result, e
-	}
-	if len(a) != 2 || a[0] != "GPanelCtrl" {
-		return result, errors.New("unknown panel title position")
-	}
-	suffix := "Center"
-	switch a[1] {
-	case "GFC_CF_PANEL_TITLE_POS_OUTSIDE":
-		suffix = "Outside"
-	case "GFC_CF_PANEL_TITLE_POS_INSIDE":
-		suffix = "Inside"
-	case "GFC_CF_PANEL_TITLE_POS_CENTER":
-	default:
-		return result, fmt.Errorf("panel title position %s", a[1])
 	}
 	get := func(key string) ([4]int, error) {
 		v, e := r.resolve(bv[0], "GFC_Control_Border_Size_"+key)
@@ -254,14 +247,6 @@ func (s Style) Panel(state string) (PanelSkin, error) {
 			return [4]int{}, e
 		}
 		return margin(v)
-	}
-	inset, e := get("TitleInsetMargin_" + suffix)
-	if e != nil {
-		return result, e
-	}
-	frame, e := get("TitleBorderMargin_" + suffix)
-	if e != nil {
-		return result, e
 	}
 	for _, key := range []string{"Margin", "ExtraMargin"} {
 		m, e := get(key)
@@ -272,10 +257,20 @@ func (s Style) Panel(state string) (PanelSkin, error) {
 			return result, fmt.Errorf("panel border uses nonempty %s", key)
 		}
 	}
-	result.MinWidth = inset[0] + inset[2] + frame[0] + frame[2]
-	result.Top = frame[1] + frame[3] + inset[1]
-	if suffix == "Outside" {
-		result.Top += inset[3]
+	if suffix != "" {
+		inset, e := get("TitleInsetMargin_" + suffix)
+		if e != nil {
+			return result, e
+		}
+		frame, e := get("TitleBorderMargin_" + suffix)
+		if e != nil {
+			return result, e
+		}
+		result.MinWidth = inset[0] + inset[2] + frame[0] + frame[2]
+		result.Top = frame[1] + frame[3] + inset[1]
+		if suffix == "Outside" {
+			result.Top += inset[3]
+		}
 	}
 
 	if noInnerFill {

@@ -53,8 +53,20 @@ extern "C" int x5_game_init_v1(void *mod,void *base,x5_game_state *out,x5_failur
         out->turn=turn(&g);out->start_turn=start(&g);out->year=year(&g);out->max_turns=max(&g);out->end_turn=end(&g);
         out->map_seed=seed(&maprand(&g));out->sync_seed=seed(&sync(&g));
         out->alive=alive(&g);out->plots=plots(&map);out->finalized=finalized(&g);
-        if(out->handicap!=handicap || out->alive || out->plots || out->finalized)
-            throw std::runtime_error("unexpected state after original CvGame::init");
+
+
+#ifdef X5_SDK_RANGE
+        const int expected=NO_HANDICAP;
+#else
+        const int expected=handicap;
+#endif
+        if(out->handicap!=expected || out->alive || out->plots || out->finalized) {
+            char detail[220];
+            std::snprintf(detail,sizeof(detail),
+                "unexpected CvGame::init state: handicap %d (expected %d), civilizations %d, plots %d, finalized %d",
+                out->handicap,expected,out->alive,out->plots,out->finalized);
+            throw std::runtime_error(detail);
+        }
         return 1;
     }catch(const std::exception &e){std::snprintf(err->text,sizeof(err->text),"%s",e.what());}
      catch(...){std::snprintf(err->text,sizeof(err->text),"unknown SDK game initialization error");}

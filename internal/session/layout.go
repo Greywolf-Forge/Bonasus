@@ -15,7 +15,10 @@ import (
 	"bonasusx5/internal/gamecore"
 )
 
-type AreaSummary struct{ Plots, Areas, Land, Assigned int }
+type AreaSummary struct {
+	Plots, Areas, Land, Assigned int
+	Stale                        int `json:",omitempty"`
+}
 
 type Layout struct {
 	InitialAreas                                          *AreaSummary `json:",omitempty"`
@@ -51,7 +54,7 @@ func allocatedLayout(p gamecore.Provider) (Layout, error) {
 	return Layout{
 		Width: int(w), Height: int(h), TopLatitude: int(v.latitude_top), BottomLatitude: int(v.latitude_bottom),
 		WrapX: v.wrap_x != 0, WrapY: v.wrap_y != 0,
-		InitialAreas: &AreaSummary{int(v.plots), int(v.areas), int(v.land), int(v.assigned)},
+		InitialAreas: &AreaSummary{int(v.plots), int(v.areas), int(v.land), int(v.assigned), int(v.stale)},
 	}, nil
 }
 
@@ -93,9 +96,12 @@ func startMap(p gamecore.Provider, allocate bool) (r Layout, err error) {
 	r = Layout{WorldWidth: int(b.world_width), WorldHeight: int(b.world_height), PlotsPerCellX: int(b.cell_width), PlotsPerCellY: int(b.cell_height),
 		Width: int(b.grid_width), Height: int(b.grid_height), TopLatitude: int(b.latitude_top), BottomLatitude: int(b.latitude_bottom), WrapX: b.wrap_x != 0, WrapY: b.wrap_y != 0}
 	if allocate {
+		if b.stale != 0 {
+			return r, fmt.Errorf("new SDK map has %d plots outside their area", b.stale)
+		}
 		h.mapAllocated = true
 		h.mapScript.grid = r
-		r.InitialAreas = &AreaSummary{int(b.plots), int(b.areas), int(b.land), int(b.assigned)}
+		r.InitialAreas = &AreaSummary{int(b.plots), int(b.areas), int(b.land), int(b.assigned), 0}
 	}
 	return r, nil
 }

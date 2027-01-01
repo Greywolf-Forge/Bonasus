@@ -300,7 +300,7 @@ type Owner struct {
 	beforeScreenRegistration  func(int32) error
 	beforeScreenDying         func() error
 	lookupStyle               StyleLookup
-	widgetHelpSource          func() (HelpSource, error)
+	widgetHelpSource          func() (HelpSource, bool, error)
 	syncTableCities           func([]string) error
 	rescaleTableRows          func() (bool, error)
 	view                      atomic.Pointer[Frame]

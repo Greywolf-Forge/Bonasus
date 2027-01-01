@@ -27,6 +27,8 @@ enum {
 };
 
 void x5_unit_program_record(x5_window*,size_t count,size_t bytes);
+int x5_loading_shaders(x5_window*,int active);
+int x5_loading_shader_next(x5_window*,int32_t variant,uint64_t specialization,int *found,int32_t *status,x5_win_error*);
 const char *x5_unit_program_history(x5_window*,size_t *bytes);
 int x5_unit_program_preview(x5_unit_program*,void *instance,void *viewport,uint8_t layout,x5_win_error*);
 

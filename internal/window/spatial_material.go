@@ -30,11 +30,11 @@ func spatialProgramKind(code string) C.int {
 }
 
 func (w *Window) newSpatialMaterial(part *spatialPart, code string) (nodeRef, error) {
-	code = part.retainedShader(code)
-	if err := w.checkSpatialMaterialBudget(code); err != nil {
+	code, err := w.prepareSpatialMaterial(part.retainedShader(code))
+	if err != nil {
 		return nil, err
 	}
-	code, err := w.rigidPoseCompanion(part, code)
+	code, err = w.rigidPoseCompanion(part, code)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,22 @@ func (w *Window) checkSpatialMaterialBudgetProfile(code string, partial *current
 	if err != nil {
 		return err
 	}
-	switch execution.Backend {
+	return w.admitSpatialMaterial(execution.Backend, code, partial)
+}
+
+func (w *Window) prepareSpatialMaterial(code string) (string, error) {
+	execution, err := w.VertexExecutionState()
+	if err != nil {
+		return "", err
+	}
+	if execution.Backend == RendererForwardPlus {
+		code = forwardMapFog(code)
+	}
+	return code, w.admitSpatialMaterial(execution.Backend, code, nil)
+}
+
+func (w *Window) admitSpatialMaterial(backend RendererBackend, code string, partial *currentSymbolPartialMipProfile) error {
+	switch backend {
 	case RendererCompatibility:
 		return w.checkSpatialMipSamplerBudget(code)
 	case RendererForwardPlus:

@@ -18,6 +18,9 @@ extern "C" int x5_app_event_v1(void *module,void *base,int closing,x5_failure *f
         case 0:name="_ZN15CvEventReporter4initEv";break;
         case 1:name="_ZN15CvEventReporter6unInitEv";break;
         case 2:name="_ZN15CvEventReporter9gameStartEv";break;
+        case 3:
+            s.get<void (*)(CvEventReporter*,bool)>("_ZN15CvEventReporter16windowActivationEb")(&events,true);
+            return;
         default:throw std::runtime_error("unknown application lifecycle event");
         }
         s.get<void (*)(CvEventReporter*)>(name)(&events);

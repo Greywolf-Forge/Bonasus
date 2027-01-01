@@ -25,9 +25,10 @@ type CaptionBanks struct {
 	Small, Large *BitmapBank
 }
 type BitmapFont struct {
-	Height int
-	Glyphs map[uint16]Glyph
-	Atlas  *image.NRGBA
+	Height    int
+	Glyphs    map[uint16]Glyph
+	Atlas     *image.NRGBA
+	unwritten map[uint16]bool
 
 	SymbolStart uint16
 	DefaultCode uint16
@@ -152,7 +153,14 @@ func DecodeBitmapFont(src *image.NRGBA, groups []FontGroup) (*BitmapFont, error)
 	f := &BitmapFont{Height: height, Glyphs: make(map[uint16]Glyph, len(index)), Atlas: &image.NRGBA{Pix: slices.Clone(src.Pix), Stride: src.Stride, Rect: src.Rect}}
 	for unit, i := range index {
 		if !valid[i] {
-			return nil, fmt.Errorf("GameFont U+%04X has no physical cell", unit)
+			if !excluded[unit] {
+				return nil, fmt.Errorf("GameFont U+%04X has no physical cell", unit)
+			}
+			if f.unwritten == nil {
+				f.unwritten = make(map[uint16]bool)
+			}
+			f.unwritten[unit] = true
+			continue
 		}
 		f.Glyphs[unit] = raw[i]
 	}

@@ -537,6 +537,44 @@ func (p *Playback) at(seconds float64, locals map[int]PoseNode) error {
 	return p.Mesh.Apply(p.nodes)
 }
 
+func (b *trackBinding) validatePlayback(mesh *Pose) error {
+	if b.morphName != nil {
+		return unsupportedCurrent("Morph requires its retained CURRENT controller and deferred geometry draw")
+	}
+	if b.controllerKind == "NiLightDimmerController" || b.controllerKind == "NiLightColorController" {
+		return unsupportedCurrent("managed light requires its physical CURRENT bank")
+	}
+	if b.controllerKind == "NiTextureTransformController" && b.uv == nil {
+		return unsupportedCurrent("Texture requires its retained CURRENT controller, loaded selector and descriptor cache")
+	}
+	if b.lookAt != nil {
+		return unsupportedCurrent("named LookAt requires retained CURRENT execution")
+	}
+	if b.controllerKind == "NiAlphaController" && (b.material < 0 || mesh.rig.geometry.Walk.Records[b.material].Type != "NiMaterialProperty") {
+		return unsupportedCurrent("Alpha property fallback requires retained CURRENT owner binding")
+	}
+	if b.controllerKind == "NiMaterialColorController" && (b.material < 0 || mesh.rig.geometry.Walk.Records[b.material].Type != "NiMaterialProperty") {
+		return unsupportedCurrent("MaterialColor property fallback requires retained CURRENT owner binding")
+	}
+	return nil
+}
+
+func (p *Playback) applyScalar(b *trackBinding, val float32) error {
+	if b.controllerKind == "NiFloatExtraDataController" {
+		if p.extraFloats == nil {
+			p.extraFloats = make(map[extraFloatKey]float32)
+		}
+		p.extraFloats[extraFloatKey{b.node, b.controllerID}] = val
+	} else if b.uv != nil {
+		if e := b.uv.apply(p.Mesh, val); e != nil {
+			return e
+		}
+	} else if prop := p.Mesh.materials[b.material]; prop != nil {
+		prop.Alpha = val
+	}
+	return nil
+}
+
 func (p *Playback) sampleNodes(seconds float64, locals map[int]PoseNode) error {
 	if p.clip.currentInputs {
 		return unsupportedCurrent("raw CURRENT clip requires retained CurrentActor execution")
@@ -548,23 +586,8 @@ func (p *Playback) sampleNodes(seconds float64, locals map[int]PoseNode) error {
 	clear(p.nodes)
 	maps.Copy(p.nodes, locals)
 	for _, b := range p.clip.bindings {
-		if b.morphName != nil {
-			return unsupportedCurrent("Morph requires its retained CURRENT controller and deferred geometry draw")
-		}
-		if b.controllerKind == "NiLightDimmerController" || b.controllerKind == "NiLightColorController" {
-			return unsupportedCurrent("managed light requires its physical CURRENT bank")
-		}
-		if b.controllerKind == "NiTextureTransformController" && b.uv == nil {
-			return unsupportedCurrent("Texture requires its retained CURRENT controller, loaded selector and descriptor cache")
-		}
-		if b.lookAt != nil {
-			return unsupportedCurrent("named LookAt requires retained CURRENT execution")
-		}
-		if b.controllerKind == "NiAlphaController" && (b.material < 0 || p.Mesh.rig.geometry.Walk.Records[b.material].Type != "NiMaterialProperty") {
-			return unsupportedCurrent("Alpha property fallback requires retained CURRENT owner binding")
-		}
-		if b.controllerKind == "NiMaterialColorController" && (b.material < 0 || p.Mesh.rig.geometry.Walk.Records[b.material].Type != "NiMaterialProperty") {
-			return unsupportedCurrent("MaterialColor property fallback requires retained CURRENT owner binding")
+		if err := b.validatePlayback(p.Mesh); err != nil {
+			return err
 		}
 		n, ok := p.nodes[b.node]
 		if !ok {
@@ -597,17 +620,8 @@ func (p *Playback) sampleNodes(seconds float64, locals map[int]PoseNode) error {
 			if !valid {
 				continue
 			}
-			if b.controllerKind == "NiFloatExtraDataController" {
-				if p.extraFloats == nil {
-					p.extraFloats = make(map[extraFloatKey]float32)
-				}
-				p.extraFloats[extraFloatKey{b.node, b.controllerID}] = val
-			} else if b.uv != nil {
-				if e := b.uv.apply(p.Mesh, val); e != nil {
-					return e
-				}
-			} else if prop := p.Mesh.materials[b.material]; prop != nil {
-				prop.Alpha = val
+			if err := p.applyScalar(&b, val); err != nil {
+				return err
 			}
 		}
 	}
@@ -631,20 +645,34 @@ func (p *Playback) sampleNodes(seconds float64, locals map[int]PoseNode) error {
 }
 
 func (b *trackBinding) sampleNode(n *PoseNode, t float32) (bool, error) {
-	if b.boolSource != nil && b.boolSource.timeline {
-		return false, unsupportedCurrent("BoolTimeline requires its retained CURRENT input history")
+	if b.hide == nil && b.visibilityKeys == nil && b.boolSource == nil {
+		return false, b.applyTransform(n, t, channel)
 	}
-	visibility := b.hide != nil || b.visibilityKeys != nil
-	if b.hide != nil {
-		n.Hidden = *b.hide
-	} else if b.visibilityKeys != nil {
-
-		cursor := 0
-		value, err := sourceBoolKey(b.visibilityKeys.Keys, t, &cursor)
-		if err != nil {
-			return false, err
-		}
+	value, visibility, err := b.sampleVisibility(t)
+	if err != nil {
+		return false, err
+	}
+	if visibility {
 		n.Hidden = value == 0
 	}
 	return visibility, b.applyTransform(n, t, channel)
+}
+
+func (b *trackBinding) sampleVisibility(t float32) (byte, bool, error) {
+	if b.boolSource != nil && b.boolSource.timeline {
+		return 0, false, unsupportedCurrent("BoolTimeline requires its retained CURRENT input history")
+	}
+	if b.hide != nil {
+		if *b.hide {
+			return 0, true, nil
+		}
+		return 1, true, nil
+	}
+	if b.visibilityKeys == nil {
+		return 0, false, nil
+	}
+
+	cursor := 0
+	value, err := sourceBoolKey(b.visibilityKeys.Keys, t, &cursor)
+	return value, err == nil, err
 }
