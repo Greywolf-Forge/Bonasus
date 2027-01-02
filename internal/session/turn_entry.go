@@ -63,7 +63,10 @@ func prepareTurn(p gamecore.Provider, h *services) (r TurnEntry, e error) {
 		if e = Check(p); e != nil {
 			return r, e
 		}
-		if phase == C.X5_T_SELECTION && h.plots.live {
+		if phase != C.X5_T_SELECTION {
+			continue
+		}
+		if h.plots.live {
 			if h.mapProfile != nil && h.showYields != h.mapProfile.Yields {
 				if e = h.toggleYieldVisibility(p); e != nil {
 					return r, e
@@ -73,6 +76,10 @@ func prepareTurn(p gamecore.Provider, h *services) (r TurnEntry, e error) {
 			if e = h.updateYieldSymbols(p); e != nil {
 				return r, e
 			}
+		}
+
+		if e = h.closeForms(p); e != nil {
+			return r, e
 		}
 	}
 	r = TurnEntry{ActivePlayer: int(v.active), Turn: int(v.turn), Elapsed: int(v.elapsed), Slice: int(v.slice), ActiveTurns: int(v.active_turns), ClockMillis: uint32(v.millis), GraphicsInitialized: v.graphics != 0}

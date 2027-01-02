@@ -285,6 +285,10 @@ func (b *currentSkinPartitionBuild) build(data *CurrentGeometryData, skin *curre
 	if err := b.transpose(int(data.value.VertexCount), skin); err != nil {
 		return false, err
 	}
+	return b.buildTransposed(data, skin, maxBones, maxWeights, boneIndices)
+}
+
+func (b *currentSkinPartitionBuild) buildTransposed(data *CurrentGeometryData, skin *currentSkinData, maxBones, maxWeights uint8, boneIndices bool) (bool, error) {
 	b.triangleReduction = newCurrentPartitionTriangleReduction()
 	var err error
 	b.sorted, b.inverse, err = currentPartitionVertexMaps(data)

@@ -1,6 +1,7 @@
 package gfc
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 )
@@ -38,25 +39,33 @@ func (f *Frame) addedScreen(previous *Frame) *Screen {
 	if next == nil || !next.Active || next.Focus != "" || next.Minimap.surface != nil || next.Ship != nil {
 		return nil
 	}
-	for handle, old := range previous.screens {
+	for _, old := range previous.screens {
 
-		if handle >= id || old == nil || old.Active && old.Focus != "" {
+		if old == nil || compareScreenRoots(old, next) >= 0 || old.Active && old.Focus != "" {
 			return nil
 		}
 	}
 	return next
 }
 
+func compareScreenRoots(a, b *Screen) int {
+	if a.mainSlot != b.mainSlot {
+		if a.mainSlot {
+			return -1
+		}
+		return 1
+	}
+	if d := cmp.Compare(a.Group, b.Group); d != 0 {
+		return d
+	}
+	return cmp.Compare(a.handle, b.handle)
+}
+
 func (f *Frame) screenStack() []uint64 {
 	keys := slices.Collect(maps.Keys(f.screens))
-	slices.Sort(keys)
-	for i, handle := range keys {
-		if f.screens[handle].mainSlot {
-			copy(keys[1:i+1], keys[:i])
-			keys[0] = handle
-			break
-		}
-	}
+	slices.SortFunc(keys, func(a, b uint64) int {
+		return compareScreenRoots(f.screens[a], f.screens[b])
+	})
 	return keys
 }
 

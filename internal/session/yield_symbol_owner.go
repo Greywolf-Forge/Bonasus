@@ -439,7 +439,7 @@ func (c yieldSymbolDrawCalls) emit(root int, class, key int32, flag bool) error 
 		return errors.New("yield symbol lost its root, visibility or draw handler")
 	}
 	camera := c.camera.CurrentShaderDrawCamera()
-	return m.tree.WithOrdinaryCull(root, nap.OrdinaryCurrentCullCamera(camera),
+	return m.tree.WithOrdinaryDraw(root, nap.OrdinaryCurrentCullCamera(camera),
 		func(object int, at float32, controllers bool) error {
 			return m.tree.Update(object, nap.CurrentUpdate{Time: at, Controllers: controllers, VisitHidden: true})
 		}, func(pass *nap.CurrentCullPass) error {

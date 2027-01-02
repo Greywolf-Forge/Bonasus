@@ -12,7 +12,7 @@ func (s *CurrentTree) updateCurrentParticleEffects(node *plotCurrentAV, incoming
 	node.lightBinding = currentLightBinding{state: node.geometry.state}
 	node.environment = currentEnvironmentScope{}
 	state := incoming.state
-	if state == nil || len(state.projected) == 0 && state.environment.IsNull() {
+	if state == nil || len(state.projectedLights) == 0 && len(state.projected) == 0 && state.environment.IsNull() && state.fogMap.IsNull() {
 
 		if err := setCurrentGeometryEffectState(node, state); err != nil {
 			return currentLightBinding{}, currentEnvironmentScope{}, err

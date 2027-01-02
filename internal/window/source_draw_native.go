@@ -26,6 +26,16 @@ func (w *Window) sourceStencilState(operation int, state, value uint32) ([3]uint
 	if err := w.check(); err != nil {
 		return zero, err
 	}
+	if operation == sourceStencilWrite && state == 59 {
+		actual, err := w.RendererIdentity()
+		if err != nil {
+			return zero, err
+		}
+		value, err = sourceStencilWriteMask(actual, value)
+		if err != nil {
+			return zero, err
+		}
+	}
 	var words [3]C.uint32_t
 	var accepted, ok C.int
 	var failure C.x5_win_error

@@ -271,16 +271,10 @@ func (w *WorldFlagCurrentOwner) constructActor(a *worldFlagCurrentActor) error {
 	if err != nil {
 		return err
 	}
-
-	base, _, err := tool.BasePath()
+	a.bodyFile, err = WorldFlagModel(tool)
 	if err != nil {
 		return err
 	}
-	model, _, err := tool.ModelName()
-	if err != nil {
-		return err
-	}
-	a.bodyFile = flagCString(base) + flagCString(model)
 	w.phase = a.role + "world flag: acquire body " + a.bodyFile
 	a.body, err = w.assets.AcquirePlayerModel(a.bodyFile, 0x24, nil)
 	if err != nil {
@@ -719,4 +713,17 @@ func (w *WorldFlagCurrentOwner) CapturePreparedRenderPacket(camera WorldFrame) (
 		return nil
 	})
 	return packet, nil
+}
+
+func WorldFlagModel(tool nap.CurrentKFMReference) (string, error) {
+
+	base, _, err := tool.BasePath()
+	if err != nil {
+		return "", err
+	}
+	model, _, err := tool.ModelName()
+	if err != nil {
+		return "", err
+	}
+	return flagCString(base) + flagCString(model), nil
 }

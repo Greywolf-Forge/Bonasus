@@ -252,7 +252,7 @@ func (s *CurrentTree) instanceDraw(view CurrentView, profile *SkinCPUProjection,
 			}
 			n := s.nodes[item.Object]
 			if n.shape == nil || n.currentDrawImport() != origin || drawObject >= 0 && item.Object != drawObject {
-				return nil, unsupportedCurrent("executed draw output has no qualified Geometry pose receiver at ordinal%d", projection.first+index)
+				return nil, missingGeometryPose(n, projection.first+index)
 			}
 			shape := n.currentShape()
 			shape.Object = uint32(item.Object)
@@ -445,6 +445,25 @@ func (p *Pose) CurrentDrawTransform(object uint32) ([12]float64, error) {
 	return out, nil
 }
 
+func unboundGeometryData(r *NIFRecordRange) bool {
+	if r == nil || (r.Type != "NiTriShape" && r.Type != "NiTriStrips") {
+		return false
+	}
+	for _, ref := range r.References {
+		if ref.Role == "geometry-data" {
+			return ref.Value == -1
+		}
+	}
+	return false
+}
+
+func missingGeometryPose(n *plotCurrentAV, ordinal int) error {
+	if n.shape == nil && n.geometry != nil && n.geometry.data == nil && unboundGeometryData(n.record) {
+		return unsupportedCurrent("DRAW ordinal %d reached #%d %s %q with a NULL geometry-data link", ordinal, n.record.Index, n.record.Type, n.record.Name)
+	}
+	return unsupportedCurrent("executed draw output has no qualified Geometry pose receiver at ordinal%d", ordinal)
+}
+
 func (s *CurrentTree) CullShapeMetadata(view CurrentView, span CurrentCullProjection, eye NIFVec3, basis NIFMatrix3Raw) (RestShape, error) {
 	if span.Len() != 1 {
 		return RestShape{}, unsupportedCurrent("structural read requires exactly one executed Geometry")
@@ -462,7 +481,7 @@ func (s *CurrentTree) CullShapeMetadata(view CurrentView, span CurrentCullProjec
 	origin := s.imports[view.Import]
 	n := s.nodes[item.Object]
 	if n.shape == nil || n.currentDrawImport() != origin {
-		return RestShape{}, unsupportedCurrent("executed draw output has no qualified Geometry pose receiver at ordinal%d", span.first)
+		return RestShape{}, missingGeometryPose(n, span.first)
 	}
 
 	rows := [1]RestShape{n.currentShape()}

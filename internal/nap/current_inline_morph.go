@@ -259,7 +259,7 @@ func (i *CurrentImport) deformMorphControl(control *currentInlineMorph, at float
 				return nil
 			})
 		}}
-	_, err := control.state.deform(sink, at, func(slot uint16, at float32) (float32, bool, error) {
+	applied, err := control.state.deform(sink, at, func(slot uint16, at float32) (float32, bool, error) {
 		input := control.state.inputs[slot]
 		switch value := input.(type) {
 		case nil:
@@ -275,6 +275,9 @@ func (i *CurrentImport) deformMorphControl(control *currentInlineMorph, at float
 			return 0, false, unsupportedCurrent("Morph physical scalar input has no qualified operator")
 		}
 	})
+	if applied && err == nil {
+		target.morphApplied = true
+	}
 	return err
 }
 

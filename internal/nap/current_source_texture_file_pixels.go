@@ -47,12 +47,14 @@ func (a *CurrentAssets) loadSourceTexturePixels(key string, saved *string) (*Cur
 		return nil, err
 	}
 	extension := strings.ToLower(parts.extension)
-	if extension == "" && parts.base != "" {
-		return nil, nil
-	}
 
-	if extension != ".dds" && extension != ".bmp" && extension != ".tga" && extension != ".targa" && extension != ".nif" {
-		return nil, unsupportedCurrent("source image reader selection is qualified only for DDS, BMP, TGA (.tga/.targa) and NIF files: %q", key)
+	sgi := false
+	switch extension {
+	case ".dds", ".bmp", ".tga", ".targa", ".nif":
+	case ".sgi", ".rgb", ".rgba", ".int", ".inta":
+		sgi = true
+	default:
+		return nil, nil
 	}
 	reader, source, err := a.issuer.openSourceFileAt(a.catalog, key, saved)
 	if err != nil {
@@ -60,6 +62,9 @@ func (a *CurrentAssets) loadSourceTexturePixels(key string, saved *string) (*Cur
 			return nil, nil
 		}
 		return nil, err
+	}
+	if sgi {
+		return nil, errors.Join(unsupportedCurrent("opened SGI image needs its pixel decoder: %q", key), reader.Close())
 	}
 	if extension == ".nif" {
 		pixels, err := a.readSourceTextureNIF(reader, source.Size)
@@ -70,11 +75,9 @@ func (a *CurrentAssets) loadSourceTexturePixels(key string, saved *string) (*Cur
 	}
 	var value NIFPixelData
 	var palette [][4]byte
-	var data []byte
-	var header DDSHeader
 	var readErr error
 	if extension == ".dds" {
-		data, header, readErr = readDDS2D(reader, source.Size, true)
+		value, readErr = a.readFileDDS(reader, source.Size, key)
 	} else {
 		value, palette, readErr = readCurrentSourceImage(reader, source.Size, extension)
 	}
@@ -84,12 +87,6 @@ func (a *CurrentAssets) loadSourceTexturePixels(key string, saved *string) (*Cur
 	}
 	if err := errors.Join(readErr, closeErr); err != nil {
 		return nil, fmt.Errorf("read CURRENT source texture %s: %w", key, err)
-	}
-	if extension == ".dds" {
-		value, err = currentSourceDDSValue(header, data)
-		if err != nil {
-			return nil, err
-		}
 	}
 	return newCurrentFilePixels(a, value, palette)
 }
@@ -185,7 +182,11 @@ func currentSourceDDSValue(h DDSHeader, file []byte) (NIFPixelData, error) {
 		offset += ((uint64(w) + 3) / 4) * ((uint64(height) + 3) / 4) * blockBytes
 		w, height = max(1, w/2), max(1, height/2)
 	}
-	if offset != uint64(len(payload)) {
+	if h.Caps2 == 0xfe00 {
+		value.Faces = 6
+		value.BytesPerFace = uint32(offset)
+	}
+	if offset*uint64(value.Faces) != uint64(len(payload)) {
 		return NIFPixelData{}, unsupportedCurrent("CURRENT DDS mip offsets differ from the validated source payload")
 	}
 	return value, nil

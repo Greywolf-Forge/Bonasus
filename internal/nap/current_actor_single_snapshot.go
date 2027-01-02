@@ -9,7 +9,7 @@ func (a *currentControllerBank) sampleSnapshotManagedSingle(id int32, producer *
 	}
 	c := producer.physical
 	kind := c.life.kind
-	if !c.life.snapshot || c.life.references != 0 || c.life.terminal || !c.loaded || !c.linked ||
+	if !c.life.snapshot || c.life.references != 0 || c.life.terminal || !c.singleReady() ||
 		c.state == nil || c.clock.Flags&0x20 == 0 ||
 		(kind != "NiTransformController" && kind != "NiVisController" && kind != "NiAlphaController") ||
 		a.controllerKind(id) != kind {

@@ -18,8 +18,28 @@ type ChoiceSetting struct {
 	Selected      int
 	Enabled       bool
 	DisabledItems []bool
+	Refresh       func() (selected int, disabled []bool)
 
 	Switch func(int) bool
+}
+
+func (p *ChoiceSetting) refresh(s *scene, node nodeRef, combo *tabComboFace) error {
+	selected, disabled := p.Refresh()
+	if selected < 0 || selected >= len(p.Values) || len(disabled) != len(p.Values) || disabled[selected] {
+		return fmt.Errorf("invalid refreshed selection for %s", p.Title)
+	}
+	for i, off := range disabled {
+		if off != (len(p.DisabledItems) != 0 && p.DisabledItems[i]) {
+			s.set(node, "set_item_disabled", i, off)
+		}
+	}
+	p.DisabledItems = disabled
+	if selected != p.Selected {
+		p.Selected = selected
+		s.set(node, "select", selected)
+		combo.presentCaption(s, int32(selected))
+	}
+	return s.err
 }
 
 type ChoiceChecks struct {

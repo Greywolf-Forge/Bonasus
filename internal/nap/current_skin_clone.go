@@ -10,7 +10,8 @@ func nativeCurrentSkin(source *currentSkinState, sourceTree *CurrentTree, target
 	if source.current != nil && (source.current.snapshot || source.current.terminal) {
 		return nil, false, unsupportedCurrent("native Skin copy requires a live physical source")
 	}
-	if source.data == nil || len(source.bones) != len(source.data.value.Bones) {
+	links, ok := source.dataBoneLinks()
+	if !ok {
 		return nil, false, unsupportedCurrent("native Skin requires matched Data and raw bone slots")
 	}
 	remap := func(ref currentSkinAVRef) (currentSkinAVRef, bool, error) {
@@ -36,8 +37,8 @@ func nativeCurrentSkin(source *currentSkinState, sourceTree *CurrentTree, target
 	if err != nil {
 		return nil, false, err
 	}
-	bones := make([]currentSkinAVRef, len(source.bones))
-	for index, ref := range source.bones {
+	bones := make([]currentSkinAVRef, len(links))
+	for index, ref := range links {
 		var mapped bool
 		bones[index], mapped, err = remap(ref)
 		if err != nil {

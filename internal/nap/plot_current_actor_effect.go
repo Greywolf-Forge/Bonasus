@@ -39,7 +39,7 @@ func (p *CurrentPlotExecution) WithActorEffectWorld(
 	body, head := actor.physicalBody.node, &actor.events[0]
 	callbacks := actor.effects.Callbacks
 
-	object, err := tree.FindNamedAV(actor.body, target)
+	object, err := tree.FindEffectTargetAV(actor.body, target)
 	if err != nil || object < 0 {
 		return false, err
 	}
@@ -61,7 +61,7 @@ func (p *CurrentPlotExecution) WithActorEffectWorld(
 			tree.nodes[object] != node || !currentPlotEffectAV(node) {
 			return unsupportedCurrent("Plot EFFECT continuation changed its Actor, head or target allocation")
 		}
-		reached, err := tree.FindNamedAV(actor.body, target)
+		reached, err := tree.FindEffectTargetAV(actor.body, target)
 		if err != nil {
 			return err
 		}

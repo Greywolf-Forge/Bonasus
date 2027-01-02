@@ -4,12 +4,12 @@
 
 [English](#english) · [Polski](#polski) · [Mods / Mody](#mods--mody) · [GameCores](https://github.com/Greywolf-Forge/Bonasus-Gamecores)
 
-| Bonasus 0.1.5-alpha | Download / Pobierz | Run / Uruchom |
+| Bonasus 0.1.6-alpha | Download / Pobierz | Run / Uruchom |
 | --- | --- | --- |
-| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/Bonasus-0.1.5-alpha-linux-x64.tar.gz) | `Bonasus` |
-| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/Bonasus-0.1.5-alpha-windows-x64.zip) | `Bonasus.exe` |
+| **Linux x64** | [Linux · tar.gz](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.6-alpha/Bonasus-0.1.6-alpha-linux-x64.tar.gz) | `Bonasus` |
+| **Windows x64** · experimental / eksperymentalna | [Windows · zip](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.6-alpha/Bonasus-0.1.6-alpha-windows-x64.zip) | `Bonasus.exe` |
 
-[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.5-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.5-alpha/SHA256SUMS)
+[Release notes / Lista zmian](https://github.com/Greywolf-Forge/Bonasus/releases/tag/v0.1.6-alpha) · [SHA256SUMS](https://github.com/Greywolf-Forge/Bonasus/releases/download/v0.1.6-alpha/SHA256SUMS)
 
 ## English
 

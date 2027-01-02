@@ -52,6 +52,7 @@ type residentGeometry struct {
 	native           *C.x5_unit_mesh_data
 	ready            atomic.Bool
 	vertices, uvSets int
+	flatTopology     bool
 
 	contourData       *nap.CurrentGeometryData
 	contourBorrow     nap.CurrentGeometryDataDrawBorrow
@@ -138,22 +139,40 @@ func (p *GeometryResidency) QueueGeometry(data *nap.CurrentGeometryData) (nap.Ge
 	if r := p.resources[data]; r != nil {
 		return r, !r.GeometryReady(), nil
 	}
-	native, vertices, uvSets, err := p.queueGeometryValue(data.Value())
+	native, vertices, uvSets, err := p.queueGeometryValue(data.Value(), data.FlatTopology())
 	if err != nil {
 		return nil, false, err
 	}
 	r := &residentGeometry{pool: p, native: native, vertices: vertices, uvSets: uvSets}
+	r.flatTopology = data.FlatTopology()
 	p.resources[data] = r
 	p.pending = append(p.pending, r)
 	p.uploads++
 	return r, true, nil
 }
 
-func (p *GeometryResidency) queueGeometryValue(d nap.NIFTriShapeDataRaw) (*C.x5_unit_mesh_data, int, int, error) {
+func (actual RendererIdentity) currentSharedUploadIndices(d nap.NIFTriShapeDataRaw) ([]int32, error) {
+	if _, err := actual.WorldSourceDisplayTypedADD(); err != nil {
+		return nil, err
+	}
+	return currentFlatUploadIndices(d, actual.Backend == RendererCompatibility)
+}
+
+func (p *GeometryResidency) queueGeometryValue(d nap.NIFTriShapeDataRaw, flat bool) (*C.x5_unit_mesh_data, int, int, error) {
 	if d.AdditionalGeometryData != -1 {
 		return nil, 0, 0, &nap.UnsupportedCurrent{Operation: "cold renderer additional geometry streams require their typed layout"}
 	}
-	indices, err := currentStaticUploadIndices(d)
+	var indices []int32
+	var err error
+	if flat {
+		actual, errIdentity := p.w.RendererIdentity()
+		if errIdentity != nil {
+			return nil, 0, 0, errIdentity
+		}
+		indices, err = actual.currentSharedUploadIndices(d)
+	} else {
+		indices, err = currentStaticUploadIndices(d)
+	}
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -211,7 +230,7 @@ func (p *GeometryResidency) prepareRigidRawMesh(d nap.NIFTriShapeDataRaw, declar
 	if err := p.check(); err != nil {
 		return nil, err
 	}
-	native, vertices, uvSets, err := p.queueGeometryValue(d)
+	native, vertices, uvSets, err := p.queueGeometryValue(d, false)
 	if err != nil {
 		return nil, err
 	}
@@ -363,6 +382,46 @@ func (part *spatialPart) retainedShader(code string) string {
 	return code + "\nvoid vertex(){" + prefix + "}\n"
 }
 
+func rigidMeshBinding(data *nap.CurrentGeometryData) (nap.GeometryResident, *residentSkinCPUStream) {
+	held := data.Resident()
+	if stream, ok := held.(*residentSkinCPUStream); ok && stream != nil {
+		return nil, stream
+	}
+	return held, nil
+}
+
+func needsRigidUpload(data *nap.CurrentGeometryData) bool {
+	held, _ := rigidMeshBinding(data)
+	return held == nil
+}
+
+func (w *Window) rigidDrawStreams(shape *nap.RestShape) error {
+	data := shape.CurrentGeometryData()
+	held, stream := rigidMeshBinding(data)
+	if stream != nil {
+		if err := stream.check(); err != nil {
+			return err
+		}
+		borrow, err := data.DrawBorrow()
+		if err != nil {
+			return err
+		}
+		actual, err := borrow.RendererData()
+		if err != nil {
+			return err
+		}
+		if stream.pool.w != w || !borrow.SameOwner(stream.borrow) || actual != stream ||
+			stream.target != nil || stream.writing != nil || shape.Bones != 0 {
+			return errors.New("rigid draw lost its shared Type2 geometry descriptor")
+		}
+	}
+	if held == nil {
+		shape.Data = data.Value()
+	}
+	shape.Positions, shape.Normals = shape.Data.Vertices, shape.Data.Normals
+	return nil
+}
+
 func (w *Window) prepareResidentSpatial(sh *nap.RestShape, part *spatialPart, slot int) error {
 	if part.fixed != nil && part.fixed.detached {
 		return nil
@@ -388,11 +447,15 @@ func (w *Window) prepareResidentSpatial(sh *nap.RestShape, part *spatialPart, sl
 			return errors.New("contour Type1 binding changed its physical Data allocation")
 		}
 	} else {
-		if d == nil || d.Resident() == nil {
+		if d == nil {
+			return nil
+		}
+		held, _ := rigidMeshBinding(d)
+		if held == nil {
 			return nil
 		}
 		var ok bool
-		r, ok = d.Resident().(*residentGeometry)
+		r, ok = held.(*residentGeometry)
 		if !ok {
 			return errors.New("draw requires its completed resident geometry owner")
 		}

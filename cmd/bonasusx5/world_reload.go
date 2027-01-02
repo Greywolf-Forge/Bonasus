@@ -16,7 +16,6 @@ import (
 	"bonasusx5/internal/platform"
 	"bonasusx5/internal/playwatch"
 	"bonasusx5/internal/save"
-	"bonasusx5/internal/xmlhost"
 )
 
 const snapshotFDEnv = "BONASUSX5_LOAD_SNAPSHOT_FD"
@@ -47,8 +46,12 @@ func (o playLoader) prepare(path string) (*verifiedWorld, error) {
 }
 
 func (o playLoader) prepareProfile(ctx context.Context, path string) (*verifiedWorld, error) {
+	return o.prepareSelection(ctx, path, nil)
+}
+
+func (o playLoader) prepareSelection(ctx context.Context, path string, listed *campaignSave) (*verifiedWorld, error) {
 	defer playwatch.File.Enter(playwatch.ReadSave).Leave()
-	raw, info, e := snapshotSave(path, o.fileBudget)
+	raw, info, e := o.selectedSnapshot(path, listed)
 	if e != nil {
 		return nil, e
 	}
@@ -62,6 +65,9 @@ func (o playLoader) prepareProfile(ctx context.Context, path string) (*verifiedW
 	mod, e := savedProfile(header)
 	if e != nil {
 		return nil, e
+	}
+	if listed != nil && !strings.EqualFold(mod, listed.mod) {
+		return nil, errors.New("save no longer belongs to the selected campaign")
 	}
 	temp, e := platform.Temporary("bonasusx5-load")
 	if e != nil {
@@ -105,14 +111,6 @@ func (o playLoader) checkArguments(mod string) []string {
 		})
 	}
 	return args
-}
-
-func savedProfile(header save.Header) (string, error) {
-	name, e := xmlhost.CommonACP.Decode(header.RequiredMod)
-	if e != nil {
-		return "", e
-	}
-	return save.ModName(name)
 }
 
 func (s *menuStart) readSave(path string, budget int64) ([]byte, os.FileInfo, error) {

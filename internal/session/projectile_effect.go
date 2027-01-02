@@ -10,6 +10,11 @@ import (
 	"bonasusx5/internal/presentation"
 )
 
+const (
+	ProjectileFlightPath int32 = 1
+	ProjectileImpactPath int32 = 0xB
+)
+
 type projectileEffect struct {
 	target, base                        [3]float32
 	speed, duration, tail, arc, heading float32
@@ -62,7 +67,7 @@ func (e *ordinaryEffectInstance) initializeProjectile(c projectileInitialization
 		return err
 	}
 	p.duration = projectileDuration(local.Translation, p.target, p.speed)
-	if err := e.model.animation.start(1); err != nil {
+	if err := e.model.animation.start(ProjectileFlightPath); err != nil {
 		return err
 	}
 	p.initialized = true
@@ -171,7 +176,7 @@ func projectileNodeWorld(ref nap.CurrentAVReference) (lsystem.DefinitionTransfor
 func (e *ordinaryEffectInstance) followProjectile() error {
 	p, model := e.projectile, e.model
 	if !p.impacted {
-		if err := model.animation.start(0xB); err != nil {
+		if err := model.animation.start(ProjectileImpactPath); err != nil {
 			return err
 		}
 		p.impacted = true

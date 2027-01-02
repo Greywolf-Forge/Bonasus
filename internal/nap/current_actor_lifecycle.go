@@ -25,6 +25,10 @@ type currentSequenceBinding struct {
 	slot               uint8
 	unbound            bool
 	controllerRetained bool
+	zeroFilledID       bool
+	caseTransform      bool
+	caseAlpha          bool
+	miss               currentBindingMiss
 }
 type currentSequenceAttachment struct {
 	controller, target int

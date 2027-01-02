@@ -3,6 +3,7 @@ package nap
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"unsafe"
 )
@@ -17,6 +18,7 @@ type currentPhysicalSequenceBinding struct {
 	done                  bool
 	pendingSingleBlend    *currentBlend
 	createdMulti          bool
+	extendedSelective     bool
 	attachedGeneric       bool
 	multiStage            uint8
 }
@@ -108,6 +110,11 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 	if len(s.bindings) != len(p.blocks) {
 		return errors.New("physical Sequence execution view lost its controlled-block order")
 	}
+	if !freshClip {
+		for j := range s.bindings {
+			s.bindings[j].miss = bindUnobserved
+		}
+	}
 	master := m.origin.tree.nodes[m.master]
 	if master.origin != m.origin || master.replaced || master.effectLifetime == nil || master.effectLifetime.terminal {
 		return unsupportedCurrent("physical Sequence master is not its live CURRENT body")
@@ -175,6 +182,14 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 			if err != nil {
 				return err
 			}
+			originalMiss := node == nil
+			if originalMiss && m.origin.extensionReport != nil && m.actor != nil && m.actor.selectStores == nil &&
+				p.blocks[j].input.value.interpolator != nil && p.blocks[j].controller.value.isNull() && multi.record >= 0 {
+				node, object, err = m.caseTransform(p, j, multi, name, descriptorString)
+				if err != nil {
+					return err
+				}
+			}
 			if node == nil {
 				continue
 			}
@@ -197,30 +212,20 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 				}
 			}
 			if slot < 0 {
+				s.bindings[j].miss = bindTransformCapacity
 				continue
 			}
-			multi.multi.targets[slot] = node
-			producer.targets[slot].object = object
-			if err := m.detachPhysicalTransform(node, frame); err != nil {
+			if err := m.bindPhysicalTransform(s, j, node, object, slot, multi, producer, frame); err != nil {
 				return err
 			}
-			block := &p.blocks[j]
-			if err := block.controller.Set(currentSourceRootReference{controller: multi}); err != nil {
-				return err
+			if originalMiss {
+				s.bindings[j].caseTransform = true
+				m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q transform %q matched existing Multi target #%d %q by case", m.origin.rig.sourcePath, currentPaletteCStringObservation(name), node.source, node.record.Name))
 			}
-			block.blend = multi.multi.blends[slot]
-			block.blend.flags |= 1
-			m.actor.recordSelectBlend(block.blend)
-			track := s.bindings[j].source
-			if track == nil {
-				return errors.New("physical Sequence lost stable descriptor metadata")
-			}
-			s.bindings[j] = currentSequenceBinding{controller: producer.source, target: slot, producer: producer,
-				track: track, source: track, slot: block.blendIndex}
-			producer.targets[slot].track = track
 			if freshClip {
 
 				text := currentPaletteCStringObservation(name)
+				track := s.bindings[j].source
 				s.clip.blockNames[j][0], s.clip.blockNames[j][2] = text, kind
 				track.targetName, track.controllerKind = text, kind
 			}
@@ -230,6 +235,7 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 		}
 	}
 
+	var checkedIDs, zeroFilledIDs, checkedVis, completeVis bool
 	for j := range p.blocks {
 		block := &p.blocks[j]
 		track := s.bindings[j].source
@@ -320,6 +326,9 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 		}
 
 		if !aimBound {
+			if block.blend == nil {
+				s.bindings[j].miss = bindMissingAim
+			}
 			continue
 		}
 		if block.blend != nil {
@@ -341,11 +350,45 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 		if err != nil {
 			return err
 		}
+		if node == nil && m.origin.extensionReport != nil && m.actor != nil && m.actor.selectStores == nil &&
+			multi != nil && multi.multi.count < math.MaxUint16 && block.controller.value.isNull() &&
+			block.input.value.interpolator != nil && block.input.value.interpolator.lookAt == nil {
+			object, err = m.weightedCaseTransform(p, j, descriptorString)
+			if err != nil {
+				return err
+			}
+			if object >= 0 {
+				node = m.origin.tree.nodes[object]
+				if err = m.extendPhysicalTransform(s, j, node, object, multi, frame); err != nil {
+					return err
+				}
+				s.bindings[j].caseTransform = true
+				text := currentPaletteCStringObservation(name)
+				if freshClip {
+					s.clip.blockNames[j][0], s.clip.blockNames[j][2] = text, "NiTransformController"
+					track.targetName, track.controllerKind = text, "NiTransformController"
+				}
+				m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q transform %q matched weighted bone #%d %q by case", m.origin.rig.sourcePath, text, node.source, node.record.Name))
+				continue
+			}
+		}
+		caseAlpha := false
+		if node == nil && m.origin.extensionReport != nil && m.actor != nil && m.actor.selectStores == nil {
+			object, err = m.caseAlphaTarget(p, j, descriptorString)
+			if err != nil {
+				return err
+			}
+			if object >= 0 {
+				node = m.origin.tree.nodes[object]
+				caseAlpha = true
+			}
+		}
 		if node == nil {
 			s.bindings[j].unbound = true
+			s.bindings[j].miss = bindMissingTarget
 			continue
 		}
-		if node.origin != m.origin || node.replaced {
+		if node.replaced || node.origin != m.origin && !m.attachedSequenceTarget(node, object) {
 			return unsupportedCurrent("physical Sequence generic target crossed its palette")
 		}
 		var names [5]string
@@ -403,7 +446,40 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 				return err
 			}
 		}
-		matched := false
+		allowKFSingle := func() (bool, error) {
+			receiver := names
+			if caseAlpha {
+				receiver[0] = node.record.Name
+			}
+			if idPresent || m.origin.extensionReport == nil || m.actor == nil || m.actor.selectStores != nil ||
+				node.origin != m.origin || p.descriptors[j].offsets[4] != 0xffff ||
+				!m.canConstructSingle(node, selectedProperty, receiver, block.input.value) {
+				return false, nil
+			}
+			if names[2] != "NiVisController" {
+				return true, nil
+			}
+			if !checkedVis {
+				var err error
+				completeVis, err = m.completeVisibilityInputs(p, descriptorString)
+				if err != nil {
+					return false, err
+				}
+				checkedVis = true
+			}
+			return completeVis, nil
+		}
+		bindSingle := func(c *currentTimeController) error {
+			if err := m.bindPhysicalSingle(s, j, c, object, frame, descriptorString); err != nil {
+				return err
+			}
+			if caseAlpha {
+				s.bindings[j].caseAlpha = true
+				m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q alpha %q matched private material on #%d %q by case", m.origin.rig.sourcePath, names[0], node.source, node.record.Name))
+			}
+			return nil
+		}
+		matched, foundType := false, false
 		for c := head; c != nil; c = c.next {
 			if c.life.terminal {
 				return unsupportedCurrent("physical Sequence generic chain is terminal")
@@ -411,6 +487,19 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 			if c.life.kind != names[2] {
 				continue
 			}
+			if c.kfSingle {
+				if !block.controller.value.isNull() && block.controller.value.controller != c {
+					continue
+				}
+				ok, err := allowKFSingle()
+				if err != nil {
+					return err
+				}
+				if !ok {
+					continue
+				}
+			}
+			foundType = true
 			descriptorMatch := !idPresent
 			if c.life.kind == "NiTextureTransformController" {
 
@@ -462,7 +551,7 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 				} else if c.morph != nil {
 					err = m.bindPhysicalMorph(s, j, c, object, frame, descriptorString)
 				} else {
-					err = m.bindPhysicalSingle(s, j, c, object, frame, descriptorString)
+					err = bindSingle(c)
 				}
 				if err != nil {
 					return err
@@ -494,7 +583,7 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 			}
 			m.candidates[currentKFControllerIdentity{file: s.wire.file, record: int32(c.record)}] = id
 			frame.attachedGeneric = true
-			if err := m.bindPhysicalSingle(s, j, c, object, frame, descriptorString); err != nil {
+			if err := bindSingle(c); err != nil {
 				return err
 			}
 			continue
@@ -515,12 +604,73 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 			continue
 		}
 		if !block.controller.value.isNull() {
+			if candidate != nil {
+				return unsupportedCurrent("physical Sequence block %d retained %s #%d for %q/%q (%s) requires SetTarget", j, candidate.life.kind, candidate.record, names[0], names[1], names[2])
+			}
 			return unsupportedCurrent("physical Sequence requires its actual retained candidate SetTarget")
+		}
+		var construct bool
+		if !foundType && (names[2] == "NiVisController" || names[2] == "NiAlphaController") {
+			construct, err = allowKFSingle()
+			if err != nil {
+				return err
+			}
+		}
+		if construct {
+			c, err := m.constructSequenceSingle(node, selectedProperty, names[2], frame)
+			if err != nil {
+				return err
+			}
+			if err := bindSingle(c); err != nil {
+				return err
+			}
+			m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q constructed missing %s for %q on record #%d from its KF input", m.origin.rig.sourcePath, names[2], names[0], m.created[s.bindings[j].controller].owner))
+			continue
+		}
+		if foundType && idPresent && names[3] != "" && m.origin.extensionReport != nil &&
+			m.actor != nil && m.actor.selectStores == nil && node.origin == m.origin &&
+			p.descriptors[j].offsets[3] == 0 && p.descriptors[j].offsets[4] == 0 {
+			if !checkedIDs {
+				zeroFilledIDs, err = p.zeroFilledIdentifiers(descriptorString)
+				if err != nil {
+					return err
+				}
+				checkedIDs = true
+			}
+			if zeroFilledIDs {
+				if c := zeroIDSingle(head, names[2], node, selectedProperty, block.input.value); c != nil {
+					if err := m.bindPhysicalSingle(s, j, c, object, frame, descriptorString); err != nil {
+						return err
+					}
+					s.bindings[j].zeroFilledID = true
+					m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q %q bound %s #%d with zero-filled identifiers pointing at %q", m.origin.rig.sourcePath, names[0], names[2], c.record, names[3]))
+					continue
+				}
+			}
+		}
+
+		if s.bindings[j].miss == bindTransformCapacity && m.origin.extensionReport != nil &&
+			m.actor != nil && m.actor.selectStores == nil && !foundType && !selectedProperty.present() &&
+			block.input.value.interpolator != nil && multi.multi.count < math.MaxUint16 {
+			if err := m.extendPhysicalTransform(s, j, node, object, multi, frame); err != nil {
+				return err
+			}
+			continue
 		}
 		s.bindings[j].controller, s.bindings[j].target = -1, -1
 		s.bindings[j].producer, s.bindings[j].unbound = nil, true
+		if s.bindings[j].miss == bindUnobserved {
+			switch {
+			case foundType:
+				s.bindings[j].miss = bindControllerID
+			case names[1] != "" && !selectedProperty.present():
+				s.bindings[j].miss = bindMissingProperty
+			default:
+				s.bindings[j].miss = bindMissingController
+			}
+		}
 	}
-	if frame.createdMulti || frame.attachedGeneric {
+	if frame.createdMulti || frame.attachedGeneric || frame.extendedSelective {
 
 		if err := m.recalculateSelectiveStores(m.master, true); err != nil {
 			return err
@@ -532,6 +682,116 @@ func (m *currentActorManager) bindPhysicalSequenceBody(s *currentActorSequence, 
 	}
 	frame.phase, frame.done = 2, true
 	return nil
+}
+
+func (m *currentActorManager) bindPhysicalTransform(s *currentActorSequence, j int, node *plotCurrentAV, object, slot int, multi *currentTimeController, producer *currentManagedController, frame *currentPhysicalSequenceBinding) error {
+	multi.multi.targets[slot] = node
+	producer.targets[slot].object = object
+	if err := m.detachPhysicalTransform(node, frame); err != nil {
+		return err
+	}
+	block := &s.physical.blocks[j]
+	if err := block.controller.Set(currentSourceRootReference{controller: multi}); err != nil {
+		return err
+	}
+	block.blend = multi.multi.blends[slot]
+	block.blend.flags |= 1
+	m.actor.recordSelectBlend(block.blend)
+	track := s.bindings[j].source
+	if track == nil {
+		return errors.New("physical Sequence lost stable descriptor metadata")
+	}
+	s.bindings[j] = currentSequenceBinding{controller: producer.source, target: slot, producer: producer,
+		track: track, source: track, slot: block.blendIndex}
+	producer.targets[slot].track = track
+	return nil
+}
+
+func (m *currentActorManager) extendPhysicalTransform(s *currentActorSequence, j int, node *plotCurrentAV, object int, multi *currentTimeController, frame *currentPhysicalSequenceBinding) error {
+	array := multi.multi
+
+	if array == nil || array.deleting || array.targetsFreed || array.blendsFreed ||
+		multi.target != nil && multi.target.origin != m.origin || node.origin != m.origin ||
+		multi.life.snapshot || multi.life.terminal || multi.life.retired ||
+		len(array.targets) != int(array.count) || len(array.blends) != len(array.targets) {
+		return unsupportedCurrent("cannot extend an invalid physical Multi")
+	}
+	producer, err := m.physicalMultiProducer(multi)
+	if err != nil {
+		return err
+	}
+
+	if node.flags&6 != 6 {
+		frame.extendedSelective = true
+	}
+
+	for slot, target := range array.targets {
+		if target == node {
+			return m.bindPhysicalTransform(s, j, node, object, slot, multi, producer, frame)
+		}
+	}
+	for slot, target := range array.targets {
+		if target == nil {
+			return m.bindPhysicalTransform(s, j, node, object, slot, multi, producer, frame)
+		}
+	}
+	slot := len(array.targets)
+	blend := new(currentBlend)
+	initializeMultiBlend(blend)
+	if err := blend.life.retain(); err != nil {
+		return err
+	}
+	array.targets = append(array.targets, nil)
+	array.blends = append(array.blends, blend)
+	array.count++
+	array.additional++
+	producer.targets = append(producer.targets, currentManagedTarget{object: -1, blend: blend})
+	if err := m.bindPhysicalTransform(s, j, node, object, slot, multi, producer, frame); err != nil {
+		return err
+	}
+	m.origin.extensionReport(fmt.Sprintf("Bonasus extension: %q added transform target #%d %q at Multi slot %d", m.origin.rig.sourcePath, node.source, node.record.Name, slot))
+	return nil
+}
+
+func (m *currentActorManager) attachedSequenceTarget(n *plotCurrentAV, object int) bool {
+	return n != nil && !n.effectSnapshot && m.attachedSequenceObject(n, object)
+}
+
+func (m *currentActorManager) attachedSequenceObject(n *plotCurrentAV, object int) bool {
+	tree, origin := m.origin.tree, n.origin
+	if m.actor == nil || origin == nil || origin.tree != tree || !origin.physicalSource ||
+		origin.actor != nil && origin.actor != m.actor || origin.managed != nil && (origin.managed.actor != m.actor || origin.managed.origin != origin) ||
+		!tree.valid(object) || tree.nodes[object] != n {
+		return false
+	}
+	throughRoot := false
+	for left := len(tree.nodes); left > 0 && tree.valid(object); left-- {
+		node := tree.nodes[object]
+		if node.effectSnapshot != n.effectSnapshot || node.replaced {
+			return false
+		}
+		if !node.effectSnapshot && (node.effectLifetime == nil || node.effectLifetime.terminal || node.effectLifetime.retired) {
+			return false
+		}
+		if object == m.body {
+			return throughRoot
+		}
+		throughRoot = throughRoot || object == origin.root
+		object = node.parent
+	}
+	return false
+}
+
+func (m *currentActorManager) ownsSequenceBank(bank *currentControllerBank) bool {
+	if bank == nil || bank.origin == nil || m == nil {
+		return false
+	}
+	if bank == m.currentControllerBank {
+		return true
+	}
+	origin := bank.origin
+	return origin.managed == bank && bank.actor == m.actor && origin.tree != nil && origin.tree.valid(origin.root) &&
+		m.attachedSequenceObject(origin.tree.nodes[origin.root], origin.root)
 }
 
 func (m *currentActorManager) physicalSequenceTarget(name currentCStringRead) (*plotCurrentAV, int, error) {
@@ -585,9 +845,23 @@ func (b *currentControllerBank) physicalControllerHandle(c *currentTimeControlle
 		return -1, err
 	}
 	if ref.controller != c {
-		return -1, unsupportedCurrent("physical controller record identifies another body occurrence")
+
+		found, owner := b.origin.attachedController(c.record, c)
+		if found == nil || owner < 0 || c.life.terminal || c.life.snapshot || ref.controller.life.kind != c.life.kind {
+			return -1, unsupportedCurrent("physical controller record identifies another body occurrence")
+		}
+		return b.borrowControllerHandle(c, owner)
 	}
 	return c.record, nil
+}
+
+func (b *currentControllerBank) borrowControllerHandle(c *currentTimeController, owner int) (int, error) {
+	id := b.nextControllerID()
+	if id > math.MaxInt32 {
+		return -1, unsupportedCurrent("native controller handle exceeds its signed32-bit namespace")
+	}
+	b.created[id] = currentCreatedController{physical: c, owner: owner, kind: c.life.kind}
+	return id, nil
 }
 
 func (b *currentControllerBank) physicalMultiConstructed(c *currentTimeController) bool {

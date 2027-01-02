@@ -33,7 +33,7 @@ func (e currentGeneratedTexturedTreeEffects) Environment() (*nap.CurrentEffectOb
 }
 
 func (e currentGeneratedTexturedTreeEffects) ProjectedEffects() ([]*nap.CurrentEffectObservation, error) {
-	return e.tree.CurrentProjectedEffectObservations(e.object)
+	return e.tree.CurrentProjectedDrawEffects(e.object)
 }
 
 func (l *Land) appendCurrentGeneratedTextured(pass *currentUnitDrawPass, view presentation.UnitCurrentView, class int32, camera presentation.WorldFrame, shift vec3, plotSize float32) (err error) {

@@ -1,4 +1,4 @@
-Bonasus 0.1.5-alpha  |  Credits and third-party software
+Bonasus 0.1.6-alpha  |  Credits and third-party software
 
 Bonasus is an independent Greywolf Forge project for players who own
 Civilization IV and Beyond the Sword. Game data, mods and GameCore

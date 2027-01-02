@@ -7,7 +7,13 @@ func (s *currentSourceStream) constructRecords(header NIFContainerHeader) (map[i
 	constructed := make(map[int]*plotCurrentAV)
 	constructedSkins := make(map[int]*currentSkinState)
 	step := func(record int, kind string) error {
-		return s.constructRecord(record, kind, constructed, constructedSkins)
+		if err := s.constructRecord(record, kind, constructed, constructedSkins); err != nil {
+			return err
+		}
+		if s.kfSource && !s.records[record].hasFactoryObject() {
+			return unsupportedCurrent("SOURCE KF factory %s has no qualified physical receiver", kind)
+		}
+		return nil
 	}
 	if s.inline {
 		s.inlineFactory = step
@@ -42,7 +48,7 @@ func (s *currentSourceStream) constructRecord(record int, typeName string, const
 	switch typeName {
 	case "NiSkinInstance":
 		constructedSkins[record] = s.records[record].skin
-	case "NiNode", "NiSortAdjustNode", "NiBillboardNode", "NiSwitchNode", "NiLODNode", "NiTriShape", "NiTriStrips", "NiParticleSystem", "NiMeshParticleSystem", "NiParticles", "NiAutoNormalParticles", "NiRotatingParticles", "NiParticleMeshes":
+	case "NiNode", "FxWidget", "FxButton", "FxRadioButton", "NiSortAdjustNode", "NiBillboardNode", "NiSwitchNode", "NiLODNode", "NiTriShape", "NiTriStrips", "NiParticleSystem", "NiMeshParticleSystem", "NiParticles", "NiAutoNormalParticles", "NiRotatingParticles", "NiParticleMeshes":
 		constructed[record] = newCurrentAV(s.issuer.ConstructionProfile())
 		switch typeName {
 		case "NiBillboardNode":

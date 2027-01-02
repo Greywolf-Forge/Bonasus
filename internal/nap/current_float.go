@@ -127,6 +127,9 @@ func (source *currentFloatSource) sampleKeys(at float32, cursor *int) (float32, 
 	if len(keys) < 2 || *cursor < 0 || *cursor >= len(keys) {
 		return 0, errors.New("invalid CURRENT Float cursor")
 	}
+	if v, ok := source.keys.tailValue(at); ok {
+		return v[0], nil
+	}
 	if at < keys[*cursor].Time {
 		*cursor = 0
 	}

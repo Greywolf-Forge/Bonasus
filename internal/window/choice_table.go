@@ -389,6 +389,14 @@ func (w *Window) ChooseTable(t ChoiceTable) (accepted bool, err error) {
 	dirty := true
 	invalidate := func() { dirty = true }
 	syncRows := func() error {
+		for i := range t.Settings {
+			pick := &t.Settings[i]
+			if pick.Refresh != nil {
+				if err := pick.refresh(&s, checks.picks[i], checks.combos[i]); err != nil {
+					return err
+				}
+			}
+		}
 		if t.VisibleRows != nil {
 			next := t.VisibleRows()
 			if next != visible {

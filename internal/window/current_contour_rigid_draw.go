@@ -233,7 +233,7 @@ func (r *residentGeometry) CompleteContourType1(frozen nap.NIFTriShapeDataRaw, d
 		return errors.New("contour Type1 frozen streams changed the attached descriptor layout")
 	}
 	p := r.pool
-	native, vertices, uvSets, err := p.queueGeometryValue(frozen)
+	native, vertices, uvSets, err := p.queueGeometryValue(frozen, false)
 	if err != nil {
 		return err
 	}

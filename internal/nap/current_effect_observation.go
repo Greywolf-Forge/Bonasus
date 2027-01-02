@@ -191,11 +191,19 @@ func (s *CurrentTree) snapshotEffectReferences(source *CurrentTree, textures *cu
 		if err != nil {
 			return err
 		}
+		copy.lightBinding.projectedLights, err = remapList(node.lightBinding.projectedLights)
+		if err != nil {
+			return err
+		}
 		copy.lightBinding.projected, err = remapList(node.lightBinding.projected)
 		if err != nil {
 			return err
 		}
 		copy.environment.effect, err = remap(node.environment.effect)
+		if err != nil {
+			return err
+		}
+		copy.lightBinding.fogMap, err = remap(node.lightBinding.fogMap)
 		if err != nil {
 			return err
 		}

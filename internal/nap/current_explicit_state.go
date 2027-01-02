@@ -145,7 +145,9 @@ func currentExplicitEffectArgument(incoming CurrentEffectStateReference) (Curren
 	}
 
 	if !slices.Equal(projection.binding.objects, incoming.state.objects) ||
+		!slices.Equal(projection.binding.projectedLights, incoming.state.projectedLights) ||
 		!slices.Equal(projection.binding.projected, incoming.state.projected) ||
+		projection.binding.fogMap != incoming.state.fogMap ||
 		projection.environment.effect != incoming.state.environment {
 		return CurrentLightsUnknown, currentLightBinding{}, currentEnvironmentScope{}, unsupportedCurrent("explicit v64 captured projection no longer matches its B0 state")
 	}
@@ -276,11 +278,7 @@ func (s *CurrentTree) foldCurrentExplicitEffectScopes(id int, lights CurrentLigh
 	if err := frame.setLocal(result.state); err != nil {
 		return lights, result, env, frame, err
 	}
-	if result.state != nil {
-		result.state.objects = result.objects
-		result.state.projected = result.projected
-		result.state.environment = env.effect
-	}
+	result.publishEffectSlots(env)
 
 	frame.output = result.state
 	if err := retainCurrentEffectState(result.state); err != nil {

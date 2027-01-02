@@ -42,7 +42,7 @@ func (h *services) drawMapSign(
 		model := func(child int, at float32, controllers bool) error {
 			return tree.Update(child, nap.CurrentUpdate{Time: at, VisitHidden: true, Controllers: controllers})
 		}
-		return tree.WithOrdinaryCull(root, nap.OrdinaryCurrentCullCamera(sameCamera.CurrentShaderDrawCamera()), model, func(pass *nap.CurrentCullPass) error {
+		return tree.WithOrdinaryDraw(root, nap.OrdinaryCurrentCullCamera(sameCamera.CurrentShaderDrawCamera()), model, func(pass *nap.CurrentCullPass) error {
 			projection, err := pass.Projection()
 			if err != nil {
 				return err

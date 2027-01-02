@@ -435,7 +435,7 @@ func (sub *unitSubRuntime) prepareDrawRole(root int, shadow bool, call unitSubCa
 	if call.drawCamera != nil {
 		camera = nap.OrdinaryCurrentCullCamera(unitCurrentShaderDrawCamera(call.drawCamera))
 	}
-	return sub.owner.tree.WithOrdinaryCull(root, camera, sub.modelOnly, func(pass *nap.CurrentCullPass) error {
+	return sub.owner.tree.WithOrdinaryDraw(root, camera, sub.modelOnly, func(pass *nap.CurrentCullPass) error {
 		projection, err := pass.Projection()
 		if err != nil {
 			return err

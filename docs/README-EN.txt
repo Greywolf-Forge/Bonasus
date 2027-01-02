@@ -1,4 +1,4 @@
-Bonasus 0.1.5-alpha  |  Linux x64 and experimental Windows x64
+Bonasus 0.1.6-alpha  |  Linux x64 and experimental Windows x64
 Greywolf Forge
 
 First launch
@@ -16,6 +16,17 @@ First launch
    stores them in your player profile. If you have the BTS library you
    can skip downloading the scenario libraries. You can play offline
    with installed libraries.
+
+Starting or resuming a game
+
+In Custom Game, use the AI count to set several opponents at once.
+You can still change individual player slots. The available choices
+depend on the active GameCore and the slots already in use.
+
+To find a modded save, start Bonasus without a mod and open Single
+Player → Load Game. Entries from installed mod profiles show the mod
+name in brackets. Select the save there to load the matching mod.
+If the save is missing, check the installed mod and GameCore variant.
 
 Updating Bonasus
 
@@ -115,6 +126,10 @@ The default renderer uses Vulkan. If you have display issues, try OpenGL
 for one session. Look under Options → Bonasus for graphics settings and
 the frame rate limit.
 
+The Graphics tab saves your Anti-Aliasing MultiSamples selection.
+In this release, that setting has no effect on the 3D map in Vulkan
+or OpenGL.
+
 Player data
 
 The data folders keep the name BonasusX5 for existing players. To update,
@@ -138,14 +153,19 @@ your last action and the renderer in use (Vulkan or OpenGL).
 
 Getting help
 
-Open Advanced → About This Build. When reporting an issue, include the
-Bonasus version, operating system, graphics card, mod, map, turn and steps
-to reproduce it. Remove personal details from any log excerpt you share.
+To check your Bonasus version, open Advanced → About This Build or run
+the game with -v. You can paste the output of --diagnostics into a bug
+report. It lists your operating system, CPU and graphics hardware. If the
+latest log contains display information, you will also see the renderer,
+GPU, mod and GameCore profile used. Add your mod data version, map, turn
+and steps to reproduce the issue. Review the report and remove personal
+details from any log excerpts before sharing them.
 
 Optional commands in the game folder
 
   Linux                             Windows (PowerShell)
   ./Bonasus --version               .\Bonasus.exe --version
+  ./Bonasus --diagnostics           .\Bonasus.exe --diagnostics
   ./Bonasus --check                 .\Bonasus.exe --check
   ./Bonasus --check --mod "Realism" .\Bonasus.exe --check --mod "Realism"
   ./Bonasus --renderer opengl       .\Bonasus.exe --renderer opengl

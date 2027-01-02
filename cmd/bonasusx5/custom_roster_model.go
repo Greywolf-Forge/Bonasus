@@ -59,20 +59,44 @@ func (r *customRoster) resize(world session.SetupItem) {
 			used++
 		}
 	}
-	for i := range r.rows {
-		if used >= world.Players {
-			break
-		}
-		if r.rows[i].status == rosterClosed {
-			r.rows[i].status = rosterAI
-			used++
+	r.adjustComputers(world.Players-used, "")
+}
+
+func (r *customRoster) computers() (active, capacity int) {
+	for _, row := range r.rows {
+		switch row.status {
+		case rosterAI:
+			active++
+			capacity++
+		case rosterClosed:
+			capacity++
 		}
 	}
-	for i := len(r.rows) - 1; i >= 0 && used > world.Players; i-- {
+	return active, capacity
+}
+
+func (r *customRoster) adjustComputers(delta int, handicap string) {
+	if r.authored() {
+		return
+	}
+	for i := range r.rows {
+		if delta <= 0 {
+			break
+		}
+		s := &r.rows[i]
+		if s.status == rosterClosed {
+			s.status = rosterAI
+			if s.seat.Handicap == "" {
+				s.seat.Handicap = handicap
+			}
+			delta--
+		}
+	}
+	for i := len(r.rows) - 1; i >= 0 && delta < 0; i-- {
 		s := &r.rows[i]
 		if s.status == rosterAI {
 			s.status = rosterClosed
-			used--
+			delta++
 		}
 	}
 }

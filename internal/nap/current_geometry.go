@@ -23,16 +23,32 @@ type CurrentGeometryData struct {
 	private         bool
 	colorRevision   uint64
 	modified        currentGeometryStreams
+	morphApplied    bool
 	legacyParticles *currentLegacyParticleData
 	dynamic         currentDynamicGeometry
 	lines           currentLinesGeometry
 	current         *currentGeometryDataLifetime
 	rendererSource  *CurrentGeometryData
 	snapshot        bool
+	flatTopology    bool
 	boundsUnknown   bool
 }
 
+func (d *CurrentGeometryData) FlatTopology() bool { return d.flatTopology }
+
 func (d *CurrentGeometryData) SourceRecord() int32 { return d.sourceRecord }
+
+func (d *CurrentGeometryData) NormalsOnly() bool {
+	if d == nil || d.projection == nil || d.value == nil {
+		return false
+	}
+	only := func(v *NIFTriShapeDataRaw) bool {
+		return v.DataFlags&0xf000 == 0 && v.HasNormals && v.VertexCount != 0 &&
+			len(v.Normals) == int(v.VertexCount) && v.Tangents == nil && v.Bitangents == nil
+	}
+	value := d.Value()
+	return d.projection.VertexCount == value.VertexCount && only(d.projection) && only(&value)
+}
 
 func (d *CurrentGeometryData) Value() NIFTriShapeDataRaw {
 	d.lockRendererData()

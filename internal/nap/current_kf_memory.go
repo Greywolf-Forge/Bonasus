@@ -37,7 +37,7 @@ func (s *currentSourceStream) loadKFMemory(assets *CurrentAssets, data []byte) (
 	if err != nil {
 		return header, walk, err
 	}
-	if err = s.linkRecords(nil); err != nil {
+	if err = s.linkKFRecords(data, s.filename, header, walk, AssetRef{}); err != nil {
 		return header, walk, err
 	}
 	if err = s.cleanup(); err != nil {

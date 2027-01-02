@@ -17,7 +17,7 @@ type indexedSkinPartition struct {
 }
 
 func plotPartition(data []byte, g *Geometry, instance NIFSkinInstanceRaw, shape *RestShape) (*indexedSkinPartition, error) {
-	if instance.Partition < 0 || int(instance.Partition) >= len(g.Walk.Records) || len(shape.Data.Normals) != len(shape.Data.Vertices) {
+	if instance.Partition < 0 || int(instance.Partition) >= len(g.Walk.Records) {
 		return nil, errors.New("named skin lacks indexed normals or partition")
 	}
 	raw, e := DecodeNIFSkinPartitionRaw(data, g.Header, g.Walk.Records[instance.Partition])
@@ -42,7 +42,7 @@ type partitionVertexKey struct {
 
 func partitionVertexWeights(raw NIFSkinPartitionRaw, boneCount int, data NIFTriShapeDataRaw) ([]weightedVertex, [][]weightedVertex, bool, error) {
 	n := len(data.Vertices)
-	if len(data.Normals) != n {
+	if len(data.Normals) != n && (data.HasNormals || data.Normals != nil) {
 		return nil, nil, false, errors.New("named skin lacks indexed normals or partition")
 	}
 	if n > math.MaxUint16 {
@@ -233,7 +233,12 @@ func (p *Pose) indexedPose(s *poseSkin, shape *RestShape, world affine, position
 		}
 		positions[i] = blended.apply(point(shape.Data.Vertices[i]))
 		blended.t = [3]float64{}
-		n := blended.apply(point(shape.Data.Normals[i]))
+
+		var input NIFVec3
+		if shape.Data.Normals != nil {
+			input = shape.Data.Normals[i]
+		}
+		n := blended.apply(point(input))
 		len := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
 		if len != 0 {
 			for j := range 3 {

@@ -25,6 +25,9 @@ func (d *CurrentShaderDeclaration) PackSkinPartition(data *CurrentGeometryData, 
 	}
 	out := make([]byte, int(length))
 	geometry := data.Value()
+
+	nullNormal := data.projection != nil && !data.projection.HasNormals && data.projection.Normals == nil &&
+		!geometry.HasNormals && geometry.Normals == nil
 	at := uint32(0)
 	for _, element := range d.elements {
 		if element.Semantic == ^uint32(0) || element.Type == 17 {
@@ -33,7 +36,9 @@ func (d *CurrentShaderDeclaration) PackSkinPartition(data *CurrentGeometryData, 
 		var size uint32
 		switch {
 		case element.Semantic == 0 && element.Type == 2 && element.Usage == 0 && element.UsageIndex == 0,
-			element.Semantic == 3 && element.Type == 2 && element.Usage == 3 && element.UsageIndex == 0:
+			element.Semantic == 3 && element.Type == 2 && element.Usage == 3 && element.UsageIndex == 0,
+			element.Semantic == 13 && element.Type == 2 && element.Usage == 6 && element.UsageIndex == 0,
+			element.Semantic == 14 && element.Type == 2 && element.Usage == 7 && element.UsageIndex == 0:
 			size = 12
 		case element.Semantic >= 5 && element.Semantic <= 12 && element.Type == 1 && element.Usage == 5 && element.UsageIndex == element.Semantic-5:
 			size = 8
@@ -86,7 +91,7 @@ func (d *CurrentShaderDeclaration) PackSkinPartition(data *CurrentGeometryData, 
 			}
 
 			released := data.releasedInputs&(1<<element.Semantic) != 0
-			if element.Semantic >= 5 {
+			if element.Semantic >= 5 && element.Semantic <= 12 {
 				uv := int(element.UsageIndex)
 				if released && geometry.UVSets == nil {
 					continue
@@ -100,8 +105,21 @@ func (d *CurrentShaderDeclaration) PackSkinPartition(data *CurrentGeometryData, 
 				continue
 			}
 			values := geometry.Vertices
-			if element.Semantic == 3 {
+			switch element.Semantic {
+			case 3:
+				if nullNormal {
+					continue
+				}
 				values = geometry.Normals
+			case 13, 14:
+
+				if geometry.DataFlags&0xf000 == 0 || !geometry.HasNormals || !skinCPUNormalSpace(geometry) {
+					return out, stride, unsupportedCurrent("raw Skin requires a complete three-stream normal basis")
+				}
+				values = geometry.Tangents
+				if element.Semantic == 13 {
+					values = geometry.Bitangents
+				}
 			}
 			if released && values == nil {
 				continue

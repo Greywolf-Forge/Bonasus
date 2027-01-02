@@ -136,7 +136,7 @@ func (l *Land) drawStockWater(src *terrain.Surface, area image.Rectangle, layer 
 		vis += fmt.Sprintf(waterHeightTest, z.Step, z.ZScale, z.Elevation)
 	}
 	code := fmt.Sprintf(plotWaterShader, vis, elevation, plot, m.U, m.V, m.Scale, m.Alpha)
-	code, e = terrainMipProgram(code, "water_base", base.terrainLevels, "uv1", "uv2")
+	code, e = terrainMipProgram(code, "water_base", base.boundedLevels, "uv1", "uv2")
 	if e != nil {
 		return e
 	}

@@ -143,10 +143,14 @@ func (h *services) endWorldInterface(p gamecore.Provider) error {
 	if err := h.setPointerPlot(p, &h.pointer.gotoPlot, nil); err != nil {
 		return err
 	}
-	h.resetInterfaceState()
 	if err := SetSoundSelectionReady(p, false); err != nil {
 		return err
 	}
+	return h.resetWorldInterface(p)
+}
+
+func (h *services) resetWorldInterface(p gamecore.Provider) error {
+	h.resetInterfaceState()
 	if err := h.resetSelectionGroup(p); err != nil {
 		return err
 	}

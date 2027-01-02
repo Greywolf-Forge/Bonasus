@@ -49,11 +49,13 @@ func (pass *LeaderPass) Fur(ordinal int, issuer *EffectIssuer, mounted *assets.E
 	}
 	f := &LeaderFur{pose: pass.pose, index: i, ring: make([][2]float32, len(s.Positions))}
 	for j := range f.Position {
-		var pos, diff bool
-		f.Position[j], pos = pass.lights[fmt.Sprintf("f3LightPos%d", j+1)]
-		f.Diffuse[j], diff = pass.lights[fmt.Sprintf("f3DiffuseColor%d", j+1)]
-		if !pos || !diff {
-			return nil, fmt.Errorf("fur missing GSC light %d", j+1)
+		f.Position[j], err = pass.lightVector(t, fmt.Sprintf("f3LightPos%d", j+1))
+		if err != nil {
+			return nil, err
+		}
+		f.Diffuse[j], err = pass.lightVector(t, fmt.Sprintf("f3DiffuseColor%d", j+1))
+		if err != nil {
+			return nil, err
 		}
 	}
 	for j, v := range s.Data.Vertices {
@@ -64,6 +66,24 @@ func (pass *LeaderPass) Fur(ordinal int, issuer *EffectIssuer, mounted *assets.E
 		f.ring[j] = xy
 	}
 	return f, nil
+}
+
+func (pass *LeaderPass) lightVector(t *CurrentShaderTechnique, name string) (NIFVec3, error) {
+	if v, ok := pass.lights[name]; ok {
+		return v, nil
+	}
+	if t == nil || t.factory == nil {
+		return NIFVec3{}, fmt.Errorf("no shader factory for portrait light %s", name)
+	}
+	words, err := t.factory.globals[name].vector()
+	if err != nil {
+		return NIFVec3{}, fmt.Errorf("portrait light %s: %w", name, err)
+	}
+	v := NIFVec3{math.Float32frombits(words[0]), math.Float32frombits(words[1]), math.Float32frombits(words[2])}
+	if !finite32(v.X) || !finite32(v.Y) || !finite32(v.Z) {
+		return NIFVec3{}, fmt.Errorf("nonfinite portrait light %s", name)
+	}
+	return v, nil
 }
 
 func furRadius(t *CurrentShaderTechnique) (float32, error) {

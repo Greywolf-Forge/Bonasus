@@ -37,7 +37,7 @@ func (p *Pose) LeaderPass() (*LeaderPass, error) {
 		}
 		indices[object] = i
 	}
-	err = walkAV(records, root, func(i int) {
+	err = walkLinkedAV(records, p.rig.graph, root, func(i int) {
 		if index, ok := indices[i]; ok {
 			out.Shapes = append(out.Shapes, index)
 		}
@@ -111,24 +111,16 @@ func (pass *LeaderPass) Material(ordinal int) (*MovieRigid, error) {
 	out := &MovieRigid{World: NIFMatrix3Raw{0: 1, 4: 1, 8: 1}, Inverse: NIFMatrix3Raw{0: 1, 4: 1, 8: 1}}
 
 	out.Maps = pass.maps
-	var wrote [4]bool
-	for _, v := range s.Texturing.ShaderTextures {
-		if !v.Texture.Enabled {
+
+	for slot, t := range rigidShaderMaps(s.Texturing) {
+		if !t.Enabled || t.SourceTexture == -1 {
 			continue
 		}
-		id, src := v.ShaderID, v.Texture.SourceTexture
-		if id >= uint32(len(out.Maps)) || wrote[id] {
-			return nil, fmt.Errorf("invalid leaderhead shader texture %d source %d", id, src)
-		}
-		wrote[id] = true
-		if src == -1 {
-			continue
-		}
-		m, err := p.rig.ModelMap(src)
+		m, err := p.rig.ModelMap(t.SourceTexture)
 		if err != nil {
 			return nil, err
 		}
-		out.Maps[id] = m
+		out.Maps[slot] = m
 	}
 	for i := range out.Position {
 		out.Position[i] = lights[fmt.Sprintf("f3LightPos%d", i+1)]

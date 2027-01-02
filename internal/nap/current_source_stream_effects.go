@@ -22,7 +22,7 @@ func (s *currentSourceStream) constructAVRecord(record int, node *plotCurrentAV)
 	if node.record.Type != entry.kind {
 		return errors.New("SOURCE AV factory type differs from its table record")
 	}
-	if currentPlainNodeBody(entry.kind) || entry.kind == "NiBillboardNode" || entry.kind == "NiSwitchNode" || entry.kind == "NiLODNode" {
+	if currentNodeChildren(entry.kind) || entry.kind == "NiBillboardNode" || entry.kind == "NiSwitchNode" || entry.kind == "NiLODNode" {
 		if err := initializeCurrentNodeConstructor(node, s.issuer, 0); err != nil {
 			return err
 		}
@@ -218,6 +218,11 @@ func (s *currentSourceStream) linkAVRecord(i *CurrentImport, record int) error {
 				}
 			}
 			slot++
+		}
+	}
+	if currentFxWidgetKind(entry.kind) {
+		if err := s.linkFxWidget(node); err != nil {
+			return err
 		}
 	}
 	entry.linked = true

@@ -45,6 +45,7 @@ const (
 	lightBankText
 	type1DisplayText
 	type1CoverageText
+	diffuseType1CoverageText
 	environmentCoverageText
 	decalEnvironmentCoverageText
 	oneOneCoverageText
@@ -157,7 +158,7 @@ func (c *shaderTextCache) unclippedProgram(clip currentSourcePrimitiveClip, code
 }
 
 func (c *shaderTextCache) checkDisplayCoverage(stage shaderTextStage, code string, alpha nap.NIFAlphaPropertyRaw) error {
-	if stage != type1CoverageText && stage != environmentCoverageText && stage != decalEnvironmentCoverageText && stage != oneOneCoverageText {
+	if stage != type1CoverageText && stage != diffuseType1CoverageText && stage != environmentCoverageText && stage != decalEnvironmentCoverageText && stage != oneOneCoverageText {
 		return errors.New("unknown display coverage program")
 	}
 	key := shaderTextKey{stage: stage, source: code, flags: alpha.Flags, threshold: alpha.Threshold}
@@ -165,6 +166,8 @@ func (c *shaderTextCache) checkDisplayCoverage(stage shaderTextStage, code strin
 		switch stage {
 		case type1CoverageText:
 			return code, sourceDisplayType1CodePostcondition(code, alpha)
+		case diffuseType1CoverageText:
+			return code, checkType1Alpha(code, alpha, true)
 		case oneOneCoverageText:
 			return code, sourceDisplayOrdinaryOneOneCodePostcondition(code, &alpha)
 		case decalEnvironmentCoverageText:

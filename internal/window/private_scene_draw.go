@@ -6,12 +6,51 @@ package window
 import (
 	"errors"
 	"fmt"
+	"image"
+	"slices"
 
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/presentation"
 )
 
-func (p *GeometryResidency) DrawPrivateSceneTarget(token presentation.PrivateSceneTarget, draw presentation.PrivateSceneDraw) (err error) {
+type PrivateSceneSubmission struct {
+	Shapes, Triangles, Instances int
+	ZeroPass                     []ZeroPassGeometry       `json:",omitempty"`
+	Textures                     []SceneTexture           `json:",omitempty"`
+	Particles                    []ParticleDrawReport     `json:",omitempty"`
+	Descriptors                  []ShaderDescriptorResult `json:",omitempty"`
+	Partial                      []string                 `json:",omitempty"`
+}
+
+func (p *GeometryResidency) DrawPrivateSceneTarget(token presentation.PrivateSceneTarget, draw presentation.PrivateSceneDraw) error {
+	return p.drawPrivateSceneTarget(token, draw, nil)
+}
+
+func (p *GeometryResidency) ObservePrivateSceneTargetDraw(token presentation.PrivateSceneTarget, draw presentation.PrivateSceneDraw) (out PrivateSceneSubmission, err error) {
+	err = p.drawPrivateSceneTarget(token, draw, &out)
+	return out, err
+}
+
+func (p *GeometryResidency) ReadPrivateSceneImage(token presentation.PrivateSceneTarget) (*image.NRGBA, error) {
+	held, err := p.privateSceneTarget(token)
+	if err != nil {
+		return nil, err
+	}
+	if !held.published || p.w.privateSceneScope != nil || held.colorInit != nil {
+		return nil, errors.New("private image has no completed idle DRAW")
+	}
+	group, err := p.privateImageColorTarget(held, nil)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := p.w.readRenderedImagePixels(group.image)
+	if err != nil {
+		return nil, err
+	}
+	return raw.rgba()
+}
+
+func (p *GeometryResidency) drawPrivateSceneTarget(token presentation.PrivateSceneTarget, draw presentation.PrivateSceneDraw, out *PrivateSceneSubmission) (err error) {
 	held, err := p.privateSceneTarget(token)
 	if err != nil {
 		return err
@@ -46,6 +85,7 @@ func (p *GeometryResidency) DrawPrivateSceneTarget(token presentation.PrivateSce
 	if err != nil {
 		return err
 	}
+	context.privateCamera = &nap.CurrentShaderDrawCamera{Eye: world.Translation, Basis: world.Rotation, Frustum: camera.Frustum, PerspectiveKnown: true, Perspective: !camera.Orthographic}
 	context.privateModel, err = draw.ModelInputs()
 	if err != nil {
 		return err
@@ -192,5 +232,20 @@ func (p *GeometryResidency) DrawPrivateSceneTarget(token presentation.PrivateSce
 		return err
 	}
 	held.published = true
+	if out != nil {
+		r := pass.report
+		out.Shapes, out.Triangles = r.Shapes, r.Triangles
+		out.ZeroPass = slices.Clone(r.ZeroPass)
+		for _, op := range operations {
+			out.Instances += len(op.instances)
+		}
+		out.Textures = slices.Clone(r.Textures)
+		for i := range out.Textures {
+			out.Textures[i].Region = slices.Clone(out.Textures[i].Region)
+		}
+		out.Particles = slices.Clone(r.Particles)
+		out.Descriptors = slices.Clone(r.ShaderDescriptorResults)
+		out.Partial = slices.Clone(r.Partial)
+	}
 	return nil
 }

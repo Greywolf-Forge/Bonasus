@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 package nap
 
-import "errors"
+import (
+	"errors"
+	"slices"
+)
 
 type CurrentModelMetadata struct {
 	state       PlotMetadata
@@ -108,6 +111,10 @@ func (m *CurrentModelMetadata) BorrowAttachments() []CurrentAttachment {
 		return nil
 	}
 	return m.attachments
+}
+
+func (m *CurrentModelMetadata) Diagnostics() []string {
+	return slices.Clone(m.state.diagnostics)
 }
 
 func (m *CurrentModelMetadata) CutTrees() *PlotCutRegistration {

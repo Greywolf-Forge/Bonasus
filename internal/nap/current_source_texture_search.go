@@ -2,6 +2,7 @@
 package nap
 
 import (
+	"fmt"
 	"strings"
 
 	"bonasusx5/internal/assets"
@@ -11,14 +12,67 @@ func (a *CurrentAssets) SetPackedTextureRepair(report func(model, leaf, matched 
 	a.packedTextureReport = report
 }
 
-func (s *currentSourceStream) packedTextureRepair(request string) (string, error) {
-	if s.assets == nil || s.assets.packedTextureReport == nil || s.assets.catalog == nil {
+func (s *currentSourceStream) repairExternalTexture(request string) (string, error) {
+	a := s.assets
+	if a == nil || a.catalog == nil {
 		return "", nil
 	}
-	match, err := s.assets.catalog.PackedTextureSibling(s.filename, request)
-	if err != nil || match == "" || len(match) > 259 || admitCurrentSourceFileName(match) != nil {
+	if a.packedTextureReport != nil {
+		match, err := a.catalog.PackedTextureSibling(s.filename, request)
+		if err != nil {
+			return "", err
+		}
+		if match != "" && len(match) <= 259 && admitCurrentSourceFileName(match) == nil {
+			a.packedTextureReport(s.filename, request, match)
+			return match, nil
+		}
+	}
+	return ExtendedTextureReference(a.catalog, s.filename, request, a.extendedNAP)
+}
+
+func ExtendedTextureReference(catalog *assets.Catalog, model, request string, report func(string)) (string, error) {
+	if report == nil || catalog == nil || len(request) > 259 {
+		return "", nil
+	}
+	match, err := catalog.NamedTextureSibling(model, request)
+	if err != nil {
 		return "", err
 	}
+	if match == "" {
+		match, err = catalog.SameModelTexture(model, request)
+		if err != nil {
+			return "", err
+		}
+	}
+	if match == "" {
+		match, err = verifiedModelTexture(catalog, model, request, report)
+		if err != nil {
+			return "", err
+		}
+	}
+	if match == "" {
+		match, err = catalog.ExportedArtTexture(model, request)
+		if err != nil {
+			return "", err
+		}
+	}
+	if match == "" {
+
+		trimmed := strings.TrimRight(request, "\t\r\n")
+		if trimmed == request || !strings.ContainsAny(trimmed, "/\\") ||
+			!strings.HasSuffix(strings.ToLower(trimmed), ".dds") || admitCurrentSourceFileName(trimmed) != nil {
+			return "", nil
+		}
+		file, found, err := catalog.LookupSourceEntry(trimmed)
+		if err != nil || !found || !strings.EqualFold(strings.ReplaceAll(file.Path, "\\", "/"), strings.ReplaceAll(trimmed, "\\", "/")) {
+			return "", err
+		}
+		match = trimmed
+	}
+	if len(match) > 259 || admitCurrentSourceFileName(match) != nil {
+		return "", nil
+	}
+	report(fmt.Sprintf("Bonasus extension resolved missing texture %q in %q at %q", request, model, match))
 	return match, nil
 }
 
@@ -69,7 +123,7 @@ func (s *currentSourceStream) searchExternalTexture(t *currentSourceTexture) err
 			return err
 		}
 		if !ok {
-			match, err := s.packedTextureRepair(request)
+			match, err := s.repairExternalTexture(request)
 			if err != nil {
 				return err
 			}
@@ -88,7 +142,6 @@ func (s *currentSourceStream) searchExternalTexture(t *currentSourceTexture) err
 					return s.replaceTexture(found)
 				}
 			}
-			s.assets.packedTextureReport(s.filename, request, match)
 			break
 		}
 		if s.assets == nil {

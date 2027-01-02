@@ -307,6 +307,10 @@ func x5_player_host(token C.uintptr_t, op, value C.int32_t) C.int {
 		return truth(h.advancedStart)
 	case C.X5_NO_TECH_SPLASH:
 		return truth(h.catalog.NoTechSplash())
+	case C.X5_POPUP_UP:
+		return truth(h.popupUp(GameMilliseconds))
+	case C.X5_POPUP_QUEUED:
+		return truth(h.popupQueued())
 	case C.X5_SELECTION_LENGTH:
 		return C.int(len(h.selected))
 	case C.X5_BUSY_SET:

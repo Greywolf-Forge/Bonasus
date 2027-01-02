@@ -10,20 +10,51 @@ import (
 )
 
 func (w *Window) invalidateSourceStencil() error {
-	actual, err := w.RendererIdentity()
-	if err != nil || actual.Backend != RendererForwardPlus {
-		return err
-	}
-	_, err = w.sourceStencilState(sourceStencilInvalidate, 0, 0)
+	_, err := w.sourceStencilState(sourceStencilInvalidate, 0, 0)
 	return err
+}
+
+func sourceStencilWriteMask(actual RendererIdentity, mask uint32) (uint32, error) {
+	typed, err := actual.WorldSourceDisplayTypedADD()
+	if err != nil {
+		return 0, err
+	}
+	if !typed {
+		mask &= 0xff
+	}
+	return mask, nil
+}
+
+func (c currentDrawContext) orderedStencilTarget(actual RendererIdentity) bool {
+	if c.window == nil || c.target.owner != c.window || c.target.id == 0 || c.target.profile != c.displayProfile {
+		return false
+	}
+	typed, err := actual.WorldSourceDisplayTypedADD()
+	if err != nil || typed != c.target.domain {
+		return false
+	}
+	if typed {
+		return c.displayProfile == sourceDisplayMIXTypedADD
+	}
+	return c.displayProfile == sourceDisplayLegacy
 }
 
 func (c currentDrawContext) routeSourceStencil(pass *currentUnitDrawPass, raster *nap.InlineRaster) error {
 	if raster.Stencil == nil || !raster.Stencil.Enabled {
 		return nil
 	}
-	if pass.sourceCapture == nil || c.displayProfile != sourceDisplayMIXTypedADD || c.target.owner != c.window || !c.target.domain {
-		return &nap.UnsupportedCurrent{Operation: "stencil requires ordered native source capture on a Forward+ target"}
+	if pass.sourceCapture == nil || c.window == nil {
+		return &nap.UnsupportedCurrent{Operation: "stencil requires ordered native source capture"}
+	}
+	actual, err := c.window.RendererIdentity()
+	if err != nil {
+		return err
+	}
+	if !c.orderedStencilTarget(actual) {
+		return &nap.UnsupportedCurrent{Operation: "stencil requires a matching ordered source target"}
+	}
+	if _, err := c.target.resolve(c.window); err != nil {
+		return err
 	}
 	if pass.sourceStencil != ([11]uint32{}) {
 		return errors.New("unconsumed stencil property before next source occurrence")

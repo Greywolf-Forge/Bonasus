@@ -108,6 +108,7 @@ func (d *CurrentGeometryData) writeGeometryVectors(storage *[]NIFVec3, kind curr
 			*storage = slices.Clone(*storage)
 		}
 
+		d.morphApplied = false
 		d.modified |= kind
 	}
 	return visit((*storage)[:count])

@@ -199,7 +199,9 @@ func authoredMipReader(extra int, mipCount uint32, words currentOrdinaryFilterWo
 
 		last = int(mipCount) - 1
 		fmt.Fprintf(&fn, "int level=min(n,%d);", last)
-		fn.WriteString(spatialTexelClamp("albedo_tex", "level", "uv", clampAxis))
+		if clampAxis != "" {
+			fn.WriteString(spatialTexelClamp("albedo_tex", "level", "uv", clampAxis))
+		}
 		fn.WriteString("return textureLod(albedo_tex,uv,float(level));}")
 	} else {
 
@@ -255,6 +257,9 @@ func bindSpatialTexture(part *spatialPart, name string, tex cachedTexture) error
 }
 
 func bindSpatialMaterialTexture(part *spatialPart, material nodeRef, name, prefix string, tex cachedTexture) error {
+	if err := tex.checkUpload(); err != nil {
+		return err
+	}
 	if e := bindSpatialMaterialTextureLevel(part, material, name, tex.ref); e != nil {
 		return e
 	}

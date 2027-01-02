@@ -3,6 +3,7 @@ package presentation
 
 import (
 	"errors"
+	"iter"
 	"strings"
 
 	"bonasusx5/internal/nap"
@@ -14,34 +15,77 @@ type AnimationTextServices struct {
 	Command  func(UnitTextCommand) error
 }
 
-func DispatchAnimationText(event nap.CurrentAnimationEvent, services AnimationTextServices) error {
-	text := event.Text
-	if at := strings.IndexByte(text, 0); at >= 0 {
-		text = text[:at]
-	}
+type AnimationTextToken struct {
+	End             bool
+	Kind            UnitTextCommandKind
+	Source, Payload string
+}
 
-	for _, raw := range strings.FieldsFunc(text, func(c rune) bool { return c == ';' || c == '|' || c == '\n' }) {
-		command := strings.TrimLeft(raw, " ")
-		if strings.HasPrefix(command, "start") {
-			continue
+func AnimationTextTokens(text string) iter.Seq[AnimationTextToken] {
+	return func(yield func(AnimationTextToken) bool) {
+		if at := strings.IndexByte(text, 0); at >= 0 {
+			text = text[:at]
 		}
-		if strings.HasPrefix(command, "end") {
+
+		for _, raw := range strings.FieldsFunc(text, func(c rune) bool { return c == ';' || c == '|' || c == '\n' }) {
+			command := strings.TrimLeft(raw, " ")
+			if strings.HasPrefix(command, "start") {
+				continue
+			}
+			if strings.HasPrefix(command, "end") {
+				if !yield(AnimationTextToken{End: true, Source: raw}) {
+					return
+				}
+				continue
+			}
+			kind, payload := UnitTextCommandKind(0), ""
+			if rest, ok := strings.CutPrefix(command, "SOUND:"); ok {
+				kind, payload = UnitTextSound, rest
+			} else if rest, ok := strings.CutPrefix(command, "EFFECT:"); ok {
+				kind, payload = UnitTextEffect, rest
+			} else if rest, ok := strings.CutPrefix(command, "Effect:"); ok {
+				kind, payload = UnitTextEffect, rest
+			}
+			if kind == 0 {
+				continue
+			}
+			if !yield(AnimationTextToken{Kind: kind, Payload: payload, Source: raw}) {
+				return
+			}
+		}
+	}
+}
+
+func AnimationEffectNames(payload string) (string, string, bool) {
+	colon := strings.IndexByte(payload, ':')
+	if colon <= 0 {
+		return "", "", false
+	}
+	return payload[:colon], strings.Trim(payload[colon+1:], " \t\r\n\v\f"), true
+}
+
+func MissingEffectIdentifier(name string) (string, bool) {
+	key, ok := strings.CutSuffix(name, ",")
+	if !ok || key == "" {
+		return "", false
+	}
+	for i := range len(key) {
+		b := key[i]
+		if b != '_' && !(b >= 'a' && b <= 'z') && !(b >= 'A' && b <= 'Z') && !(b >= '0' && b <= '9') {
+			return "", false
+		}
+	}
+	return key, true
+}
+
+func DispatchAnimationText(event nap.CurrentAnimationEvent, services AnimationTextServices) error {
+	for token := range AnimationTextTokens(event.Text) {
+		if token.End {
 			if services.End != nil {
 				if err := services.End(event); err != nil {
 					return err
 				}
 			}
-			continue
-		}
-		kind, payload := UnitTextCommandKind(0), ""
-		if rest, ok := strings.CutPrefix(command, "SOUND:"); ok {
-			kind, payload = UnitTextSound, rest
-		} else if rest, ok := strings.CutPrefix(command, "EFFECT:"); ok {
-			kind, payload = UnitTextEffect, rest
-		} else if rest, ok := strings.CutPrefix(command, "Effect:"); ok {
-			kind, payload = UnitTextEffect, rest
-		}
-		if kind == 0 {
 			continue
 		}
 		if services.Disabled == nil {
@@ -57,7 +101,7 @@ func DispatchAnimationText(event nap.CurrentAnimationEvent, services AnimationTe
 		if services.Command == nil {
 			return errors.New("animation TextKey reached an unavailable SOUND/EFFECT receiver")
 		}
-		if err := services.Command(UnitTextCommand{Kind: kind, Payload: payload, Source: raw, Event: event}); err != nil {
+		if err := services.Command(UnitTextCommand{Kind: token.Kind, Payload: token.Payload, Source: token.Source, Event: event}); err != nil {
 			return err
 		}
 	}

@@ -181,9 +181,13 @@ func currentGlobalMatrixType(typ fxscan.FXType) bool {
 		typ.Rows == 4 && typ.Columns == 4 && typ.Elements == 0
 }
 
-func currentGlobalVector3Type(typ fxscan.FXType) bool {
+func currentGlobalVectorType(typ fxscan.FXType) bool {
 	return shaderCString(typ.Semantic) == "GLOBAL" && typ.Type == 3 && typ.Class == 1 &&
-		typ.Rows == 1 && typ.Columns == 3 && typ.Elements == 0
+		typ.Rows == 1 && typ.Columns >= 2 && typ.Columns <= 4 && typ.Elements == 0
+}
+
+func currentGlobalVector3Type(typ fxscan.FXType) bool {
+	return currentGlobalVectorType(typ) && typ.Columns == 3
 }
 
 func currentGlobalVector4ArrayType(typ fxscan.FXType) bool {
@@ -209,8 +213,15 @@ func currentGlobalParameterLayout(typ fxscan.FXType, annotations []fxscan.FXAnno
 
 		return 8, 48, true
 	}
-	if currentGlobalVector3Type(typ) && len(annotations) == 0 {
-		return 6, 12, true
+	if currentGlobalVectorType(typ) && len(annotations) == 0 {
+		switch typ.Columns {
+		case 2:
+			return 5, 8, true
+		case 3:
+			return 6, 12, true
+		case 4:
+			return 7, 16, true
+		}
 	}
 	if currentGlobalFloatType(typ) && len(annotations) == 0 {
 		return 4, 4, true
@@ -235,7 +246,7 @@ func currentGlobalParameterDefault(effect *currentShaderEffect, index int) ([]by
 	}
 	_, byteCount, qualified := currentGlobalParameterLayout(effect.compiled.Types[parameter.TypeID], parameter.Annotations)
 	if !qualified {
-		return nil, unsupportedCurrent("GLOBAL parameter requires a qualified matrixRows4x4, unannotated nonarray float3, float or int scalar, or float4 array2..96")
+		return nil, unsupportedCurrent("GLOBAL parameter requires a qualified matrixRows4x4, unannotated nonarray float2..4, float or int scalar, or float4 array2..96")
 	}
 	if parameter.ValueID < 0 || parameter.ValueID >= len(effect.compiled.Values) {
 		return nil, unsupportedCurrent("GLOBAL parameter has no complete compiled default")
@@ -526,8 +537,8 @@ func (t *CurrentShaderTechnique) globalVectorParameter(index int) (string, error
 	}
 	parameter := t.effect.Parameters[index]
 	if parameter.TypeID < 0 || parameter.TypeID >= len(t.effect.Types) ||
-		!currentGlobalVector3Type(t.effect.Types[parameter.TypeID]) || len(parameter.Annotations) != 0 {
-		return "", unsupportedCurrent("GLOBAL vector requires an unannotated nonarray float3")
+		!currentGlobalVectorType(t.effect.Types[parameter.TypeID]) || len(parameter.Annotations) != 0 {
+		return "", unsupportedCurrent("GLOBAL vector requires an unannotated nonarray float2..4")
 	}
 	if t.factory == nil {
 		return "", unsupportedCurrent("GLOBAL vector has no reached factory registration")

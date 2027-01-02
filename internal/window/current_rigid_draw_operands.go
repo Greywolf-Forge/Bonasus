@@ -41,7 +41,7 @@ func (v currentRigidTreeOperands) Environment() (*nap.CurrentEffectObservation, 
 	return v.tree.CurrentEnvironmentEffectObservation(int(v.object))
 }
 func (v currentRigidTreeOperands) ProjectedEffects() ([]*nap.CurrentEffectObservation, error) {
-	return v.tree.CurrentProjectedEffectObservations(int(v.object))
+	return v.tree.CurrentProjectedDrawEffects(int(v.object))
 }
 func (v currentRigidTreeOperands) LightScope() (nap.CurrentLightScope, error) {
 	return v.tree.LightScope(int(v.object))

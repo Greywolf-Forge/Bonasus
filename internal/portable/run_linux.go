@@ -123,6 +123,9 @@ func Run(image, version string, args []string) (err error) {
 	if err != nil {
 		return err
 	}
+	if o.diagnostics {
+		return o.report(os.Stdout, version)
+	}
 	if o.version || o.check {
 		fmt.Fprintln(os.Stdout, "Bonasus", version)
 	}

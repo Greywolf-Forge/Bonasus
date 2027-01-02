@@ -37,7 +37,7 @@ struct x5_unit_mesh_data { std::shared_ptr<x5_mesh_data> data; };
 
 
 struct x5_skin_uploads {
-    std::vector<uint32_t> bones, fog, inverse, projection, decal;
+    std::vector<uint32_t> bones, fog, inverse, projection, decal, fx_vertex, fx_pixel;
     std::vector<uint32_t> group_rows;
 
 
@@ -1299,6 +1299,10 @@ extern "C" int x5_unit_mesh_restore_skin(x5_unit_mesh *part,void *node,x5_skin_o
     if(!u.group_inverse.empty() && !x5_unit_mesh_invview_rows(part,u.group_inverse.data(),3,e))return 0;
     if(!u.group_rows.empty() && !x5_unit_mesh_skin_rows(part,u.group_rows.data(),u.group_rows.size()/4,dst,e))return 0;
     return !u.group_bounded || x5_unit_mesh_source_bounds(part,node,u.group_bounds,e);
+}
+extern "C" int x5_unit_mesh_fx_rows(x5_unit_mesh *part,int vertex,const uint32_t *words,size_t rows,x5_win_error *e) {
+    return unit_mesh_float4_rows(part,vertex?"fx_vs":"fx_ps",
+        vertex?&x5_skin_uploads::fx_vertex:&x5_skin_uploads::fx_pixel,words,rows,e);
 }
 extern "C" int x5_unit_mesh_fow_rows(x5_unit_mesh *part,const uint32_t *words,size_t rows,x5_win_error *e) {
     return unit_mesh_float4_rows(part,"unit_fow_rows",&x5_skin_uploads::fog,words,rows,e);

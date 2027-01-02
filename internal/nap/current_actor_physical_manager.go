@@ -92,6 +92,25 @@ func (m *currentActorManager) physicalControllerBase() (*currentTimeController, 
 	return m.physical, nil
 }
 
+func (i *CurrentImport) sampleSourceManager(id int32, at float32) (bool, error) {
+	if i == nil || !i.physicalSource || id < 0 || int(id) >= len(i.rig.geometry.Walk.Records) ||
+		i.rig.geometry.Walk.Records[id].Type != "NiControllerManager" {
+		return false, nil
+	}
+	ref, err := i.ControllerReference(int(id))
+	if err != nil {
+		return true, err
+	}
+	c := ref.controller
+	if c == nil || c.manager == nil || c.manager.physical != c {
+		return true, unsupportedCurrent("SOURCE manager visit lacks its physical receiver")
+	}
+	if s := c.manager.source; s != nil && (!s.loaded || !s.linked || !s.postLinked) {
+		return true, unsupportedCurrent("SOURCE manager visit precedes PostLink")
+	}
+	return true, c.manager.publishPhysical(at)
+}
+
 func (m *currentActorManager) publishPhysical(at float32) error {
 	if m == nil || m.physical == nil || m.physical.life.terminal {
 		return unsupportedCurrent("physical manager Update requires its live typed body")

@@ -59,8 +59,12 @@ func plainPass(sh *nap.RestShape, light nap.PlainLighting, reflection cachedText
 	fmt.Fprintf(&b, "varying vec3 lit_color;varying vec3 shine;void vertex(){vec3 pos=vec3(VERTEX.x,-VERTEX.z,VERTEX.y);vec3 n=normalize(CUSTOM0.xyz);"+
 		"vec3 cam=INV_VIEW_MATRIX[3].xyz;vec3 view=normalize(vec3(cam.x,-cam.z,cam.y)-pos);vec3 lit=%s+%s*%s;vec3 spec=vec3(0.);\n%s", emissive, matAmbient, lightRGB(light.Ambient), mirror)
 	shiny := sh.Specular != nil && sh.Specular.Flags&1 != 0 && mat.Specular != (nap.NIFVec3{})
-	if shiny && mat.Glossiness <= 0 {
-		return "", errors.New("highlight without a power")
+	var factor string
+	if shiny {
+		factor, err = privateSpecularFactor("l", mat.Glossiness)
+		if err != nil {
+			return "", err
+		}
 	}
 	for _, l := range light.Lights {
 		src, a := l.Source, l.Source.Attenuation
@@ -73,8 +77,8 @@ func plainPass(sh *nap.RestShape, light nap.PlainLighting, reflection cachedText
 			fmt.Fprintf(&b, "lit+=%s*%s+%s*%s*max(dot(n,normalize(%s)),0.);\n", matAmbient, ambient, matDiffuse, diffuse, toward)
 		}
 		if shiny {
-			fmt.Fprintf(&b, "{vec3 delta=%s;float d=length(delta);vec3 l=delta/max(d,1e-6);if(dot(n,l)>0.){spec+=%s*pow(max(dot(n,normalize(l+view)),0.),%s)/%s;}}\n",
-				toward, lightRGB(scaleRGB(src.Specular, src.Dimmer)), shaderFloat(mat.Glossiness), fade)
+			fmt.Fprintf(&b, "{vec3 delta=%s;float d=length(delta);vec3 l=delta/max(d,1e-6);if(dot(n,l)>0.){spec+=%s*%s/%s;}}\n",
+				toward, lightRGB(scaleRGB(src.Specular, src.Dimmer)), factor, fade)
 		}
 	}
 	fmt.Fprintf(&b, "lit_color=clamp(lit,vec3(0.),vec3(1.));shine=clamp(spec*%s,vec3(0.),vec3(1.));}\n", lightRGB(mat.Specular))

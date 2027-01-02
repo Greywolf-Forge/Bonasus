@@ -1,4 +1,4 @@
-Bonasus 0.1.5-alpha  |  Linux x64 i eksperymentalny Windows x64
+Bonasus 0.1.6-alpha  |  Linux x64 i eksperymentalny Windows x64
 Greywolf Forge
 
 Pierwsze uruchomienie
@@ -16,6 +16,19 @@ Pierwsze uruchomienie
    pobrane pliki i zapisze je w Twoim profilu. Jeśli masz już bibliotekę
    BTS, możesz pominąć pobieranie bibliotek scenariuszy. Z zainstalowanymi
    bibliotekami możesz grać bez połączenia z siecią.
+
+Rozpoczęcie i wznowienie gry
+
+W ustawieniach własnej gry możesz od razu wybrać liczbę przeciwników
+sterowanych przez komputer. Nadal możesz zmieniać ustawienia każdego
+gracza osobno. Dostępny zakres zależy od wybranego GameCore i liczby
+zajętych miejsc.
+
+Aby znaleźć zapis z moda, uruchom Bonasusa bez moda i wybierz w menu
+gry jednoosobowej opcję wczytania gry. Przy zapisach z profili
+zainstalowanych modów zobaczysz nazwę moda w nawiasach kwadratowych.
+Wybierz zapis, aby uruchomić odpowiedni mod. Jeśli zapisu brakuje,
+sprawdź wersję zainstalowanego moda i wybrany wariant GameCore.
 
 Aktualizacja Bonasusa
 
@@ -121,6 +134,10 @@ Domyślnie działa Vulkan. Jeśli wystąpi problem z obrazem, wypróbuj OpenGL
 na jedną sesję. Ustawienia obrazu i limit klatek znajdziesz w opcjach
 gry na karcie Bonasus.
 
+W tej wersji gra zapamiętuje wybrany poziom wygładzania krawędzi
+z karty Grafika (Anti-Aliasing MultiSamples). Ustawienie nie wpływa
+jeszcze na obraz mapy 3D w trybie Vulkan ani OpenGL.
+
 Dane gracza
 
 Nazwę BonasusX5 w folderach danych zachowaliśmy dla obecnych graczy.
@@ -144,14 +161,19 @@ ostatnią czynność oraz używany renderer (Vulkan lub OpenGL).
 
 Pomoc
 
-W menu Zaawansowane otwórz Informacje o wersji. W zgłoszeniu podaj wersję
-Bonasusa, system, kartę graficzną, mod, mapę, turę i kroki potrzebne
-do powtórzenia błędu. Usuń dane prywatne z udostępnianego fragmentu logu.
+Wersję Bonasusa sprawdzisz w menu Zaawansowane → Informacje o wersji
+lub poleceniem -v. Do zgłoszenia możesz wkleić wynik --diagnostics.
+Polecenie podaje dane systemu, procesora i grafiki. Jeśli najnowszy
+dziennik zawiera dane o uruchomieniu, zobaczysz też użyty renderer,
+kartę, mod i profil GameCore. Dopisz wersję plików moda, mapę, turę
+i kroki potrzebne do powtórzenia błędu. Przed wysłaniem sprawdź treść
+raportu i usuń prywatne dane z załączanych fragmentów dziennika.
 
 Polecenia opcjonalne w folderze gry
 
   Linux                             Windows (PowerShell)
   ./Bonasus --version               .\Bonasus.exe --version
+  ./Bonasus --diagnostics           .\Bonasus.exe --diagnostics
   ./Bonasus --check                 .\Bonasus.exe --check
   ./Bonasus --check --mod "Realism" .\Bonasus.exe --check --mod "Realism"
   ./Bonasus --renderer opengl       .\Bonasus.exe --renderer opengl

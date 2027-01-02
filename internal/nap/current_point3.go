@@ -158,6 +158,9 @@ func (source *currentPoint3Source) sampleKeys(at float32, cursor *int) ([3]float
 	if len(keys) < 2 || *cursor < 0 || *cursor >= len(keys) {
 		return [3]float32{}, errors.New("invalid CURRENT Point3 cursor")
 	}
+	if v, ok := source.keys.tailValue(at); ok {
+		return [3]float32{v[0], v[1], v[2]}, nil
+	}
 	if at < keys[*cursor].Time {
 		*cursor = 0
 	}

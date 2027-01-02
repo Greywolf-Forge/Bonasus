@@ -66,6 +66,11 @@ func currentSourceTextureConvert(v nap.NIFPixelData, preferences nap.SourceTextu
 
 func convertSourcePixels(v nap.NIFPixelData, preferences nap.SourceTexturePreferences, palette *nap.NIFPixelPalette, writable bool, readDefaultMips func() (bool, error)) (currentSourceTextureUpload, error) {
 	var none currentSourceTextureUpload
+
+	if v.Faces == 6 && uint64(v.BytesPerFace)*6 == uint64(len(v.Pixels)) && len(v.MipMaps) > 0 && v.MipMaps[0].Width == v.MipMaps[0].Height {
+		v.Faces = 1
+		v.Pixels = v.Pixels[:v.BytesPerFace:v.BytesPerFace]
+	}
 	layout, err := sourceTextureLayout(v)
 	if err != nil {
 		return none, err

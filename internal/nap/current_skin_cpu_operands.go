@@ -12,6 +12,7 @@ import (
 type currentSkinCPUReadOperands interface {
 	skinCPUData() *NIFSkinDataRaw
 	skinCPUBoneCount() int
+	skinCPUDataCount() int
 	skinCPURootWorld() (lsystem.DefinitionTransform, error)
 	skinCPUBoneWorld(int) (lsystem.DefinitionTransform, error)
 }
@@ -23,6 +24,17 @@ func (s *currentSkinState) skinCPUData() *NIFSkinDataRaw {
 	return &s.data.value
 }
 func (s *currentSkinState) skinCPUBoneCount() int { return len(s.bones) }
+func (s *currentSkinState) skinCPUDataCount() int {
+	if s.data.boneCountKnown {
+		return int(s.data.boneCount)
+	}
+	return len(s.data.value.Bones)
+}
+
+func completeSkinCPUData(read currentSkinCPUReadOperands) bool {
+	data := read.skinCPUData()
+	return data != nil && data.HasVertexWeights && len(data.Bones) == read.skinCPUDataCount() && len(data.Bones) <= read.skinCPUBoneCount()
+}
 func (s *currentSkinState) skinCPURootWorld() (lsystem.DefinitionTransform, error) {
 	return s.root.world()
 }
@@ -87,10 +99,12 @@ func sameRawTransform(a, b *NIFTransformRaw) bool {
 }
 
 type currentSkinCPUFrozenOperands struct {
-	data      *NIFSkinDataRaw
-	root      currentSkinWorldObservation
-	bones     []currentSkinWorldObservation
-	projected *skinCPUAccumulation
+	data          *NIFSkinDataRaw
+	dataBoneCount uint32
+	countKnown    bool
+	root          currentSkinWorldObservation
+	bones         []currentSkinWorldObservation
+	projected     *skinCPUAccumulation
 }
 
 func captureCurrentSkinCPUOperands(state *currentSkinState) currentSkinCPUFrozenOperands {
@@ -100,6 +114,7 @@ func captureCurrentSkinCPUOperands(state *currentSkinState) currentSkinCPUFrozen
 	}
 	if state.data != nil {
 		out.data = state.data.captureDrawHeader()
+		out.dataBoneCount, out.countKnown = state.data.boneCount, state.data.boneCountKnown
 	}
 	out.root.value, out.root.err = state.root.world()
 	out.bones = make([]currentSkinWorldObservation, len(state.bones))
@@ -110,6 +125,12 @@ func captureCurrentSkinCPUOperands(state *currentSkinState) currentSkinCPUFrozen
 }
 func (o *currentSkinCPUFrozenOperands) skinCPUData() *NIFSkinDataRaw { return o.data }
 func (o *currentSkinCPUFrozenOperands) skinCPUBoneCount() int        { return len(o.bones) }
+func (o *currentSkinCPUFrozenOperands) skinCPUDataCount() int {
+	if o.countKnown {
+		return int(o.dataBoneCount)
+	}
+	return len(o.data.Bones)
+}
 func (o *currentSkinCPUFrozenOperands) skinCPURootWorld() (lsystem.DefinitionTransform, error) {
 	return o.root.value, o.root.err
 }

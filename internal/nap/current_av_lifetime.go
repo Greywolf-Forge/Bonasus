@@ -7,6 +7,7 @@ import (
 )
 
 type currentAVLifetime struct {
+	radioGroup             *currentRadioGroup
 	references             uint32
 	terminal               bool
 	retired                bool
@@ -135,6 +136,10 @@ func destroyCurrentAV(node *plotCurrentAV, state *currentAVLifetime) error {
 		return destroyCurrentAVBase(node, state)
 	}
 
+	if currentFxWidgetKind(node.record.Type) {
+		state.radioGroup = nil
+		return destroyCurrentNode(node, state)
+	}
 	if !currentPlainNodeBody(node.record.Type) && node.record.Type != "NiBillboardNode" {
 		return unsupportedCurrent("CURRENT %s terminal release requires its actual typed destructor", node.record.Type)
 	}

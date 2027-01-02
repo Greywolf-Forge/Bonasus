@@ -11,7 +11,7 @@ func (s *CurrentTree) currentProjectedEffects(receiver int) ([]CurrentEffectRefe
 		return nil, err
 	}
 	binding := s.nodes[receiver].lightBinding
-	if len(binding.projected) != 0 && binding.state == nil {
+	if binding.state == nil && (len(binding.projectedLights) != 0 || len(binding.projected) != 0 || !binding.fogMap.IsNull()) {
 		return nil, unsupportedCurrent("CURRENT projected effects lack their physical receiver state")
 	}
 	return binding.projected, nil
@@ -37,6 +37,14 @@ func (s *CurrentTree) CurrentProjectedEffectReferences(receiver int) iter.Seq2[C
 }
 
 func (s *CurrentTree) CurrentProjectedEffectObservations(receiver int) ([]*CurrentEffectObservation, error) {
+	entries, err := s.currentProjectedEffects(receiver)
+	if err != nil {
+		return nil, err
+	}
+	return observeProjectedShadows(entries, &currentEffectObservationMemo{textures: new(currentSourceTextureMemo)})
+}
+
+func (s *CurrentTree) CurrentProjectedDrawEffects(receiver int) ([]*CurrentEffectObservation, error) {
 	return s.currentProjectedEffectObservations(receiver, &currentEffectObservationMemo{textures: new(currentSourceTextureMemo)})
 }
 
@@ -45,6 +53,43 @@ func (s *CurrentTree) currentProjectedEffectObservations(receiver int, memo *cur
 	if err != nil {
 		return nil, err
 	}
+	b := s.nodes[receiver].lightBinding
+	for _, ref := range b.projectedLights {
+		if err := ref.requireDisabledFixedStage("projected light"); err != nil {
+			return nil, err
+		}
+	}
+	if !b.fogMap.IsNull() {
+		if err := b.fogMap.requireDisabledFixedStage("fog map"); err != nil {
+			return nil, err
+		}
+	}
+	return observeProjectedShadows(entries, memo)
+}
+
+func (ref CurrentEffectReference) requireDisabledFixedStage(stage string) error {
+	if kind, err := ref.kind(); err != nil {
+		return err
+	} else if kind != DynamicTextureEffect {
+		return errors.New("invalid effect in a texture stage")
+	}
+	var enabled bool
+	if ref.observation != nil {
+		value, err := ref.observation.TextureEffect()
+		if err != nil {
+			return err
+		}
+		enabled = value.Value.Enabled
+	} else {
+		enabled = ref.node.effectEnabled
+	}
+	if enabled {
+		return unsupportedCurrent("enabled %s needs its own fixed material stage", stage)
+	}
+	return nil
+}
+
+func observeProjectedShadows(entries []CurrentEffectReference, memo *currentEffectObservationMemo) ([]*CurrentEffectObservation, error) {
 	result := make([]*CurrentEffectObservation, 0, len(entries))
 	for _, ref := range entries {
 		value, err := memo.observe(ref)
@@ -82,19 +127,21 @@ func (s *CurrentTree) excludeCurrentEffectState(receiver int, incoming currentLi
 			return result, env, err
 		}
 	}
-
-	for _, ref := range incoming.projected {
-		if err := exclude(ref); err != nil {
-			return result, env, err
+	for _, list := range [][]CurrentEffectReference{incoming.projectedLights, incoming.projected} {
+		for _, ref := range list {
+			if err := exclude(ref); err != nil {
+				return result, env, err
+			}
 		}
 	}
 
-	if inherited.effect.node != nil {
-		if err := exclude(inherited.effect); err != nil {
-			return result, env, err
+	for _, ref := range []CurrentEffectReference{inherited.effect, incoming.fogMap} {
+		if !ref.IsNull() {
+			if err := exclude(ref); err != nil {
+				return result, env, err
+			}
 		}
 	}
-
 	return result, env, nil
 }
 
@@ -107,14 +154,13 @@ func (s *CurrentTree) removeCurrentEffectState(binding currentLightBinding, env 
 		binding.objects, err = s.removeCurrentEffectList(binding.objects, ref)
 		return binding, env, err
 	}
-	value, err := ref.texture()
+	selector, err := ref.textureEffectType()
 	if err != nil {
 		return binding, env, err
 	}
-	switch value.Value.Type {
+	switch selector {
 	case 0:
-
-		_, err = s.removeCurrentEffectList(nil, ref)
+		binding.projectedLights, err = s.removeCurrentEffectList(binding.projectedLights, ref)
 	case 1:
 		binding.projected, err = s.removeCurrentEffectList(binding.projected, ref)
 	case 2:
@@ -122,7 +168,9 @@ func (s *CurrentTree) removeCurrentEffectState(binding currentLightBinding, env 
 			env.effect = CurrentEffectReference{}
 		}
 	case 3:
-
+		if binding.fogMap.node == ref.node {
+			binding.fogMap = CurrentEffectReference{}
+		}
 	default:
 
 	}
@@ -130,7 +178,7 @@ func (s *CurrentTree) removeCurrentEffectState(binding currentLightBinding, env 
 		return binding, env, err
 	}
 
-	binding.texturePresent = len(binding.projected) != 0 || env.effect.node != nil
+	binding.texturePresent = binding.hasTextureSlots(env)
 	return binding, env, nil
 }
 

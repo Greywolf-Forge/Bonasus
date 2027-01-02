@@ -446,6 +446,10 @@ func (w *Window) publishCurrentFlagMaterial(tree *nap.CurrentTree, pose *nap.Pos
 }
 
 func (w *Window) publishCurrentFlagMaterialOperands(inputs currentFlagMaterialOperands, pose *nap.Pose, shape *nap.RestShape, part *spatialPart, program *currentUnitProgram, capture *nap.CurrentLightCapture, globals *nap.CurrentShaderGlobalObservation) error {
+	return w.publishFlagSamplers(inputs, pose, shape, part, program, capture, globals, nil)
+}
+
+func (w *Window) publishFlagSamplers(inputs currentFlagMaterialOperands, pose *nap.Pose, shape *nap.RestShape, part *spatialPart, program *currentUnitProgram, capture *nap.CurrentLightCapture, globals *nap.CurrentShaderGlobalObservation, texturesOut *[]SceneTexture) error {
 	if w == nil || inputs == nil || shape == nil || part == nil ||
 		program == nil || program.flag == nil || part.currentProgram != program || part.mesh == nil || part.material == nil {
 		return errors.New("Flag material lacks its reached CURRENT and physical program/material")
@@ -522,6 +526,11 @@ func (w *Window) publishCurrentFlagMaterialOperands(inputs currentFlagMaterialOp
 		return err
 	}
 	program.texture = textures[3]
+	if texturesOut != nil {
+		for _, t := range textures[:len(samplers)] {
+			*texturesOut = append(*texturesOut, t.info)
+		}
+	}
 	return nil
 }
 

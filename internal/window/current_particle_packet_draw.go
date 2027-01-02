@@ -153,6 +153,9 @@ func (c currentDrawContext) appendCurrentParticleType2(pass *currentUnitDrawPass
 	if err != nil {
 		return err, nil
 	}
+	if pass.zeroPass(part, key.source, key.object) {
+		return nil, nil
+	}
 
 	if err := pass.completePart(part, shape.Alpha); err != nil {
 		return err, nil

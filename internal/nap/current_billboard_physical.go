@@ -2,6 +2,7 @@
 package nap
 
 import (
+	"fmt"
 	"math"
 
 	"bonasusx5/internal/lsystem"
@@ -179,6 +180,9 @@ func (s *CurrentTree) updateCurrentBillboardFacing(id int, camera NIFTransformRa
 			float32(currentX87Sub(float64(camera.Translation.Z), float64(n.world.Translation[2]))),
 		}
 		eye := currentBillboardTransposeVector(n.world.Rotation, delta)
+		if n.world.Scale == 0 && n.faceCollapsedBillboard(eye, &adjustment) {
+			break
+		}
 		inverseScale := pc24.X87Div(1, float64(n.world.Scale))
 		x := float32(currentX87Mul(float64(eye[0]), inverseScale))
 		wideZ := currentX87Mul(float64(eye[2]), inverseScale)
@@ -251,4 +255,29 @@ func (s *CurrentTree) updateCurrentBillboardFacing(id int, camera NIFTransformRa
 		}
 	}
 	return nil
+}
+
+func (n *plotCurrentAV) faceCollapsedBillboard(eye [3]float32, adjustment *[9]float32) bool {
+	origin := n.currentDrawImport()
+	if origin == nil || origin.extensionReport == nil {
+		return false
+	}
+	x, z := float64(eye[0]), float64(eye[2])
+	length := math.Hypot(x, z)
+	if math.IsInf(length, 0) || math.IsNaN(length) {
+		return false
+	}
+	if length > 0 {
+		signed := math.Copysign(length, float64(n.world.Scale))
+		a, b := float32(x/signed), float32(z/signed)
+		*adjustment = [9]float32{b, 0, a, 0, 1, 0, -a, 0, b}
+	}
+	if origin.zeroScaleBillboards == nil {
+		origin.zeroScaleBillboards = make(map[uint32]bool)
+	}
+	if record := n.record.Index; !origin.zeroScaleBillboards[record] {
+		origin.zeroScaleBillboards[record] = true
+		origin.extensionReport(fmt.Sprintf("Bonasus extension: %q axial billboard #%d reached zero world scale, preserved the collapsed transform without dividing by scale", origin.SourceModelPath(), record))
+	}
+	return true
 }

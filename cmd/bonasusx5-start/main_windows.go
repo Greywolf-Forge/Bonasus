@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -25,7 +26,7 @@ func main() {
 	if err := launch(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		for _, arg := range os.Args[1:] {
-			if arg == "--check" || arg == "--notices" || arg == "--version" {
+			if arg == "--check" || arg == "--notices" || arg == "--version" || arg == "-v" || arg == "--diagnostics" {
 				os.Exit(1)
 			}
 		}
@@ -51,14 +52,19 @@ func hostEnv(env []string) []string {
 }
 
 func launch(args []string) error {
-	if len(image) > 0 {
-		if len(args) == 1 && args[0] == "--version" {
-			fmt.Fprintln(os.Stdout, "Bonasus", version)
-			return nil
-		}
-		if len(args) == 2 && args[0] == "--notices" {
-			return portable.ExportNotices(image, args[1])
-		}
+	label := version
+	if label == "" {
+		label = "devel"
+	}
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-v") {
+		fmt.Fprintln(os.Stdout, "Bonasus", label)
+		return nil
+	}
+	if slices.Contains(args, "--diagnostics") {
+		return portable.Diagnostics(args, os.Stdout, label)
+	}
+	if len(image) > 0 && len(args) == 2 && args[0] == "--notices" {
+		return portable.ExportNotices(image, args[1])
 	}
 	game, err := portable.DropArguments(args)
 	if err != nil {

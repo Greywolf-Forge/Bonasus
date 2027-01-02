@@ -36,16 +36,24 @@ func readKFMEnvelope(data []byte) (kfmEnvelope, error) {
 	if err != nil {
 		return kfmEnvelope{}, err
 	}
-	if envelope.version == "2.0.0.0b" {
-		order, err := envelope.reader.u8()
-		if err != nil {
-			return kfmEnvelope{}, err
-		}
-		if order > 1 {
-			return kfmEnvelope{}, fmt.Errorf("unsupported KFM byte order %d", order)
-		}
-		envelope.reader.bigEndian = order == 0
-		envelope.byteOrder = &order
+	if err := envelope.readByteOrder(); err != nil {
+		return kfmEnvelope{}, err
 	}
 	return envelope, nil
+}
+
+func (e *kfmEnvelope) readByteOrder() error {
+	if e.version != "2.0.0.0b" {
+		return nil
+	}
+	order, err := e.reader.u8()
+	if err != nil {
+		return err
+	}
+	if order > 1 {
+		return fmt.Errorf("unsupported KFM byte order %d", order)
+	}
+	e.reader.bigEndian = order == 0
+	e.byteOrder = &order
+	return nil
 }

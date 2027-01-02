@@ -49,15 +49,27 @@ func (i *CurrentImport) walkGeometry(visit func(int) error) error {
 
 func (i *CurrentImport) geometryUsers() geometryUsers {
 	var users geometryUsers
-	if len(i.tree.skins) == 0 {
-		return users
+	if len(i.tree.skins) != 0 {
+		users.meshes = make(map[*CurrentGeometryData]*geometryUse)
+		users.weights = make(map[*currentSkinData][]*CurrentGeometryData)
 	}
-	users.meshes = make(map[*CurrentGeometryData]*geometryUse)
-	users.weights = make(map[*currentSkinData][]*CurrentGeometryData)
 
 	i.walkGeometry(func(id int) error {
 		n := i.tree.nodes[id]
 		d := n.shape.currentData
+
+		if d != nil && n.skin == nil && !d.flatTopology {
+			state := n.unitProperties
+			if state == nil || !state.prepared {
+				d.flatTopology = true
+			} else {
+				flat, err := currentFlatShade(state.reached(unitShade))
+				d.flatTopology = flat || err != nil
+			}
+		}
+		if users.meshes == nil {
+			return nil
+		}
 		use := users.meshes[d]
 		if use == nil {
 			use = &geometryUse{}

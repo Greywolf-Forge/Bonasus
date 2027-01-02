@@ -16,18 +16,13 @@ func (s *currentSkinState) skinPaletteBoneCount() uint32 { return s.data.boneCou
 
 type currentSkinPaletteFrozenOperands struct {
 	currentSkinCPUFrozenOperands
-	dataBoneCount uint32
-	rows3         skinPaletteProjection
+	rows3 skinPaletteProjection
 }
 
 func captureCurrentSkinPaletteOperands(state *currentSkinState) currentSkinPaletteFrozenOperands {
-	out := currentSkinPaletteFrozenOperands{
+	return currentSkinPaletteFrozenOperands{
 		currentSkinCPUFrozenOperands: captureCurrentSkinCPUOperands(state),
 	}
-	if state != nil && state.data != nil {
-		out.dataBoneCount = state.data.boneCount
-	}
-	return out
 }
 
 func (o *currentSkinPaletteFrozenOperands) skinPaletteBoneCount() uint32 {

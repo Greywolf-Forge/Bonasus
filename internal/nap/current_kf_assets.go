@@ -7,6 +7,13 @@ import (
 	"io/fs"
 )
 
+type CurrentKFLoadObservation struct {
+	Reference                                          AssetRef
+	Opened, CacheHit, Linked, Selected, StreamReleased bool
+	Footer                                             []int32
+	FirstType                                          string
+}
+
 type currentKFAcquisition struct {
 	request                                                     currentNameOwner
 	assets                                                      *CurrentAssets
@@ -21,6 +28,7 @@ type currentKFAcquisition struct {
 	rawClone                                                    *currentControllerSequence
 	memory                                                      *currentKFMemoryRoundtrip
 	prefix                                                      *CurrentKFSource
+	observation                                                 *CurrentKFLoadObservation
 }
 
 type CurrentKFAcquisitionError struct {
@@ -60,24 +68,32 @@ func (f *currentKFAcquisition) stopped(cause error) (*CurrentKFSource, error) {
 }
 
 func (a *CurrentAssets) AcquireKF(file string, flags uint32) (*CurrentKFSource, error) {
+	return a.AcquireKFObserved(file, flags, nil)
+}
+
+func (a *CurrentAssets) AcquireKFObserved(file string, flags uint32, observation *CurrentKFLoadObservation) (*CurrentKFSource, error) {
+	if observation != nil {
+		*observation = CurrentKFLoadObservation{}
+	}
 	if a != nil && a.refused[sourceCString(file)] != nil {
 		return nil, nil
 	}
-	result, err := a.acquireKFOnce(file, flags)
+	result, err := a.acquireKFOnce(file, flags, observation)
 	if err == nil || a == nil || a.refusedReport == nil {
 		return result, err
 	}
 	return a.refuseKF(result, err)
 }
 
-func (a *CurrentAssets) acquireKFOnce(file string, flags uint32) (result *CurrentKFSource, err error) {
+func (a *CurrentAssets) acquireKFOnce(file string, flags uint32, observation *CurrentKFLoadObservation) (result *CurrentKFSource, err error) {
 	if a == nil || a.catalog == nil || a.issuer == nil {
 		return nil, errors.New("uninitialized CURRENT KF asset owner")
 	}
 	key := sourceCString(file)
 	f := &currentKFAcquisition{assets: a, key: key, flags: flags, phase: "KF: acquire request",
-		request: currentNameOwner{manager: a.issuer.currentNames()},
-		local:   new(CurrentControllerSequenceSlot), output: new(CurrentControllerSequenceSlot)}
+		observation: observation,
+		request:     currentNameOwner{manager: a.issuer.currentNames()},
+		local:       new(CurrentControllerSequenceSlot), output: new(CurrentControllerSequenceSlot)}
 	defer func() {
 		if err != nil {
 			result, err = f.stopped(err)
@@ -100,6 +116,9 @@ func (a *CurrentAssets) acquireKFOnce(file string, flags uint32) (result *Curren
 			return nil, unsupportedCurrent("KF cache entry has no actual payload slot")
 		}
 		f.source = entry
+		if observation != nil {
+			observation.CacheHit, observation.Reference = true, entry.Reference
+		}
 		if err = f.local.Set(entry.root.Borrow()); err != nil {
 			return nil, err
 		}
@@ -202,6 +221,12 @@ func (a *CurrentAssets) acquireKFOnce(file string, flags uint32) (result *Curren
 			f.rawClone, err = a.issuer.cloneCurrentSequenceNative(f.local.Borrow().sequence)
 			if err != nil {
 				return nil, err
+			}
+			if a.extendedNAP != nil && f.rawClone != nil {
+				f.phase = "KF: copy unbound LookAt names"
+				if err = a.copyUnboundKFAims(key, f.local.Borrow().sequence, f.rawClone); err != nil {
+					return nil, err
+				}
 			}
 			f.phase = "KF: retain sequence clone"
 			if err = f.local.Set(CurrentControllerSequenceReference{sequence: f.rawClone}); err != nil {
@@ -309,14 +334,17 @@ func (a *CurrentAssets) loadKFFileForAssets(f *currentKFAcquisition) (*CurrentKF
 	if err != nil {
 		return nil, err
 	}
-	source, err := a.loadKFSourceForAssets(f, data, f.key)
+	if f.observation != nil {
+		f.observation.Opened, f.observation.Reference = true, ref
+	}
+	source, err := a.loadKFSourceForAssets(f, data, f.key, ref)
 	if source != nil {
 		source.Reference, source.File.AssetRef = ref, ref
 	}
 	return source, err
 }
 
-func (a *CurrentAssets) loadKFSourceForAssets(f *currentKFAcquisition, data []byte, path string) (*CurrentKFSource, error) {
+func (a *CurrentAssets) loadKFSourceForAssets(f *currentKFAcquisition, data []byte, path string, ref AssetRef) (*CurrentKFSource, error) {
 	header, err := DecodeNIFContainerHeader(data)
 	if err != nil {
 		return nil, err
@@ -341,7 +369,7 @@ func (a *CurrentAssets) loadKFSourceForAssets(f *currentKFAcquisition, data []by
 	if err != nil {
 		return nil, err
 	}
-	if err = s.linkRecords(nil); err != nil {
+	if err = s.linkKFRecords(data, path, header, walk, ref); err != nil {
 		return nil, err
 	}
 	if err = s.cleanup(); err != nil {
@@ -366,6 +394,15 @@ func (a *CurrentAssets) selectKFSourceForAssets(f *currentKFAcquisition, data []
 	}
 
 	selected := CurrentControllerSequenceReference{sequence: s.avRoots[0].value.sequence}
+	if o := f.observation; o != nil {
+		o.Linked, o.Selected = s.linkComplete, !selected.IsNull()
+		for _, root := range walk.Roots {
+			o.Footer = append(o.Footer, root.Value)
+		}
+		if len(walk.Roots) != 0 && walk.Roots[0].Value >= 0 {
+			o.FirstType = walk.Records[walk.Roots[0].Value].Type
+		}
+	}
 	if err := s.kfCallerTemp.Set(selected); err != nil {
 		return nil, err
 	}
@@ -403,6 +440,9 @@ func (a *CurrentAssets) selectKFSourceForAssets(f *currentKFAcquisition, data []
 	f.phase = "KF: release root and local reference"
 	if err := s.cleanupSourceRoots(); err != nil {
 		return f.source, err
+	}
+	if f.observation != nil {
+		f.observation.StreamReleased = true
 	}
 	return f.source, nil
 }

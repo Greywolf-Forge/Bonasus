@@ -48,7 +48,6 @@ func readDDS2D(r io.Reader, size int64, allowSourceColor bool) ([]byte, DDSHeade
 }
 
 func readDDSImage(r io.Reader, size int64, kind ddsImageKind) ([]byte, DDSHeader, error) {
-	allowSourceColor := kind == ddsSourcePlane
 	var prefix [ddsHeaderBytes]byte
 	if _, err := io.ReadFull(r, prefix[:]); err != nil {
 		return nil, DDSHeader{}, err
@@ -57,6 +56,11 @@ func readDDSImage(r io.Reader, size int64, kind ddsImageKind) ([]byte, DDSHeader
 	if err != nil {
 		return nil, h, err
 	}
+	return readDDSBody(r, size, kind, &prefix, h)
+}
+
+func readDDSBody(r io.Reader, size int64, kind ddsImageKind, prefix *[ddsHeaderBytes]byte, h DDSHeader) ([]byte, DDSHeader, error) {
+	allowSourceColor := kind == ddsSourcePlane
 	if kind == ddsCube {
 		const allCubeFaces = 0xfe00
 		if h.Caps2 != allCubeFaces || h.Depth > 1 || h.Width != h.Height || h.FourCC == "" {
@@ -165,7 +169,7 @@ func readDDSImage(r io.Reader, size int64, kind ddsImageKind) ([]byte, DDSHeader
 	}
 	data := make([]byte, readSize)
 	copy(data, prefix[:])
-	_, err = io.ReadFull(r, data[ddsHeaderBytes:readSize-int(absent)])
+	_, err := io.ReadFull(r, data[ddsHeaderBytes:readSize-int(absent)])
 	if err != nil {
 		return nil, h, err
 	}

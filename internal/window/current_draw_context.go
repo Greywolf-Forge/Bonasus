@@ -25,6 +25,7 @@ type currentDrawContext struct {
 	deferAlpha         bool
 	legacyMap          *Land
 	plotFog            *currentMapFogState
+	privateCamera      *nap.CurrentShaderDrawCamera
 	privateModel       *presentation.PrivateSceneModelInputs
 	particleLightTree  *nap.CurrentTree
 	sourceFrame        *SourceFrameV2

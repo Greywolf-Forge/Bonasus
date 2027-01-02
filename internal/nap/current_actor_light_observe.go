@@ -9,7 +9,7 @@ type CurrentManagedLightState struct {
 	Value                            *CurrentLightState `json:",omitempty"`
 }
 
-func (a *CurrentActor) observeManagedLight(id int32) *CurrentManagedLightState {
+func (a *currentControllerBank) observeManagedLight(id int32) *CurrentManagedLightState {
 	control := a.origin.lightControls[id]
 	if control == nil {
 		return nil

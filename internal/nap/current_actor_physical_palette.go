@@ -130,7 +130,8 @@ func (p *currentPhysicalAVPalette) lookupCString(name currentCStringRead) (*plot
 	if err != nil {
 		return nil, err
 	}
-	object := tree.Find(root, text)
+
+	object := tree.findObject(root, text, true)
 	if object < 0 {
 		return nil, nil
 	}
@@ -316,4 +317,52 @@ func (p *currentPhysicalAVPalette) release() error {
 		p.life.retired = true
 		return nil
 	})
+}
+
+func (m *currentActorManager) uniqueSequenceObject(desired *plotCurrentAV, text string, fold bool) int {
+	id := m.uniqueSequenceName(text, fold)
+	if id >= 0 && m.origin.tree.nodes[id] != desired {
+		return -1
+	}
+	return id
+}
+
+func (m *currentActorManager) uniqueSequenceName(text string, fold bool) int {
+	if text == "" || m.palette.scene != m.origin.tree.nodes[m.master] {
+		return -1
+	}
+	tree := m.origin.tree
+	found := -1
+	var unique func(int) bool
+	unique = func(id int) bool {
+		if !tree.valid(id) {
+			return true
+		}
+		n := tree.nodes[id]
+		if n.origin != nil && n.origin.effectSockets[n.source] {
+			return true
+		}
+		if !n.replaced && n.record != nil && n.namePresent && len(n.record.Name) == len(text) {
+			equal := n.record.Name == text
+			if fold {
+				equal, _ = unitASCIIEqual(n.record.Name, text)
+			}
+			if equal {
+				if found >= 0 {
+					return false
+				}
+				found = id
+			}
+		}
+		for _, child := range n.children {
+			if !unique(child) {
+				return false
+			}
+		}
+		return true
+	}
+	if !unique(m.master) {
+		return -1
+	}
+	return found
 }

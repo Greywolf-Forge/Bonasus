@@ -14,6 +14,58 @@ import (
 	"time"
 )
 
+type PortraitMount struct {
+	Images    []SceneTexture     `json:",omitempty"`
+	Layers    []PortraitLayer    `json:",omitempty"`
+	Materials []PortraitMaterial `json:",omitempty"`
+	Clips     []PortraitClip     `json:",omitempty"`
+	Issues    []string           `json:",omitempty"`
+}
+
+type PortraitClip struct {
+	KFM            string
+	ID             uint16
+	Request, Issue string        `json:",omitempty"`
+	Absent         bool          `json:",omitempty"`
+	Reference      *nap.AssetRef `json:",omitempty"`
+}
+
+type PortraitMaterial struct {
+	Model, Shape, Shader string
+	Maps                 []SceneTexture `json:",omitempty"`
+}
+
+type PortraitLayer struct {
+	Model, KFM, SHA256, KFMSHA256 string
+	Background, Animated          bool
+	AbsentIdle                    bool `json:",omitempty"`
+	Parts                         int
+}
+
+func (w *Window) DrawObservedPortraits(frame *gfc.Frame, previous *DialogTree, out *PortraitMount) (*DialogTree, error) {
+	if err := w.check(); err != nil {
+		return previous, err
+	}
+	if out == nil || w.portraitMount != nil {
+		return previous, errors.New("portrait observation requires an exclusive output")
+	}
+	*out = PortraitMount{}
+	w.portraitMount = out
+	defer func() { w.portraitMount = nil }()
+	return w.Draw(frame, previous)
+}
+
+func (s *scene) portraitIssue(format string, args ...any) {
+	s.w.reportModelIssue(fmt.Sprintf(format, args...))
+}
+
+func (w *Window) reportModelIssue(text string) {
+	if out := w.portraitMount; out != nil {
+		out.Issues = append(out.Issues, text)
+	}
+	fmt.Fprintln(os.Stderr, text)
+}
+
 func (s *scene) portraitSurface(parent nodeRef, box gfc.Rect) nodeRef {
 	image := s.add(parent, "TextureRect")
 	s.set(image, "set_mouse_filter", 2)
@@ -33,8 +85,12 @@ func (s *scene) renderPortrait(parent nodeRef, box gfc.Rect, model, backdrop str
 		if s.err != nil {
 			return nil, s.err
 		}
-		if _, err := s.attachTexture(image, model); err != nil {
+		attached, err := s.attachTexture(image, model)
+		if err != nil {
 			return nil, err
+		}
+		if out := s.w.portraitMount; out != nil {
+			out.Images = append(out.Images, attached)
 		}
 		return image, s.err
 	}
@@ -65,7 +121,7 @@ func (s *scene) portraitLayers(parent nodeRef, box gfc.Rect, model, backdrop str
 	}
 	src, err := s.w.groundSource(outer.KFM, outerModel)
 	if err != nil && outer.KFM != "" && !projected {
-		fmt.Fprintf(os.Stderr, "Portrait KFM %s: %v\n", outer.KFM, err)
+		s.portraitIssue("Portrait KFM %s: %v", outer.KFM, err)
 		outer = gfc.PortraitMotion{}
 		src, err = s.w.groundSource("", model)
 	}
@@ -73,7 +129,7 @@ func (s *scene) portraitLayers(parent nodeRef, box gfc.Rect, model, backdrop str
 		if projected {
 			return nil, err
 		}
-		fmt.Fprintf(os.Stderr, "Portrait %s: %v\n", model, err)
+		s.portraitIssue("Portrait %s: %v", model, err)
 		return nil, nil
 	}
 	pose, camera, err := portraitPose(src, box, backdrop != "")
@@ -81,7 +137,7 @@ func (s *scene) portraitLayers(parent nodeRef, box gfc.Rect, model, backdrop str
 		if projected {
 			return nil, err
 		}
-		fmt.Fprintf(os.Stderr, "Portrait %s: %v\n", model, err)
+		s.portraitIssue("Portrait %s: %v", model, err)
 		return nil, nil
 	}
 	var decal nodeRef
@@ -176,17 +232,19 @@ func (s *scene) portraitBackground(vp nodeRef, target spatialTargetBorrow, path 
 			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, "Portrait background %s: %v\n", path, err)
+	s.portraitIssue("Portrait background %s: %v", path, err)
 	return nil
 }
 
 func (s *scene) portraitActor(vp nodeRef, target spatialTargetBorrow, src loadedGround, pose *nap.Pose, camera *speakerCamera, motion gfc.PortraitMotion, backdrop bool, decal nodeRef) (bool, error) {
 	var actor *speakerPortrait
+	var absentIdle bool
 	if motion.KFM != "" {
 		var err error
 		actor, err = s.speakerAnimation(src, motion, camera, backdrop)
-		if err != nil && !(backdrop && errors.Is(err, nap.ErrAbsentAction)) {
-			fmt.Fprintf(os.Stderr, "Portrait animation %s: %v\n", motion.KFM, err)
+		absentIdle = backdrop && errors.Is(err, nap.ErrAbsentAction)
+		if err != nil && !absentIdle {
+			s.portraitIssue("Portrait animation %s: %v", motion.KFM, err)
 
 			if err := camera.lens.Apply(pose, backdrop); err != nil {
 				return false, err
@@ -218,6 +276,10 @@ func (s *scene) portraitActor(vp nodeRef, target spatialTargetBorrow, src loaded
 	if actor != nil && len(dst.parts) > 0 {
 		s.tree.speakers = append(s.tree.speakers, actor)
 	}
+	if out := s.w.portraitMount; out != nil {
+		out.Layers = append(out.Layers, PortraitLayer{Model: src.path, KFM: motion.KFM, SHA256: src.nif.SHA256, KFMSHA256: src.kfm.SHA256,
+			Background: backdrop, AbsentIdle: absentIdle, Animated: actor != nil && len(dst.parts) > 0, Parts: len(dst.parts)})
+	}
 	return len(dst.parts) != 0, s.err
 }
 
@@ -243,7 +305,7 @@ func (s *scene) portraitShapes(figure *spatialFigure, vp nodeRef, target spatial
 			}
 			var err error
 			if tex, err = s.w.loadModelBase(src, sh); err != nil {
-				fmt.Fprintf(os.Stderr, "Portrait texture %s: %v\n", src.path, err)
+				s.portraitIssue("Portrait texture %s: %v", src.path, err)
 				continue
 			}
 			slot = 0
@@ -285,7 +347,7 @@ func (s *scene) portraitShapes(figure *spatialFigure, vp nodeRef, target spatial
 			code, maps, err = s.leaderPass(src, sh, part, pose, draw, ordinal, view)
 		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Portrait light %s %s: %v\n", src.path, sh.Name, err)
+			s.portraitIssue("Portrait light %s %s: %v", src.path, sh.Name, err)
 		}
 		if code == "" {
 			if plain {
@@ -302,6 +364,20 @@ func (s *scene) portraitShapes(figure *spatialFigure, vp nodeRef, target spatial
 		}
 		if err = part.bindRigidMaps(maps); err != nil {
 			return err
+		}
+		if out := s.w.portraitMount; out != nil {
+			item := PortraitMaterial{Model: src.path, Shape: sh.Name, Shader: sh.Shader}
+			if slot >= 0 {
+				info := tex.info
+				info.MipCount = tex.mipCount
+				item.Maps = append(item.Maps, info)
+			}
+			for _, m := range maps {
+				info := m.info
+				info.MipCount = m.mipCount
+				item.Maps = append(item.Maps, info)
+			}
+			out.Materials = append(out.Materials, item)
 		}
 		if sh.Shader == "TLeaderheadAlphaDecal" {
 			if err = s.bindLeaderDecal(part, sh, src.path, decal); err != nil {
@@ -414,6 +490,24 @@ func (p *speakerState) tick(now time.Time) {
 	p.stamp = now
 }
 
+func (s *scene) portraitClip(src loadedGround, name string, id uint16) clipResult {
+	c := s.w.groundClip(name, src, id)
+	if out := s.w.portraitMount; out != nil {
+		item := PortraitClip{KFM: name, ID: id, Issue: c.issue, Absent: c.absent}
+		if c.kf != nil {
+			ref := *c.kf
+			item.Reference = &ref
+		}
+		if manager := src.actions.manager; manager != nil {
+			if seq, err := manager.Action(id); err == nil {
+				item.Request = nap.RelativeResource(name, seq.File)
+			}
+		}
+		out.Clips = append(out.Clips, item)
+	}
+	return c
+}
+
 func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera *speakerCamera, backdrop bool) (*speakerPortrait, error) {
 	first := !src.actions.read
 	manager, err := s.w.groundActions(m.KFM, src)
@@ -426,7 +520,7 @@ func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera 
 	} else if !errors.Is(e, nap.ErrAbsentAction) {
 		return nil, e
 	}
-	idle := s.w.groundClip(m.KFM, src, id)
+	idle := s.portraitClip(src, m.KFM, id)
 	if idle.err != nil {
 		return nil, idle.err
 	}
@@ -444,7 +538,7 @@ func (s *scene) speakerAnimation(src loadedGround, m gfc.PortraitMotion, camera 
 		if m.Action != -1 && uint16(m.Action) != id {
 			if _, e := manager.Action(uint16(m.Action)); e == nil {
 				p.state.action, err = manager.PlayAction(uint16(m.Action), id, func(id uint16) (*nap.Clip, error) {
-					clip := s.w.groundClip(m.KFM, src, id)
+					clip := s.portraitClip(src, m.KFM, id)
 					return clip.clip, clip.err
 				})
 				if err != nil {

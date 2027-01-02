@@ -68,6 +68,9 @@ func movingMap(sh *nap.RestShape, slot int) bool {
 }
 
 func (p *currentUnitProgram) rigidSelection() nap.CurrentShaderSelection {
+	if p.fx != nil {
+		return p.fx.selection
+	}
 	if p.mechFixed != nil {
 		return p.mechFixed.selection
 	}
@@ -75,7 +78,7 @@ func (p *currentUnitProgram) rigidSelection() nap.CurrentShaderSelection {
 }
 
 func (c currentDrawContext) bindNamedRow(row namedRow, parent nodeRef, shape *nap.RestShape, part *spatialPart, program *currentUnitProgram, class int32) error {
-	if c.window == nil || row == nil || shape == nil || part == nil || program == nil || program.flag == nil && program.mechFixed == nil {
+	if c.window == nil || row == nil || shape == nil || part == nil || program == nil || program.flag == nil && program.mechFixed == nil && program.fx == nil {
 		return errors.New("named rigid row lacks its part or program")
 	}
 	selection := program.rigidSelection()
@@ -109,7 +112,7 @@ func (c currentDrawContext) bindNamedRow(row namedRow, parent nodeRef, shape *na
 		local.Data = data.Value()
 		local.Positions, local.Normals, local.Coordinates = local.Data.Vertices, local.Data.Normals, nap.ShapeModelLocal
 		layer, slot := plotUnitLayer, 0
-		if c.privateModel != nil || c.mapObject {
+		if c.privateCamera != nil || c.privateModel != nil || c.mapObject {
 			layer = ordinarySceneLayer
 		}
 		if program.mechFixed != nil {
@@ -175,15 +178,79 @@ func (c currentDrawContext) appendRigidFlag(pass *currentUnitDrawPass, row *pack
 		if err = c.bindNamedRow(row, c.parent, shape, part, program, class); err != nil {
 			return cachedTexture{}, err
 		}
-		if err = w.publishCurrentFlagMaterialOperands(row, nil, shape, part, program, light, nil); err != nil {
+		if err = w.publishFlagSamplers(row, nil, shape, part, program, light, nil, &pass.report.Textures); err != nil {
 			return cachedTexture{}, err
 		}
-		s := scene{w: w}
-		s.set(part.node, "set_visible", true)
-		if s.err != nil {
-			return cachedTexture{}, s.err
-		}
-		part.visible = true
-		return program.texture, nil
+		return cachedTexture{}, w.showNamedPart(part)
 	})
+}
+
+func (c currentDrawContext) appendTreeFlagSkin(pass *currentUnitDrawPass, live currentUnitNamedSkinTreeOperands, item nap.CurrentDrawObject, key currentUnitGeometry, class int32) error {
+	if live.pose.Viewpoint == nil || live.pose.CameraBasis == nil {
+		return unboundCurrentFlag("software draw requires the active camera")
+	}
+	eye := live.pose.Viewpoint
+	camera := nap.CurrentShaderDrawCamera{Eye: [3]float32{eye.X, eye.Y, eye.Z}, Basis: *live.pose.CameraBasis}
+	row, err := captureNamedSkinRow(live, item, camera, &key)
+	if err != nil {
+		return err
+	}
+	p, err := c.window.selectCurrentFlagDrawProgram(item.Source, live.shape, nil)
+	if err != nil {
+		return err
+	}
+	hw, err := row.CurrentSkinHardwareWithCapabilities(p.pool.currentSkinCapabilities, p)
+	if err != nil {
+		return err
+	}
+	if hw {
+		return unboundCurrentFlag("selected the hardware partition receiver")
+	}
+	profile, err := p.pool.SkinCPUProjection()
+	if err != nil {
+		return err
+	}
+	shape, err := row.SoftwareShape(profile)
+	if err != nil {
+		return err
+	}
+	if shape.Object != live.shape.Object {
+		return errors.New("Flag software Skin changed its Geometry")
+	}
+	if len(shape.Positions) == 0 || len(shape.Data.TriangleIndices) == 0 {
+		return nil
+	}
+	key.partition = -1
+	part, err := c.namedSkinPart(pass, key, p)
+	if err != nil {
+		return err
+	}
+	if err = c.bindNamedSoftwareGeometry(row, &shape, part, class, 0, c.parent, ordinarySceneLayer); err != nil {
+		return err
+	}
+	light := pass.unitLight
+	if c.privateModel != nil {
+		light = c.privateModel.UnitLight
+	}
+	input := &packetFlagInputs{treeNamedRow{tree: live.tree, pose: live.pose, object: item.Object}, camera}
+	if err = c.window.publishFlagSamplers(input, nil, &shape, part, p, light, nil, &pass.report.Textures); err != nil {
+		return err
+	}
+	if err = c.window.showNamedPart(part); err != nil {
+		return err
+	}
+	if err = pass.completePart(part, shape.Alpha); err != nil {
+		return err
+	}
+	pass.reached++
+	pass.report.Shapes++
+	pass.report.Triangles += len(shape.Data.TriangleIndices) / 3
+	return nil
+}
+
+func (w *Window) showNamedPart(part *spatialPart) error {
+	s := scene{w: w}
+	s.set(part.node, "set_visible", true)
+	part.visible = s.err == nil
+	return s.err
 }

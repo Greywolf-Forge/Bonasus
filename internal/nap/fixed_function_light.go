@@ -63,10 +63,15 @@ func fixedFunctionNormalize(scale float32) bool {
 	return scale < math.Float32frombits(0x3f7d70a4) || scale > math.Float32frombits(0x3f8147ae)
 }
 func fixedFunctionNormalColumns(world lsystem.DefinitionTransform) ([9]float64, error) {
-	packed := affine{uniform: float64(world.Scale)}
+	scale := world.Scale
+	if scale == 0 {
+
+		scale = float32(math.Copysign(1, float64(scale)))
+	}
+	packed := affine{uniform: float64(scale)}
 
 	for i, r := range world.Rotation {
-		packed.basis[i] = float64(float32(r * world.Scale))
+		packed.basis[i] = float64(float32(r * scale))
 	}
 	columns, det := packed.adjugate()
 	if math.IsNaN(det) || math.IsInf(det, 0) {

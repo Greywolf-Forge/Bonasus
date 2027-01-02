@@ -40,6 +40,7 @@ import (
 type Config struct {
 	Backend                       RendererBackend
 	FailurePolicy                 FailurePolicy
+	ExtendedNAP                   bool
 	DisableVSync                  bool
 	Fullscreen                    bool
 	Resizable                     bool
@@ -65,6 +66,7 @@ type Window struct {
 	popupBars               []*tabScrollClient
 	presentationLimitations *presentationLimitationReceiver
 	failurePolicy           FailurePolicy
+	extendedNAP             bool
 	refusedShapes           map[refusedShape]struct{}
 	rendererIssuer          *nap.EffectIssuer
 	sourceRendererClear     sourceRendererClearState
@@ -147,6 +149,7 @@ type Window struct {
 	skinTime                      time.Time
 	cinematic                     map[string]*nap.Cinematic
 	gui                           *DialogTree
+	portraitMount                 *PortraitMount
 	guiRoot                       nodeRef
 	guiRootParent                 nodeRef
 	screenRoots                   map[uint64]nativeScreenRoot
@@ -339,6 +342,7 @@ func withNativeWindow(cfg Config, use func(*Window) error) (err error) {
 		native:         native,
 		tid:            platform.ThreadID(),
 		failurePolicy:  cfg.FailurePolicy,
+		extendedNAP:    cfg.ExtendedNAP || cfg.FailurePolicy == Degrade,
 		vsyncDisabled:  cfg.DisableVSync,
 		resizable:      cfg.Resizable,
 		viewportScaled: cfg.ViewportWidth > 0 && cfg.ViewportHeight > 0,

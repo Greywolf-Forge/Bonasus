@@ -168,6 +168,9 @@ func (c currentDrawContext) appendCurrentDefaultSkinOperands(pass *currentUnitDr
 	if err != nil {
 		return err
 	}
+	if pass.zeroPass(part, item.Source, uint32(item.Object)) {
+		return nil
+	}
 	if err := pass.completePart(part, value.Alpha); err != nil {
 		return err
 	}

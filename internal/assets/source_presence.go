@@ -14,6 +14,12 @@ func ambientRelativePath(candidate string) (name string, mapped bool, err error)
 	if name == "" || len(name) > 259 || name[0] == '/' || strings.ContainsAny(name, "*?<>|\":") {
 		return "", false, nil
 	}
+
+	for i := 0; i < len(name); i++ {
+		if name[i] > 0 && name[i] < 32 {
+			return "", false, nil
+		}
+	}
 	directory := strings.HasSuffix(name, "/")
 	name = path.Clean(name)
 	if name == ".." || strings.HasPrefix(name, "../") {
@@ -22,12 +28,20 @@ func ambientRelativePath(candidate string) (name string, mapped bool, err error)
 	if directory || name == "." {
 		return "", false, fmt.Errorf("ambient source presence has no qualified directory name: %q", candidate)
 	}
-	for _, component := range strings.Split(name, "/") {
-		if err := admitAmbientSourceBasename(component); err != nil {
+	parts := strings.Split(name, "/")
+	for i, component := range parts {
+
+		if i == len(parts)-1 {
+			component = strings.TrimRight(component, " .")
+		} else if !strings.HasSuffix(component, "..") {
+			component = strings.TrimSuffix(component, ".")
+		}
+		if err := admitAmbientSourceComponent(component, i == len(parts)-1); err != nil {
 			return "", false, err
 		}
+		parts[i] = component
 	}
-	return name, true, nil
+	return strings.Join(parts, "/"), true, nil
 }
 
 func ProbeAmbientFilePresenceASCII(candidate string) (present bool, err error) {
@@ -64,8 +78,12 @@ func ProbeAmbientFilePresenceASCII(candidate string) (present bool, err error) {
 }
 
 func admitAmbientSourceBasename(candidate string) error {
+	return admitAmbientSourceComponent(candidate, true)
+}
+
+func admitAmbientSourceComponent(candidate string, leaf bool) error {
 	if candidate == "" || len(candidate) > 259 || strings.ContainsAny(candidate, "/\\:\x00*?<>|\"") ||
-		strings.HasSuffix(candidate, ".") || strings.HasSuffix(candidate, " ") {
+		strings.HasSuffix(candidate, ".") || leaf && strings.HasSuffix(candidate, " ") {
 		return fmt.Errorf("ambient source presence requires a qualified basename: %q", candidate)
 	}
 	for _, b := range []byte(candidate) {
@@ -73,7 +91,7 @@ func admitAmbientSourceBasename(candidate string) error {
 			return fmt.Errorf("ambient source presence requires a qualified basename: %q", candidate)
 		}
 	}
-	base := asciiFold(strings.SplitN(candidate, ".", 2)[0])
+	base := asciiFold(strings.TrimRight(strings.SplitN(candidate, ".", 2)[0], " "))
 	device := base == "con" || base == "prn" || base == "aux" || base == "nul" ||
 		base == "conin$" || base == "conout$"
 	if len(base) == 4 && (base[:3] == "com" || base[:3] == "lpt") && base[3] >= '1' && base[3] <= '9' {

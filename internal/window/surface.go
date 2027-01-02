@@ -323,7 +323,7 @@ func (w *Window) drawLand(world *terrain.Surface, width, height int, parent node
 				return nil, errors.New(C.GoString(&failure.text[0]))
 			}
 			src := w.terrainTexture(batch.Texture)
-			key := terrainMaterialKey{detail: batch.Detail, grid: batch.Grid, alpha: batch.Alpha, levels: src.terrainLevels}
+			key := terrainMaterialKey{detail: batch.Detail, grid: batch.Grid, alpha: batch.Alpha, levels: src.boundedLevels}
 			result.diffuse = append(result.diffuse, key)
 			if err := result.bindTerrainMaterial(materials, draw, key, world.GridMode()); err != nil {
 				return nil, err

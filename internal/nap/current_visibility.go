@@ -63,7 +63,7 @@ func (s *currentBoolState) sample(keys *KFTrack, at float32) (bool, bool, error)
 		return false, false, errors.New("nonfinite current Bool key time")
 	}
 	if at != s.last && keys != nil && len(keys.Keys) != 0 {
-		value, err := sourceBoolKey(keys.Keys, at, &s.key)
+		value, err := keys.sampleBool(at, &s.key)
 		if err != nil {
 			return false, false, err
 		}

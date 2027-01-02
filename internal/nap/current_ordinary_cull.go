@@ -85,7 +85,7 @@ func (p *CurrentCullPass) dispatch(s *CurrentTree, object int, model func(int, f
 		return unsupportedCurrent("ordinary +70 requires its live owned typed AV")
 	}
 	switch n.record.Type {
-	case "NiNode":
+	case "NiNode", "FxWidget", "FxButton", "FxRadioButton":
 		return p.node(s, n, model)
 	case "NiSortAdjustNode":
 		return p.sortAdjust(s, n, model)

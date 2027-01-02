@@ -131,7 +131,10 @@ type SceneReport struct {
 }
 
 type SceneTexture struct {
-	ErrorTexture                       bool `json:",omitempty"`
+	ErrorTexture                       bool   `json:",omitempty"`
+	UnsetSampler                       bool   `json:",omitempty"`
+	MipCount                           uint32 `json:",omitempty"`
+	SourceFaces                        uint32 `json:",omitempty"`
 	Path, Layer, Archive, SourceSHA256 string
 	Width, Height                      uint32
 	Region                             []uint32 `json:",omitempty"`

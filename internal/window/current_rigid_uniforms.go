@@ -28,7 +28,7 @@ func (l *rigidLightUniforms) matches(direction, ambient, diffuse [3]float32) boo
 func (part *spatialPart) selectRigidUniforms(enabled bool) {
 	var decal, fog, environment nodeRef
 	if chain := part.currentDecals; chain != nil {
-		if chain.published && chain.baseSource != nil && len(chain.passes) == 1 {
+		if chain.published && chain.typed() && len(chain.passes) == 1 {
 			decal, fog = chain.passes[0].material, chain.fog.material
 		} else {
 			enabled = false

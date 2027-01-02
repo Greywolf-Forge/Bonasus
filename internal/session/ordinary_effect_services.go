@@ -200,13 +200,7 @@ func (h *services) retireOrdinaryEffect(model *ordinaryEffectModel) (err error) 
 			}
 			return err
 		},
-		releaseRoot: func(m *ordinaryEffectModel) error {
-
-			if m.animation != nil {
-				return m.rootOwner.Clear()
-			}
-			return m.asset.ReleaseRoot()
-		},
+		releaseRoot: (*ordinaryEffectModel).releaseModelRoot,
 		afterRoot: func(m *ordinaryEffectModel) error {
 			if h.done {
 				return nil

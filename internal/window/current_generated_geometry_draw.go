@@ -60,6 +60,9 @@ func (c currentDrawContext) appendCurrentGeneratedGeometryRow(pass *currentUnitD
 	}
 	part := &f.parts[pass.reached]
 	texture, drawErr := c.bindCurrentRigidProfileOperands(row, nil, &shape, "", part, class, false, false, false, nil, pass.canonicalSun)
+	if drawErr == nil && pass.zeroPass(part, item.Source, uint32(item.Object)) {
+		return nil, nil
+	}
 
 	if part.currentGenerated != nil {
 		pass.reached++

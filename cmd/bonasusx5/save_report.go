@@ -15,7 +15,7 @@ import (
 )
 
 type saveReportMetadata struct {
-	SDK *struct{ MapScript string }
+	SDK *saveInitDisplay
 }
 
 func reportFlag(flags *flag.FlagSet) *int {

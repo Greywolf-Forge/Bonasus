@@ -310,7 +310,7 @@ func (l *Land) baseRiver(inst terrain.RiverInstance, art terrain.RiverArt, plot 
 			uv = "UV*0.248046875+mask_offset"
 		}
 		var err error
-		r.shader, err = terrainMipProgram(r.shader, tex.name, tex.texture.terrainLevels, uv)
+		r.shader, err = terrainMipProgram(r.shader, tex.name, tex.texture.boundedLevels, uv)
 		if err != nil {
 			return nil, err
 		}

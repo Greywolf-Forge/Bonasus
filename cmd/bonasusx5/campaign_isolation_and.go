@@ -59,9 +59,12 @@ func (entry campaignEntry) launchCampaign(fs *flag.FlagSet, out io.Writer, root,
 			return err
 		}
 	}
-	dir, err := os.MkdirTemp(work, "campaign-")
-	if err != nil {
-		return err
+	dir := work
+	if entry.statistics == nil {
+		dir, err = os.MkdirTemp(work, "campaign-")
+		if err != nil {
+			return err
+		}
 	}
 	home := filepath.Join(dir, "home")
 	if err := os.Mkdir(home, 0700); err != nil {

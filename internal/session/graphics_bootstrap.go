@@ -5,14 +5,11 @@ package session
 import (
 	"errors"
 	"fmt"
-	"math"
 	"os"
 
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/gfc"
-	"bonasusx5/internal/lsystem"
 	"bonasusx5/internal/nap"
-	"bonasusx5/internal/particlemath"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/presentationdiag"
 )
@@ -92,10 +89,18 @@ func (h *services) initGraphicsAssets(p gamecore.Provider) (err error) {
 		return err
 	}
 	h.graphicsAssets = owner
+	owner.SetResourceManagerLog(func(failure nap.CurrentResourceFailure) error {
+		_, err := os.Stderr.WriteString(failure.Message)
+		return err
+	})
 	owner.SetRefusedModelReport(func(file string, cause error) {
 		fmt.Fprintf(os.Stderr, "Model %s failed to load: %v\n", file, cause)
 	})
 	if h.presentationDiagnostics != nil && h.presentationDiagnostics.Policy() == presentationdiag.Degrade {
+		owner.SetExtendedNAP(func(msg string) { fmt.Fprintln(os.Stderr, msg) })
+		owner.SetDDSCapsRepair(func(h nap.DDSHeaderIssue) {
+			fmt.Fprintf(os.Stderr, "Recovered %q with missing DDSD_CAPS (flags %#x, caps %#x, %s %dx%d, %d levels)\n", h.Path, h.Flags, h.Caps, h.FourCC, h.Width, h.Height, h.Levels)
+		})
 		owner.SetPackedTextureRepair(func(model, leaf, matched string) {
 			fmt.Fprintf(os.Stderr, "Resolved missing texture %q in %q from the same mod archive at %q\n", leaf, model, matched)
 		})
@@ -174,98 +179,19 @@ func (h *services) initGraphics(p gamecore.Provider) (err error) {
 }
 
 func selectGraphicsLight(asset *nap.CurrentAsset, name string) (graphicsLight, error) {
-	if asset == nil || asset.Origin == nil {
-		return graphicsLight{}, errors.New("graphics light has no SOURCE owner")
-	}
-	origin := asset.Origin
-	tree := origin.Tree()
-	directional, err := tree.FindCurrentLight(origin.Root(), nap.DynamicDirectionalLight)
+	object, err := presentation.SelectGraphicsLight(asset, name)
 	if err != nil {
 		return graphicsLight{}, err
 	}
-	ambient, err := tree.FindCurrentLight(origin.Root(), nap.DynamicAmbientLight)
-	if err != nil {
-		return graphicsLight{}, err
-	}
-	if directional < 0 || ambient < 0 {
-		return graphicsLight{}, errors.New("graphics SOURCE lacks a reachable Directional/Ambient pair")
-	}
-
-	if err := tree.ClearParent(directional); err != nil {
-		return graphicsLight{}, err
-	}
-	if err := tree.CopyCurrentLightAmbient(directional, ambient); err != nil {
-		return graphicsLight{}, err
-	}
-	local, err := tree.Local(directional)
-	if err != nil {
-		return graphicsLight{}, err
-	}
-	world, err := tree.World(directional)
-	if err != nil {
-		return graphicsLight{}, err
-	}
-	local.Translation, local.Rotation = world.Translation, world.Rotation
-	if err := tree.SetLocal(directional, local); err != nil {
-		return graphicsLight{}, err
-	}
-	if err := tree.Update(directional, nap.CurrentUpdate{Time: 0, VisitHidden: true, Controllers: true}); err != nil {
-		return graphicsLight{}, err
-	}
-	if err := tree.SetName(directional, name); err != nil {
-		return graphicsLight{}, err
-	}
-	return graphicsLight{asset: asset, object: directional}, nil
-}
-
-func entityLightPose() (lsystem.DefinitionTransform, error) {
-	sa, ca := particlemath.SinCos(math.Float32frombits(0xc00074cc))
-	sb, cb := particlemath.SinCos(math.Float32frombits(0x3edf66f3))
-	a := lsystem.DefinitionTransform{Rotation: [9]float32{ca, sa, 0, -sa, ca, 0, 0, 0, 1}, Scale: 1}
-	b := lsystem.DefinitionTransform{Rotation: [9]float32{1, 0, 0, 0, cb, sb, 0, -sb, cb}, Scale: 1}
-	return lsystem.ComposeInstanceTransform(b, a, lsystem.DefinitionPrecision24)
+	return graphicsLight{asset: asset, object: object}, nil
 }
 
 func (g *graphicsLighting) initEntityLight(issuer *nap.EffectIssuer, clock *nap.InlineTimeCache) error {
 	if g.entityTree != nil {
 		return errors.New("EntWidgetLight already constructed")
 	}
-	pose, err := entityLightPose()
-	if err != nil {
-		return err
-	}
-	tree := issuer.NewCurrentTree(clock)
-	if tree == nil {
-		return errors.New("EntWidgetLight has no initialized process issuer")
-	}
-	g.entityTree = tree
-	g.entityRoot = tree.NewNode("")
-	local, err := tree.Local(g.entityRoot)
-	if err != nil {
-		return err
-	}
-
-	local.Rotation = pose.Rotation
-	if err := tree.SetLocal(g.entityRoot, local); err != nil {
-		return err
-	}
-	g.entityLight, err = tree.NewDynamicEffect(issuer, nap.DynamicDirectionalLight, "EntWidgetLight")
-	if err != nil {
-		return err
-	}
-	one := nap.NIFVec3{X: 1, Y: 1, Z: 1}
-	ambient := math.Float32frombits(0x3e99999a)
-	if err := tree.SetCurrentLightDiffuse(g.entityLight, one); err != nil {
-		return err
-	}
-	if err := tree.SetCurrentLightSpecular(g.entityLight, one); err != nil {
-		return err
-	}
-	if err := tree.SetCurrentLightAmbient(g.entityLight, nap.NIFVec3{X: ambient, Y: ambient, Z: ambient}); err != nil {
-		return err
-	}
-	if err := tree.Attach(g.entityRoot, g.entityLight, false); err != nil {
-		return err
-	}
-	return tree.Update(g.entityRoot, nap.CurrentUpdate{Time: 0, VisitHidden: true, Controllers: true})
+	entity := presentation.EntityLighting{Root: g.entityRoot, Light: g.entityLight}
+	err := entity.Initialize(issuer, clock)
+	g.entityTree, g.entityRoot, g.entityLight = entity.Tree, entity.Root, entity.Light
+	return err
 }

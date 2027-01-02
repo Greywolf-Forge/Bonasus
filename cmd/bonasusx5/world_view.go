@@ -616,6 +616,7 @@ func runWorldIn(args []string, out io.Writer, interactive bool, existing *window
 				}
 			}
 			err := playApplication(resident, link, *core, catalog, conf, fromMain && envelope == nil, func(r *script.Runtime, p gamecore.Provider, text *gametext.Catalog) error {
+				recordDisplay(*rendererIdentity, catalog.ModName(), p)
 
 				if *setupFile == "" && envelope == nil {
 					if selected != nil {

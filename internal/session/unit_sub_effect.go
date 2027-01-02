@@ -11,12 +11,15 @@ import "C"
 
 import (
 	"errors"
+	"fmt"
+	"os"
 	"unsafe"
 
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/lsystem"
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/presentation"
+	"bonasusx5/internal/presentationdiag"
 )
 
 func (sub *unitSubRuntime) effectCommand(command presentation.UnitTextCommand, call unitSubCall) error {
@@ -39,6 +42,19 @@ func (sub *unitSubRuntime) effectCommand(command presentation.UnitTextCommand, c
 				return animationEffectSelection{}, err
 			}
 			return h.readAnimationEffectSelection(q.provider, name)
+		},
+		attach: func(name string, target nap.CurrentAVReference) (bool, error) {
+			if err := q.check(); err != nil {
+				return false, err
+			}
+			if vm == nil || sub.vm != vm || vm.Actor() != actor || q.sub != sub {
+				return false, errors.New("unit: attachment callback context changed")
+			}
+			item, err := sub.metadata.AttachAnimation(sub.origin, target, name, h.currentAttachServices(q.provider))
+			if err != nil || item.Origin == nil {
+				return false, err
+			}
+			return true, q.check()
 		},
 		disabled: func() (bool, error) {
 			if err := q.check(); err != nil {
@@ -98,6 +114,33 @@ func (sub *unitSubRuntime) effectCommand(command presentation.UnitTextCommand, c
 }
 
 func (h *services) readAnimationEffectSelection(p gamecore.Provider, name string) (animationEffectSelection, error) {
+	if h.presentationDiagnostics == nil || h.presentationDiagnostics.Policy() != presentationdiag.Degrade {
+		return h.lookupAnimationEffect(p, name)
+	}
+	selected, err := h.resolveAnimationEffect(p, name, true)
+	if err == nil && selected.OtherFamily {
+		fmt.Fprintf(os.Stderr, "Bonasus extension refused an unrelated CvEffectInfo index for animation EFFECT %q\n", name)
+	}
+	if err != nil || selected.ID >= 0 || selected.OtherFamily {
+		return selected, err
+	}
+	candidate, ok := presentation.MissingEffectIdentifier(name)
+	if !ok {
+		return selected, nil
+	}
+	match, err := h.resolveAnimationEffect(p, candidate, true)
+	if err != nil || match.ID < 0 {
+		return selected, err
+	}
+	fmt.Fprintf(os.Stderr, "Bonasus extension resolved missing animation effect %q as %q at EffectInfo %d\n", name, candidate, match.ID)
+	return match, nil
+}
+
+func (h *services) lookupAnimationEffect(p gamecore.Provider, name string) (animationEffectSelection, error) {
+	return h.resolveAnimationEffect(p, name, false)
+}
+
+func (h *services) resolveAnimationEffect(p gamecore.Provider, name string, typed bool) (animationEffectSelection, error) {
 	encoded, err := h.codePage.Encode(name)
 	if err != nil {
 		return animationEffectSelection{}, err
@@ -106,10 +149,16 @@ func (h *services) readAnimationEffectSelection(p gamecore.Provider, name string
 	defer C.free(unsafe.Pointer(key))
 	var value C.x5_animation_effect_selection
 	var failure C.x5_failure
-	if C.x5_animation_effect_lookup(p.Handle, p.Base, key, &value, &failure) == 0 {
+	var ok, other C.int
+	if typed {
+		ok = C.x5_checked_animation_effect_lookup(p.Handle, p.Base, key, &value, &other, &failure)
+	} else {
+		ok = C.x5_animation_effect_lookup(p.Handle, p.Base, key, &value, &failure)
+	}
+	if ok == 0 {
 		return animationEffectSelection{}, errors.New(C.GoString(&failure.text[0]))
 	}
-	return animationEffectSelection{ID: int(value.id), Projectile: value.projectile != 0, Sticky: value.sticky != 0}, Check(p)
+	return animationEffectSelection{ID: int(value.id), Projectile: value.projectile != 0, Sticky: value.sticky != 0, OtherFamily: other != 0}, Check(p)
 }
 
 func (h *services) readOrdinaryEffectDefinition(p gamecore.Provider, id int) (TriggeredEffect, error) {

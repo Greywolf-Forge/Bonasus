@@ -371,6 +371,14 @@ func (cache *shaderTextCache) emitDefaultPrimary(sh *nap.RestShape, part *spatia
 	} else {
 		prepareCurrentPrimaryStreams(sh, part)
 	}
+	if chain := part.currentDecals; chain != nil && chain.diffuseBase {
+		raw, slot, err := currentRigidSurfaceShader(sh, raster, spatialCurrentPrimary, &currentRigidSurfaceReader{slot: -1})
+		if err != nil {
+			return "", slot, err
+		}
+		code, err := currentEnvironmentPrimaryOutput(emitCurrentPrimaryShader(raw, part, fw, fh), sh.Alpha, chain)
+		return code, slot, err
+	}
 	key := shaderTextKey{unit: true, source: raster, clamp: sh.Texturing.Textures[0].Clamp, filter: sh.Texturing.Textures[0].Filter, fw: fw, fh: fh, split: part.currentDecals != nil, flags: sh.Alpha.Flags, threshold: sh.Alpha.Threshold}
 	code, err := cache.emit(key, func() (string, error) {
 		raw, _, err := currentRigidSurfaceShader(sh, raster, spatialCurrentPrimary, &currentRigidSurfaceReader{slot: 0})

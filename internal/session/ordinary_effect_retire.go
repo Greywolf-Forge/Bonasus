@@ -7,6 +7,13 @@ import (
 	"bonasusx5/internal/nap"
 )
 
+func (m *ordinaryEffectModel) releaseModelRoot() error {
+	if m.animation != nil {
+		return m.rootOwner.Clear()
+	}
+	return m.asset.ReleaseRoot()
+}
+
 type ordinaryEffectRetirement struct {
 	unregister  func(*ordinaryEffectModel) error
 	releaseRoot func(*ordinaryEffectModel) error

@@ -135,8 +135,12 @@ func (e CurrentGeometryTextureExecution) Raster() (value CurrentShaderDrawRaster
 		return value, err
 	}
 	if present {
-		if err := requireCurrentSmoothShade(shade); err != nil {
+		flat, err := currentFlatShade(shade)
+		if err != nil {
 			return value, err
+		}
+		if flat {
+			return value, unsupportedCurrent("named shader requires its own flat color outputs")
 		}
 	}
 	return value, nil

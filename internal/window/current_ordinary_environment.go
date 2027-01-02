@@ -126,6 +126,9 @@ func currentEnvironmentMapSampler(d nap.NIFTextureDescriptorRaw) bool {
 }
 
 func currentEnvironmentPrimaryOutput(code string, alpha *nap.NIFAlphaPropertyRaw, decals *currentDecalChain) (string, error) {
+	if decals != nil && decals.diffuseBase {
+		return currentRetainedBaseOutputProfile(code, alpha, false, true)
+	}
 	if alpha != nil && alpha.Flags&1 == 0 {
 		return currentRetainedBaseOutputProfile(code, alpha, true, decals != nil)
 	}
@@ -204,13 +207,7 @@ func currentOrdinaryEnvironmentTexture(pool *GeometryResidency, source *nap.Curr
 	if err != nil {
 		return cachedTexture{}, err
 	}
-	value, err := currentResidentSourceTextureValue(resident)
-	if err == nil && resident.errorTexture {
-		value.info.ErrorTexture = true
-		value.info.Path, _ = source.Filename()
-		value.info.Width, value.info.Height = resident.width, resident.height
-	}
-	return value, err
+	return currentResidentSourceTextureValue(resident)
 }
 
 func currentResidentSourceTextureValue(resident *residentSourceTexture) (cachedTexture, error) {
@@ -231,7 +228,9 @@ func currentResidentSourceTextureValue(resident *residentSourceTexture) (cachedT
 
 		return cachedTexture{}, unboundCurrentEnvironment("typed source representation is outside the direct color, DXT and error BGR565 transports")
 	}
-	return cachedTexture{ref: resident.native, levels: resident.extra, mipCount: resident.levels}, nil
+	info := SceneTexture{Path: resident.filename, ErrorTexture: resident.errorTexture, Width: resident.width,
+		Height: resident.height, MipCount: resident.levels, SourceFaces: resident.sourceFaces}
+	return resident.cachedUpload(info), nil
 }
 
 func prepareCurrentOrdinaryEnvironment(pool *GeometryResidency, actual RendererIdentity, sh *nap.RestShape,

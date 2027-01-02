@@ -34,7 +34,13 @@ func (w *Window) rigidMoviePass(path string, nif nap.AssetRef, sh *nap.RestShape
 			tex = append(tex, cachedTexture{})
 			continue
 		}
-		t, e := w.loadModelMap(path, nif, texture)
+		var t cachedTexture
+		var e error
+		if i != 1 && texture.Source.External {
+			t, e = w.loadModelTextureStorage(path, texture.Source.File, true)
+		} else {
+			t, e = w.loadModelMap(path, nif, texture)
+		}
 		if e != nil {
 			return "", nil, e
 		}
@@ -77,12 +83,32 @@ func (w *Window) rigidMoviePass(path string, nif nap.AssetRef, sh *nap.RestShape
 		if i == 0 {
 			wrap = "repeat_enable"
 		}
-		code = spatialMips(code, t, 2, rigidSamplers[i], rigidSamplers[i], wrap)
+		var err error
+		code, err = rigidMipProgram(code, t, rigidSamplers[i], wrap)
+		if err != nil {
+			return "", nil, err
+		}
 	}
 	part.normalSource = nifStream(sh.Data.Normals)
 	part.tangentSource = nifStream(sh.Data.Bitangents)
 	part.binormalSource = nifStream(sh.Data.Tangents)
 	return code, tex, nil
+}
+
+func rigidMipProgram(code string, tex cachedTexture, sampler, wrap string) (string, error) {
+	if tex.boundedLevels == 0 {
+		return spatialMips(code, tex, 2, sampler, sampler, wrap), nil
+	}
+	before, fragment, ok := strings.Cut(code, "void fragment()")
+	call := "texture(" + sampler + ","
+	if !ok || tex.boundedLevels < 2 || tex.boundedLevels != tex.mipCount || len(tex.levels) != 0 ||
+		!strings.Contains(before, "uniform sampler2D "+sampler+":filter_linear_mipmap,"+wrap+";") ||
+		strings.Count(code, sampler) != 2 || strings.Count(fragment, call) != 1 {
+		return "", fmt.Errorf("unqualified bounded rigid texture %s", sampler)
+	}
+	words := currentOrdinaryFilterWords{min: 2, mag: 2, mip: 2}
+	reader := authoredMipReader(0, tex.mipCount, words, sampler, sampler, wrap, "", "", false)
+	return before + reader + "void fragment()" + strings.Replace(fragment, call, sampler+"_authored(", 1), nil
 }
 func (p *spatialPart) bindRigidMaps(tex []cachedTexture) error {
 	for i, t := range tex {

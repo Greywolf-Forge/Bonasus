@@ -174,31 +174,27 @@ func projectCurrentRaster(shape *RestShape, state *currentUnitProperties) error 
 	if err := projectCurrentRasterFields(shape, state); err != nil {
 		return err
 	}
-	if err := requireCurrentSmoothShade(state.reached(unitShade)); err != nil {
-		return err
-	}
-	return nil
+	flat, err := currentFlatShade(state.reached(unitShade))
+	shape.Raster.Flat = flat
+	return err
 }
 
-func requireCurrentSmoothShade(ref currentUnitPropertyRef) error {
+func currentFlatShade(ref currentUnitPropertyRef) (bool, error) {
 	if !ref.present() {
-		return nil
+		return false, nil
 	}
 	if ref.generated != nil {
 		if ref.generated.flags&1 == 0 {
-			return unsupportedCurrent("generated NiShadeProperty flat shading requires its actual CURRENT draw lowering")
+			return false, unsupportedCurrent("generated NiShadeProperty flat shading requires its actual CURRENT draw lowering")
 		}
-		return nil
+		return false, nil
 	}
 	value, err := ref.propertyFlagObservation()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if value.kind != "NiShadeProperty" || value.flagsKnown&1 == 0 {
-		return unsupportedCurrent("Shade requires its known smooth-shading field")
+		return false, unsupportedCurrent("Shade requires its known smooth-shading field")
 	}
-	if value.flags&1 == 0 {
-		return unsupportedCurrent("NiShadeProperty flat shading requires its actual CURRENT draw lowering")
-	}
-	return nil
+	return value.flags&1 == 0, nil
 }

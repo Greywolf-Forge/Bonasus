@@ -234,6 +234,14 @@ func (p *EffectIssuer) loadSourceBytesResolvedStream(data []byte, path string, b
 	if err != nil {
 		return fail(err)
 	}
+	if assets != nil && assets.extendedNAP != nil {
+		if err = stream.extendAlphaTargets(path, walk.Records, assets.extendedNAP); err != nil {
+			return fail(err)
+		}
+		if err = stream.extendTextureTargets(path, walk.Records, assets.extendedNAP); err != nil {
+			return fail(err)
+		}
+	}
 	geometry, err := geometryFromWalk(data, header, walk, true)
 	if err != nil {
 		return fail(err)

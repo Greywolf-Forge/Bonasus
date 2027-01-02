@@ -6,11 +6,9 @@ package session
 import (
 	"errors"
 	"image"
-	"math"
 
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/nap"
-	"bonasusx5/internal/pc24"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/terrain"
 )
@@ -62,14 +60,7 @@ func currentFogGeometry(relief *terrain.Relief, mapSize image.Point) (FogEffectG
 		return FogEffectGeometry{}, errors.New("FoW geometry requires the same actual map and Landscape")
 	}
 	width, height := relief.Dimensions()
-	span := relief.PlotSize()
-	if width <= 1 || height <= 1 || uint64(width) > math.MaxUint32 || uint64(height) > math.MaxUint32 ||
-		!(span > 0) || math.IsInf(float64(span), 0) {
-		return FogEffectGeometry{}, errors.New("FoW geometry has invalid actual source grid extents")
-	}
-	spacing := float32(pc24.Div(float64(span), 16))
-	return FogEffectGeometry{MapSize: mapSize, Samples: [2]uint32{uint32(width), uint32(height)},
-		Spacing: [2]float32{spacing, spacing}, TerrainSpan: span}, nil
+	return FogGeometry(mapSize, width, height, relief.PlotSize())
 }
 
 func (h *services) publishCurrentFog(view *presentation.Visibility) (*nap.CurrentEffectObservation, error) {
@@ -81,7 +72,7 @@ func (h *services) publishCurrentFog(view *presentation.Visibility) (*nap.Curren
 	if err := fog.targetVisibility(view, live && !h.worldBuilder); err != nil {
 		return nil, err
 	}
-	return h.prepareCurrentFog(fog)
+	return fog.Prepare(h.graphicsAssets)
 }
 
 func (h *services) advanceFrameFog(publication *presentation.UnitFramePublication) error {
@@ -105,26 +96,7 @@ func (h *services) advanceCurrentFog(delta float32) (*nap.CurrentEffectObservati
 	if err = fog.writeVisibility(raster); err != nil {
 		return nil, err
 	}
-	return h.prepareCurrentFog(fog)
-}
-
-func (h *services) prepareCurrentFog(fog *FogEffect) (*nap.CurrentEffectObservation, error) {
-	source, err := fog.SourceTexture()
-	if err != nil {
-		return nil, err
-	}
-	accepted, err := h.graphicsAssets.PrepareCurrentSourceTexture(source)
-	if err != nil {
-		return nil, err
-	}
-	if !accepted {
-		return nil, &nap.UnsupportedCurrent{Operation: "FoW source renderer rejected actual Create/Update preparation"}
-	}
-	effect, err := fog.EffectReference()
-	if err != nil {
-		return nil, err
-	}
-	return effect.Observe()
+	return fog.Prepare(h.graphicsAssets)
 }
 
 func (h *services) retireCurrentFog(p gamecore.Provider) error {

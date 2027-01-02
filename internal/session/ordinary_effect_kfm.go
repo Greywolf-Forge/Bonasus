@@ -18,6 +18,7 @@ type ordinaryEffectKFMConstruction struct {
 	initializeCallbacks func() error
 	bindCalls           func(*ordinaryEffectAnimation) presentation.UnitPathServices
 	incarnation         uint32
+	observation         *EffectKFMObservation
 }
 
 func (m *ordinaryEffectModel) loadKFM(path string, c ordinaryEffectKFMConstruction) error {
@@ -38,6 +39,9 @@ func (m *ordinaryEffectModel) loadKFM(path string, c ordinaryEffectKFMConstructi
 		return errors.New("effect: cannot read a null KFM")
 	}
 	tool := a.kfmOutput.BorrowKFM()
+	if c.observation != nil {
+		c.observation.SHA256 = a.kfmOutput.Reference.SHA256
+	}
 	if err = a.kfmOutput.ReleaseRoot(); err != nil {
 		return err
 	}
@@ -78,7 +82,11 @@ func (m *ordinaryEffectModel) loadKFM(path string, c ordinaryEffectKFMConstructi
 		}
 		return v
 	}
-	a.bodyOutput, err = c.assets.Acquire(cString(base)+cString(model), 0x24)
+	name := cString(base) + cString(model)
+	if c.observation != nil {
+		c.observation.Model = name
+	}
+	a.bodyOutput, err = c.assets.Acquire(name, 0x24)
 	if err != nil {
 		return err
 	}
@@ -93,8 +101,12 @@ func (m *ordinaryEffectModel) loadKFM(path string, c ordinaryEffectKFMConstructi
 		root = origin.Root()
 	}
 
-	if _, err = wrapper.Actor().RebindBody(origin, root); err != nil {
+	bound, err := wrapper.Actor().RebindBody(origin, root)
+	if err != nil {
 		return err
+	}
+	if c.observation != nil {
+		c.observation.Rebound = &bound
 	}
 	if body != nil {
 		if err = body.ReleaseRoot(); err != nil {

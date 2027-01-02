@@ -44,6 +44,8 @@ func (i *CurrentImport) nativeClone(selected int, clock *InlineTimeCache, cloneR
 	out.graphicsRandom = i.tree.graphicsRandom
 	out.pathBankProcess = i.tree.pathBankProcess
 	copyImport := &CurrentImport{identity: newCurrentImportIdentity(), physicalSource: i.physicalSource, tree: out, rig: i.rig, root: -1, records: make(map[int][]int), controllerIssues: maps.Clone(i.controllerIssues)}
+	copyImport.extensionReport = i.extensionReport
+	copyImport.effectSockets = i.effectSockets
 	var inline *nativeInlineCopy
 	defer func() {
 		if returned != nil {
@@ -214,9 +216,10 @@ func (i *CurrentImport) nativeClone(selected int, clock *InlineTimeCache, cloneR
 		node.local, node.flags, node.namePresent = fresh.local, fresh.flags, false
 		node.nameOwner = currentNameOwner{manager: out.effects.currentNames()}
 
-		node.record = old.record
+		clonedRecord := cloneAVRecord(old.record)
+		node.record = clonedRecord
 		if old.record.Name != "" {
-			metadata := *old.record
+			metadata := *clonedRecord
 			metadata.Name = ""
 			node.record = &metadata
 		}
@@ -279,9 +282,9 @@ func (i *CurrentImport) nativeClone(selected int, clock *InlineTimeCache, cloneR
 
 		name, present, err := inline.copyName(&node.nameOwner, old.nameOwner, old.namePresent)
 		if name == old.record.Name {
-			node.record = old.record
+			node.record = clonedRecord
 		} else if name != node.record.Name {
-			metadata := *old.record
+			metadata := *clonedRecord
 			metadata.Name = name
 			node.record = &metadata
 		}
@@ -771,7 +774,7 @@ func (dst *CurrentTree) adoptCurrent(source *CurrentImport, publishRoot bool) (*
 				return nil, errors.New("CURRENT transfer has an invalid effect exclusion")
 			}
 		}
-		for _, links := range [][]CurrentEffectReference{node.effectLinks.references(), node.lightBinding.objects, node.lightBinding.projected} {
+		for _, links := range [][]CurrentEffectReference{node.effectLinks.references(), node.lightBinding.objects, node.lightBinding.projectedLights, node.lightBinding.projected} {
 			for _, ref := range links {
 				if err := old.checkAdoptEffectReference(ref); err != nil {
 					return nil, err
@@ -781,6 +784,11 @@ func (dst *CurrentTree) adoptCurrent(source *CurrentImport, publishRoot bool) (*
 		for _, target := range node.effectTargets {
 			if target == nil || !node.effectSnapshot && (target.replaced || target.record == nil) {
 				return nil, errors.New("CURRENT transfer has an invalid reverse effect target")
+			}
+		}
+		if !node.lightBinding.fogMap.IsNull() {
+			if err := old.checkAdoptEffectReference(node.lightBinding.fogMap); err != nil {
+				return nil, err
 			}
 		}
 		if node.environment.known && node.environment.effect.node != nil {

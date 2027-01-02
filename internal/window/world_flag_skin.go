@@ -35,7 +35,7 @@ func (l *Land) bindCurrentFlagRigidProgram(input *packetFlagInputs, shape *nap.R
 
 func (part *spatialPart) softwareUV(shape *nap.RestShape, slot int) ([]nap.NIFVec2, error) {
 	set := 0
-	if part.currentProgram == nil || part.currentProgram.mechFixed == nil {
+	if part.currentProgram == nil || part.currentProgram.mechFixed == nil && part.currentProgram.fx == nil {
 		if shape.Texturing == nil || slot < 0 || len(shape.Texturing.Textures) <= slot || !shape.Texturing.Textures[slot].Enabled {
 			return nil, &nap.UnsupportedCurrent{Operation: "software draw lacks its BASE map"}
 		}
@@ -102,7 +102,7 @@ func (c currentDrawContext) bindNamedSoftwareGeometry(inputs interface{ DrawTran
 			continue
 		}
 		normal := shape.Normals[index]
-		if program.flag != nil {
+		if program.flag != nil || program.fx != nil {
 
 			part.normalSource[index] = [3]float32{normal.X, normal.Y, normal.Z}
 			continue
@@ -114,6 +114,11 @@ func (c currentDrawContext) bindNamedSoftwareGeometry(inputs interface{ DrawTran
 				return errors.New("nonfinite CURRENT Flag world normal")
 			}
 			part.normalSource[index][row] = float32(value)
+		}
+	}
+	if program.fx != nil {
+		if err := program.fx.softwareAttributes(shape, part); err != nil {
+			return err
 		}
 	}
 	part.indices, part.renderLayer, part.bodyClass = indices, layer, int(class)
@@ -130,7 +135,9 @@ func (c currentDrawContext) bindNamedSoftwareGeometry(inputs interface{ DrawTran
 			(*C.float)(unsafe.Pointer(unsafe.SliceData(part.points))),
 			(*C.float)(unsafe.Pointer(unsafe.SliceData(uv))),
 			nil, (*C.float)(unsafe.Pointer(unsafe.SliceData(part.normalSource))),
-			nil, nil, nil, C.size_t(len(part.points)), &upload.failure) == 0 {
+			(*C.float)(unsafe.Pointer(unsafe.SliceData(part.tangentSource))),
+			(*C.float)(unsafe.Pointer(unsafe.SliceData(part.binormalSource))),
+			(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(part.colors))), C.size_t(len(part.points)), &upload.failure) == 0 {
 			return errors.New(C.GoString(&upload.failure.text[0]))
 		}
 	}

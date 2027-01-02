@@ -42,7 +42,13 @@ func currentControllerChainForImport(records []NIFRecordRange, owner int, physic
 				}
 			}
 			if !validTarget || c.Interpolator >= int32(len(records)) {
-				return nil, fmt.Errorf("CURRENT controller %d has invalid owner or input", id)
+				target := "outside record table"
+				if c.Target >= 0 && int(c.Target) < len(records) {
+					target = records[c.Target].Type
+				} else if c.Target == -1 {
+					target = "NULL"
+				}
+				return nil, fmt.Errorf("CURRENT controller %d has invalid owner or input (%s, owner #%d %s, target #%d %s, interpolator #%d)", id, r.Type, owner, records[owner].Type, c.Target, target, c.Interpolator)
 			}
 		}
 		ids = append(ids, id)
@@ -117,6 +123,13 @@ func prepareCurrentInlineVisit(rig *Rig, visitOwners func(func(int32, int) error
 		for _, id := range chains[owner] {
 			record := &records[id]
 			c := currentControllerClock(record)
+			if record.Type == "NiControllerManager" && physicalSource != nil {
+				ctrl := physicalSource.records[id].controller
+				if ctrl == nil || ctrl.manager == nil || ctrl.manager.physical != ctrl || !ctrl.loaded || ctrl.life.terminal {
+					return nil, nil, unsupportedCurrent("CURRENT manager requires its loaded physical controller")
+				}
+				continue
+			}
 			if record.Type == "NiBoneLODController" && physicalSource != nil {
 
 				ctrl := physicalSource.records[id].controller
@@ -513,6 +526,8 @@ func (i *CurrentImport) sampleCurrentController(id int32, owner, object int, at 
 			}
 			return nil
 		}
+	} else if handled, err := i.sampleSourceManager(id, at); handled {
+		return err
 	}
 	if handled, err := i.sampleCurrentLight(id, owner, at); handled || err != nil {
 		if err != nil {

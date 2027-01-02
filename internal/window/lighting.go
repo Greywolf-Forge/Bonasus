@@ -153,13 +153,13 @@ func (p *preparedLight) bind(w *Window, draw *C.x5_canvas_world, key terrainMate
 	code := fmt.Sprintf(landLightShader, a[0], a[1], a[2], a[3], p.scale[0], p.scale[1], sampler, detail, lighting, alpha)
 	levels := key.levels
 	if key.grid != "" {
-		levels = grid.terrainLevels
+		levels = grid.boundedLevels
 	}
 	code, err := terrainMipProgram(code, sampler, levels, "UV")
 	if err != nil {
 		return err
 	}
-	code, err = terrainMipProgram(code, "source_detail", d.terrainLevels, "detail_uv")
+	code, err = terrainMipProgram(code, "source_detail", d.boundedLevels, "detail_uv")
 	if err != nil {
 		return err
 	}

@@ -12,14 +12,21 @@ type currentMultiBody struct {
 }
 
 type currentMultiTarget struct {
-	count   uint16
-	blends  []*currentBlend
-	targets []*plotCurrentAV
+	count      uint16
+	additional uint16
+	blends     []*currentBlend
+	targets    []*plotCurrentAV
 
 	reboundBody               *currentMultiBody
 	deleting                  bool
 	deleteRemaining           int
 	blendsFreed, targetsFreed bool
+}
+
+func initializeMultiBlend(b *currentBlend) {
+	*b = *newCurrentBlendBase(0, 0)
+	b.slots = nil
+	b.life = &currentAnimationLifetime{kind: "NiBlendTransformInterpolator"}
 }
 
 func (m *currentMultiTarget) construct(count uint16) error {
@@ -34,10 +41,8 @@ func (m *currentMultiTarget) construct(count uint16) error {
 
 	cells := make([]currentBlend, int(count))
 	for j := range m.blends {
-		cells[j] = *newCurrentBlendBase(0, 0)
 		b := &cells[j]
-		b.slots = nil
-		b.life = &currentAnimationLifetime{kind: "NiBlendTransformInterpolator"}
+		initializeMultiBlend(b)
 		m.blends[j] = b
 	}
 	for _, b := range m.blends {

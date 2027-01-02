@@ -133,7 +133,7 @@ func (c currentDrawContext) appendRigidMechPart(pass *currentUnitDrawPass, row n
 		if err = c.bindNamedRow(row, c.unitParent, shape, part, program, class); err != nil {
 			return cachedTexture{}, err
 		}
-		if err = w.publishFixedMech(shape, part, program, read); err != nil {
+		if err = w.publishFixedMech(&pass.report, shape, part, program, read); err != nil {
 			return cachedTexture{}, err
 		}
 		s := scene{w: w}

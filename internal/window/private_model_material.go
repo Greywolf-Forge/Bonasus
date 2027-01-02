@@ -5,6 +5,7 @@ package window
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	"bonasusx5/internal/nap"
@@ -65,7 +66,22 @@ func privateLightTerms(lights []nap.StaticLightRig, ambient, diffuse string) (st
 	return code, nil
 }
 
-func privateHighlightTerms(lights []nap.StaticLightRig, power string) (string, error) {
+func privateSpecularFactor(toward string, power float32) (string, error) {
+	if power < 0 || math.IsNaN(float64(power)) || math.IsInf(float64(power), 0) {
+		return "", errors.New("invalid specular power")
+	}
+	dot := "dot(n,normalize(" + toward + "+view))"
+	if power == 0 {
+		return "(" + dot + ">0.?1.:0.)", nil
+	}
+	return "pow(max(" + dot + ",0.)," + shaderFloat(power) + ")", nil
+}
+
+func privateHighlightTerms(lights []nap.StaticLightRig, power float32) (string, error) {
+	factor, err := privateSpecularFactor("toward", power)
+	if err != nil {
+		return "", err
+	}
 	code := ""
 	for _, l := range lights {
 		toward, energy, weight := lightRGB(privateLightSource(l)), l.Specular, ""
@@ -78,8 +94,8 @@ func privateHighlightTerms(lights []nap.StaticLightRig, power string) (string, e
 			toward, energy = lightRGB(position)+"-pos", [3]float32{v.X, v.Y, v.Z}
 			weight = falloff + "/(" + shaderFloat(a[0]) + "+" + shaderFloat(a[1]) + "*d+" + shaderFloat(a[2]) + "*d*d)"
 		}
-		code += fmt.Sprintf("{vec3 delta=%s;float d=length(delta);vec3 toward=delta/max(d,1e-6);if(dot(n,toward)>0.){spec+=%s*pow(max(dot(n,normalize(toward+view)),0.),%s)%s;}}",
-			toward, lightRGB(nap.NIFVec3{X: energy[0] * l.Dimmer, Y: energy[1] * l.Dimmer, Z: energy[2] * l.Dimmer}), power, weight)
+		code += fmt.Sprintf("{vec3 delta=%s;float d=length(delta);vec3 toward=delta/max(d,1e-6);if(dot(n,toward)>0.){spec+=%s*%s%s;}}",
+			toward, lightRGB(nap.NIFVec3{X: energy[0] * l.Dimmer, Y: energy[1] * l.Dimmer, Z: energy[2] * l.Dimmer}), factor, weight)
 	}
 	return code, nil
 }

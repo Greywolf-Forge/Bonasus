@@ -246,9 +246,6 @@ func (s *currentSourceStream) construct(record int, kind string) error {
 	if s.imageSource && !isCurrentNIFImageRecord(kind) {
 		return unsupportedCurrent("SOURCE NIF image factory %s has no qualified image receiver", kind)
 	}
-	if s.kfSource && !isCurrentKFSourceKind(kind, s.version) {
-		return unsupportedCurrent("SOURCE KF factory %s has no qualified physical receiver", kind)
-	}
 	if kind == "NiRangeLODData" {
 		return s.constructRangeLOD(record)
 	}

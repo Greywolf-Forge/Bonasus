@@ -20,6 +20,11 @@ func (s *currentSourceStream) postLinkGeometryRecord(origin *CurrentImport, reco
 		if err := s.assets.postLinkGeometryShaderRecord(origin, record, descriptor); err != nil {
 			return err
 		}
+		if s.assets.extendedNAP != nil && node.shader != nil && !node.shader.descriptor && node.skin != nil {
+			if err := s.extendShaderSkin(origin.tree, record, node); err != nil {
+				return err
+			}
+		}
 	}
 	return s.releasePostLinkShader()
 }

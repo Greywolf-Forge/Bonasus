@@ -86,7 +86,8 @@ func chooseSavedWorld(w *window.Window, app *menuApplication, loader playLoader,
 		}
 		path = parent
 	}
-	prompt, err := menuWorkWithText(w, app.link.textWidths, func(context.Context) (window.FilePrompt, error) {
+	listed := make(map[string]*campaignSave)
+	prompt, err := menuWorkWithText(w, app.link.textWidths, func(ctx context.Context) (window.FilePrompt, error) {
 		var prompt window.FilePrompt
 		err := app.call(func(rt *script.Runtime, _ gamecore.Provider, text *gametext.Catalog) error {
 			var err error
@@ -94,6 +95,12 @@ func chooseSavedWorld(w *window.Window, app *menuApplication, loader playLoader,
 			prompt.Folders = root
 			return err
 		})
+		if err == nil {
+			for _, row := range loader.campaignSaves(ctx, prompt.Extension) {
+				listed[row.Path] = &row
+				prompt.Shortcuts = append(prompt.Shortcuts, row.FileShortcut)
+			}
+		}
 		return prompt, err
 	})
 	if err != nil {
@@ -114,7 +121,7 @@ func chooseSavedWorld(w *window.Window, app *menuApplication, loader playLoader,
 	var verified *verifiedWorld
 	var failure error
 	_, err = menuWork(w, func(ctx context.Context) (struct{}, error) {
-		verified, failure = loader.prepareProfile(ctx, name)
+		verified, failure = loader.prepareSelection(ctx, name, listed[name])
 		return struct{}{}, nil
 	})
 	if err != nil {

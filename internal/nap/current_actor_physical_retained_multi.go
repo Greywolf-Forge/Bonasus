@@ -72,6 +72,7 @@ func (m *currentActorManager) bindPhysicalRetainedMulti(s *currentActorSequence,
 		return err
 	}
 	if channel == 0xffff {
+		s.bindings[index].miss = bindMultiChannel
 
 		return nil
 	}

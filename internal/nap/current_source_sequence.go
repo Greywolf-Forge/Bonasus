@@ -106,6 +106,7 @@ func (r *nifRecordReader) readCurrentSequenceRecord(kind string) error {
 			return errors.New("SOURCE StringPalette lost factory pointer")
 		}
 		v.Palette, err = loadCurrentStringPalette(&c, entry.stringPalette)
+		v.PaletteUsed = entry.stringPalette.used
 	default:
 		return errors.New("invalid physical sequence loader")
 	}

@@ -37,6 +37,35 @@ type FogEffect struct {
 	retired           bool
 }
 
+func FogGeometry(mapSize image.Point, width, height int, span float32) (FogEffectGeometry, error) {
+	if mapSize.X <= 0 || mapSize.Y <= 0 || width <= 1 || height <= 1 || uint64(width) > math.MaxUint32 || uint64(height) > math.MaxUint32 ||
+		!(span > 0) || math.IsInf(float64(span), 0) {
+		return FogEffectGeometry{}, errors.New("FoW geometry has invalid actual source grid extents")
+	}
+	spacing := float32(pc24.Div(float64(span), 16))
+	return FogEffectGeometry{MapSize: mapSize, Samples: [2]uint32{uint32(width), uint32(height)},
+		Spacing: [2]float32{spacing, spacing}, TerrainSpan: span}, nil
+}
+
+func (fog *FogEffect) Prepare(assets *nap.CurrentAssets) (*nap.CurrentEffectObservation, error) {
+	source, err := fog.SourceTexture()
+	if err != nil {
+		return nil, err
+	}
+	accepted, err := assets.PrepareCurrentSourceTexture(source)
+	if err != nil {
+		return nil, err
+	}
+	if !accepted {
+		return nil, &nap.UnsupportedCurrent{Operation: "FoW source renderer rejected actual Create/Update preparation"}
+	}
+	effect, err := fog.EffectReference()
+	if err != nil {
+		return nil, err
+	}
+	return effect.Observe()
+}
+
 func NewFogEffect(assets *nap.CurrentAssets, process *nap.EffectIssuer, geometry FogEffectGeometry) (f *FogEffect, err error) {
 	if assets == nil || process == nil {
 		return nil, errors.New("FoW construction requires the actual asset/process owner")

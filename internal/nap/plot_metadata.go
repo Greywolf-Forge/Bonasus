@@ -254,7 +254,8 @@ func (s *PlotMetadata) replaceGeometryWith(id int, useZ bool, call currentMetada
 				return id, "", nil
 			}
 		}
-		if old.currentShape().Data.Vertices == nil {
+		if old.shape.contourData().Vertices == nil {
+			s.diagnostics = append(s.diagnostics, fmt.Sprintf("Contour error: input verts null! (object #%d %q)", id, old.shape.Name))
 			return id, "", nil
 		}
 	} else if old.parent < 0 {

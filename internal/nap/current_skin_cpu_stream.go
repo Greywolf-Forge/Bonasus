@@ -259,24 +259,27 @@ func admitCurrentSkinCPUStreamInputs(data, physical *CurrentGeometryData) error 
 		_, err := data.StaticSourceAllocation()
 		return err
 	}
-	if data.modified != currentGeometryUV || data.private || data.source == nil ||
-		data.allocation == nil || data.sourceRecord < 0 {
-		return unsupportedCurrent("ordinary Skin mutable input requires imported UV-only physical streams")
+	if data.private || data.source == nil || data.allocation == nil || data.sourceRecord < 0 {
+		return unsupportedCurrent("ordinary Skin mutable input requires imported physical streams")
+	}
+	const morph = currentGeometryVertices | currentGeometryNormals | currentGeometryTangents | currentGeometryBitangents
+	if other := data.modified &^ currentGeometryUV; other != 0 && (!data.morphApplied || other&^morph != 0) {
+		return unsupportedCurrent("ordinary Skin mutable input requires complete Morph or UV streams")
 	}
 	if physical == nil || physical.current == nil || physical.snapshot || physical.private ||
 		!physical.current.loaded || physical.source != data.source ||
 		physical.sourceRecord != data.sourceRecord || physical.allocation != data.allocation {
-		return unsupportedCurrent("ordinary Skin UV input lost its actual imported Data allocation")
+		return unsupportedCurrent("ordinary Skin input lost its actual imported Data allocation")
 	}
 	if data.snapshot {
 		if data.current != nil || data.rendererSource != physical {
-			return unsupportedCurrent("ordinary Skin UV snapshot lost its physical Data borrow")
+			return unsupportedCurrent("ordinary Skin snapshot lost its physical Data borrow")
 		}
 	} else if data != physical {
-		return unsupportedCurrent("ordinary Skin UV input is not its physical Data or detached observation")
+		return unsupportedCurrent("ordinary Skin input is not its physical Data or detached observation")
 	}
 	if physical.consistency()&0xf000 != 0x8000 {
-		return unsupportedCurrent("ordinary Skin UV input requires the reached dynamic Type2 data profile")
+		return unsupportedCurrent("ordinary Skin input requires the reached dynamic Type2 data profile")
 	}
 	return nil
 }

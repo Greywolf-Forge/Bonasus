@@ -18,7 +18,8 @@ func poseSkinView(state *currentSkinState, shape *RestShape, link func(currentSk
 }
 
 func poseSkinViewForCPU(state *currentSkinState, shape *RestShape, link func(currentSkinAVRef) (int32, error), software bool) (*poseSkin, error) {
-	if state.data == nil || len(state.bones) != len(state.data.value.Bones) || !state.data.value.HasVertexWeights {
+	bones, ok := state.dataBoneLinks()
+	if !ok || !state.data.value.HasVertexWeights {
 		return nil, errors.New("software skin requires matched bones and authored vertex weights")
 	}
 	value := &poseSkin{instance: state.source, data: state.data.value}
@@ -27,15 +28,15 @@ func poseSkinViewForCPU(state *currentSkinState, shape *RestShape, link func(cur
 	if err != nil {
 		return nil, err
 	}
-	value.instance.Bones = make([]int32, len(state.bones))
-	for index, ref := range state.bones {
+	value.instance.Bones = make([]int32, len(bones))
+	for index, ref := range bones {
 		value.instance.Bones[index], err = link(ref)
 		if err != nil {
 			return nil, err
 		}
 	}
 	shape.SkinIssue = ""
-	shape.Bones = len(state.bones)
+	shape.Bones = len(bones)
 	value.instance.Partition = -1
 	if state.partition != nil {
 		value.instance.Partition = int32(state.partition.value.RecordIndex)
@@ -49,7 +50,7 @@ func poseSkinViewForCPU(state *currentSkinState, shape *RestShape, link func(cur
 		if state.partition == nil {
 			err = errors.New("named skin lacks indexed normals or partition")
 		} else {
-			value.indexed, err = plotPartitionVertices(state.partition.value, len(state.bones), shape)
+			value.indexed, err = plotPartitionVertices(state.partition.value, len(bones), shape)
 			if value.indexed != nil {
 
 				value.indexed.source = &state.partition.value

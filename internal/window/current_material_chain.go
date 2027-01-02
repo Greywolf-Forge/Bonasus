@@ -37,7 +37,7 @@ type currentDecalLinks struct {
 
 func (part *spatialPart) decalLinks(environment bool) (currentDecalLinks, bool) {
 	chain := part.currentDecals
-	if chain == nil || chain.baseSource == nil || len(chain.passes) != 1 {
+	if !chain.typed() || len(chain.passes) != 1 {
 		return currentDecalLinks{}, false
 	}
 	pass := &chain.passes[0]

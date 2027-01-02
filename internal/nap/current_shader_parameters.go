@@ -93,8 +93,8 @@ func (t *CurrentShaderTechnique) SetVector(index int, vector [4]uint32) error {
 	if err != nil {
 		return err
 	}
-	if typ.Type != 3 || typ.Class != 1 || typ.Rows != 1 || (typ.Columns != 3 && typ.Columns != 4) || typ.Elements != 0 {
-		return unsupportedCurrent("SetVector requires a nonarray float vector3 or vector4")
+	if typ.Type != 3 || typ.Class != 1 || typ.Rows != 1 || (typ.Columns < 2 || typ.Columns > 4) || typ.Elements != 0 {
+		return unsupportedCurrent("SetVector requires a nonarray float vector of width 2..4")
 	}
 	copy(words, vector[:typ.Columns])
 	return nil

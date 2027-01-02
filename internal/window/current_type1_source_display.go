@@ -35,6 +35,10 @@ func currentSourceDisplayType1Geometry(sh *nap.RestShape, chain *currentDecalCha
 		}
 	}
 	for _, slot := range []int{0, 6} {
+		if slot == 0 && chain.diffuseBase {
+
+			continue
+		}
 		source, known, err := sh.Texturing.Textures[slot].ObserveCurrentSourceTexture()
 		if err != nil {
 			return err
@@ -54,8 +58,11 @@ func currentSourceDisplayType1Operands(sh *nap.RestShape, chain *currentDecalCha
 	if err != nil {
 		return err
 	}
-	if chain.baseSource == nil || !chain.baseSource.SameSource(base) || chain.baseTexture.ref == nil ||
-		chain.fog.texture.ref != chain.baseTexture.ref ||
+	matched := chain.baseSource != nil && chain.baseSource.SameSource(base) && chain.baseTexture.ref != nil
+	if chain.diffuseBase {
+		matched = chain.baseSource == nil && chain.baseTexture.ref == nil && base == nil
+	}
+	if !matched || chain.fog.texture.ref != chain.baseTexture.ref ||
 		sourceDisplayType1BaseDescriptor(chain.base) != sourceDisplayType1BaseDescriptor(sh.Texturing.Textures[0]) {
 		return unboundCurrentDecal("source-display Type1 lost its prepared physical BASE/alpha operand")
 	}
@@ -88,7 +95,7 @@ func currentSourceDisplayType1Prepared(sh *nap.RestShape, chain *currentDecalCha
 		e.alpha.Flags != sh.Alpha.Flags || e.alpha.Threshold != sh.Alpha.Threshold {
 		return zero, unboundCurrentDecal("combined source-display chain lacks its closed Type1/BASE/Alpha/target companion")
 	}
-	if err := e.target.owner.unitShaderCompiler().checkDisplayCoverage(type1CoverageText, e.code, e.alpha); err != nil {
+	if err := e.target.owner.unitShaderCompiler().checkDisplayCoverage(chain.coverageStage(), e.code, e.alpha); err != nil {
 		return zero, err
 	}
 	return e, nil
@@ -121,6 +128,9 @@ func (w *Window) emitSourceDisplayType1Multiply(target spatialTargetBorrow, sh *
 	key := shaderTextKey{stage: type1DisplayText, source: code, filter: chain.base.Filter,
 		extraLevels: len(chain.baseTexture.levels), mipCount: chain.baseTexture.mipCount}
 	code, err = compiler.emit(key, func() (string, error) {
+		if chain.diffuseBase {
+			return code, nil
+		}
 		const declaration = "uniform sampler2D albedo_tex:source_color,"
 		if strings.Count(code, declaration) != 1 {
 			return "", unboundCurrentDecal("source-display Type1 changed its single BASE alpha reader")
@@ -132,25 +142,43 @@ func (w *Window) emitSourceDisplayType1Multiply(target spatialTargetBorrow, sh *
 		return zero, err
 	}
 	alpha := nap.NIFAlphaPropertyRaw{Flags: sh.Alpha.Flags, Threshold: sh.Alpha.Threshold}
-	if err := compiler.checkDisplayCoverage(type1CoverageText, code, alpha); err != nil {
+	if err := compiler.checkDisplayCoverage(chain.coverageStage(), code, alpha); err != nil {
 		return zero, err
 	}
 	return sourceDisplayType1MultiplyEmission{code: code, target: target, alpha: alpha,
 		base: sourceDisplayType1BaseDescriptor(chain.base)}, nil
 }
 
+func (c *currentDecalChain) coverageStage() shaderTextStage {
+	if c.diffuseBase {
+		return diffuseType1CoverageText
+	}
+	return type1CoverageText
+}
+
 func sourceDisplayType1CodePostcondition(code string, alpha nap.NIFAlphaPropertyRaw) error {
+	return checkType1Alpha(code, alpha, false)
+}
+
+func checkType1Alpha(code string, alpha nap.NIFAlphaPropertyRaw, diffuse bool) error {
 	if !currentOpaqueAlpha(&alpha) {
 		if _, err := sourceDisplayEnvironmentAlpha(&alpha); err != nil {
 			return err
 		}
 	}
 	cut := spatialAlphaCut(&alpha)
-	ordered := ".a*current_primary0.a;" + cut + "vec3 fog=" + mapSpatialFogSample(0, 0) +
+	operand := ".a*current_primary0.a;"
+	if diffuse {
+		if strings.Contains(code, "albedo_tex") {
+			return unboundCurrentDecal("diffuse Type1 introduced a BASE sampler")
+		}
+		operand = "float alpha=current_primary0.a;"
+	}
+	ordered := operand + cut + "vec3 fog=" + mapSpatialFogSample(0, 0) +
 		";ALBEDO=display_rgb(fog);ALPHA=1.0;"
 	if strings.Count(code, spatialDisplayRGB) != 1 || strings.Count(code, "display_rgb(") != 2 ||
 		strings.Count(code, ",blend_mul;") != 1 || strings.Count(code, "void fragment()") != 1 ||
-		strings.Count(code, "float alpha=") != 1 || strings.Count(code, ".a*current_primary0.a;") != 1 ||
+		strings.Count(code, "float alpha=") != 1 || strings.Count(code, operand) != 1 ||
 		strings.Count(code, "ALBEDO=") != 1 || strings.Count(code, "ALPHA=") != 1 ||
 		strings.Count(code, ordered) != 1 || strings.Count(code, "discard") != strings.Count(cut, "discard") ||
 		strings.Contains(code, "source_color") {
@@ -178,7 +206,7 @@ func (e sourceDisplayType1MultiplyEmission) materialCode(part *spatialPart, sh *
 		code, priority = worldMaterialOrderMode(code, sh, part.bodyClass, part.deferAlpha)
 	}
 	code = part.retainedShader(code)
-	if err := e.target.owner.unitShaderCompiler().checkDisplayCoverage(type1CoverageText, code, e.alpha); err != nil {
+	if err := e.target.owner.unitShaderCompiler().checkDisplayCoverage(part.currentDecals.coverageStage(), code, e.alpha); err != nil {
 		return "", 0, err
 	}
 

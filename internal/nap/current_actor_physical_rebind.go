@@ -108,7 +108,12 @@ func (a *CurrentActor) rebindPhysicalBody(next *CurrentImport, root, master int)
 		}
 		if f.phase == 4 {
 			for f.restoreIndex < f.savedCount {
-				if err := f.sequence.physical.blocks[f.restoreIndex].controller.Set(f.saved[f.restoreIndex].value); err != nil {
+				saved := f.saved[f.restoreIndex].value
+
+				if saved.controller != nil && saved.controller.kfSingle {
+					saved = currentSourceRootReference{}
+				}
+				if err := f.sequence.physical.blocks[f.restoreIndex].controller.Set(saved); err != nil {
 					return false, err
 				}
 				f.restoreIndex++

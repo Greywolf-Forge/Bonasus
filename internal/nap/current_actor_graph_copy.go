@@ -39,7 +39,7 @@ func (g *currentActorGraphCopy) bankCopy(b *currentControllerBank) *currentContr
 	if origin := g.origins[b.origin]; origin != nil {
 		copy.origin = origin
 		origin.managed = &copy
-		if b.actor != nil {
+		if b.actor != nil && b.origin.actor == b.actor {
 			origin.actor = g.actor
 		}
 	}

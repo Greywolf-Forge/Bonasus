@@ -68,11 +68,15 @@ func skinCPUNormalSpace(data NIFTriShapeDataRaw) bool {
 }
 
 func accumulateSkinCPU(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw, positions, normals []NIFVec3) error {
+	return accumulateSkinStreams(read, data, positions, normals, nil, nil)
+}
+
+func accumulateSkinStreams(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw, positions, normals, binormals, tangents []NIFVec3) error {
 	skin := read.skinCPUData()
 	if skin == nil {
 		return errors.New("software Skin requires its initialized projection and selected Data")
 	}
-	if !skin.HasVertexWeights || read.skinCPUBoneCount() != len(skin.Bones) {
+	if !completeSkinCPUData(read) {
 		return errors.New("software Skin requires matched bones and authored vertex weights")
 	}
 	if len(positions) != len(data.Vertices) || len(data.Vertices) != int(data.VertexCount) || !data.HasVertices {
@@ -84,6 +88,10 @@ func accumulateSkinCPU(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw,
 	}
 	if !skinCPUNormalSpace(data) {
 		return unsupportedCurrent("software Skin has inconsistent source normal-space arrays")
+	}
+	fullBasis := binormals != nil || tangents != nil
+	if fullBasis && (!hasNormals || len(binormals) != len(positions) || len(tangents) != len(positions) || len(data.Tangents) != len(positions) || len(data.Bitangents) != len(positions)) {
+		return unsupportedCurrent("software Skin requires complete NORMAL/BINORMAL/TANGENT streams")
 	}
 	root, err := read.skinCPURootWorld()
 	if err != nil {
@@ -100,7 +108,9 @@ func accumulateSkinCPU(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw,
 
 	clear(positions)
 	clear(normals)
-	optimized := silvestris.X2()
+	clear(binormals)
+	clear(tangents)
+	optimized := !fullBasis && silvestris.X2()
 	for index, bone := range skin.Bones {
 		world, err := read.skinCPUBoneWorld(index)
 		if err != nil {
@@ -174,7 +184,13 @@ func accumulateSkinCPU(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw,
 			if !skinCPUFinite(positions[vertex]) {
 				return unsupportedCurrent("software Skin position left the finite PC24 domain")
 			}
-			if hasNormals {
+			if fullBasis {
+				if err := accumulateSkinBasis(&combined.Rotation, weight.Weight,
+					[3]NIFVec3{data.Normals[vertex], data.Tangents[vertex], data.Bitangents[vertex]},
+					[3]*NIFVec3{&normals[vertex], &binormals[vertex], &tangents[vertex]}); err != nil {
+					return err
+				}
+			} else if hasNormals {
 				n := data.Normals[vertex]
 				normal := [3]float64{float64(n.X), float64(n.Y), float64(n.Z)}
 				old := normals[vertex]
@@ -196,6 +212,51 @@ func accumulateSkinCPU(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw,
 					return unsupportedCurrent("software Skin normal left the finite PC24 domain")
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func accumulateSkinBasis(rotation *[9]float32, weight float32, src [3]NIFVec3, dst [3]*NIFVec3) error {
+	order := [3][3][3]int{
+		{{2, 1, 0}, {1, 0, 2}, {1, 0, 2}},
+		{{0, 2, 1}, {0, 2, 1}, {0, 2, 1}},
+		{{2, 1, 0}, {2, 1, 0}, {2, 1, 0}},
+	}
+	for i, v := range src {
+		if !skinCPUFinite(v) {
+			return unsupportedCurrent("software Skin basis contains nonfinite source data")
+		}
+		input := [3]float32{v.X, v.Y, v.Z}
+		out := dst[i]
+		values := [3]float32{out.X, out.Y, out.Z}
+		for row, indices := range order[i] {
+			dot := func(axis int) float64 { return pc24.Mul(float64(rotation[row*3+axis]), float64(input[axis])) }
+			rotated := float32(pc24.Add(pc24.Add(dot(indices[0]), dot(indices[1])), dot(indices[2])))
+			product := pc24.Mul(float64(rotated), float64(weight))
+			if row == 2 || i == 2 && row == 1 {
+				product = float64(float32(product))
+			}
+			values[row] = float32(pc24.Add(product, float64(values[row])))
+		}
+		*out = NIFVec3{values[0], values[1], values[2]}
+		if !skinCPUFinite(*out) {
+			return unsupportedCurrent("software Skin basis left the finite PC24 domain")
+		}
+	}
+	return nil
+}
+
+func (p *SkinCPUProjection) deformBasis(read currentSkinCPUReadOperands, data NIFTriShapeDataRaw, positions, normals, binormals, tangents []NIFVec3) error {
+	if p == nil || !p.ready || read == nil {
+		return errors.New("software basis requires its initialized projection and selected Data")
+	}
+	if err := accumulateSkinStreams(read, data, positions, normals, binormals, tangents); err != nil {
+		return err
+	}
+	for _, stream := range [][]NIFVec3{normals, binormals, tangents} {
+		if err := p.normalize(stream); err != nil {
+			return err
 		}
 	}
 	return nil

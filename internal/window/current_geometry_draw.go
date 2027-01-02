@@ -83,6 +83,16 @@ func (c currentDrawContext) appendCurrentOrdinaryGeometryObjectSpan(pass *curren
 	}
 	if shader != nil {
 		if selection, ok := shape.CurrentShaderSelection(); ok && selection.Technique != nil {
+			pool, err := c.window.SharedGeometryResidency()
+			if err != nil {
+				return err
+			}
+			if factory := pool.findUnitFactoryProgram(selection.Technique); factory != nil && factory.fx != nil {
+				if shader != shape.CurrentShader() {
+					return errors.New("programmable Geometry lost its physical shader")
+				}
+				return c.appendRigidFX(pass, tree, pose, item, shape, selection, factory, class)
+			}
 			if isCurrentMechNonShader(selection.Technique) {
 				if c.privateModel == nil {
 					return c.appendMapRigidMech(pass, tree, pose, item, shape, selection, class)
@@ -136,11 +146,26 @@ func (c currentDrawContext) appendCurrentOrdinaryGeometryObjectSpan(pass *curren
 				if slot < 0 || !value.Texturing.Textures[slot].HasTransform || !value.Texturing.Textures[slot].Enabled {
 					return nil
 				}
-				if pass.prepareTexture == nil {
+				if pass.prepareTexture != nil {
+					if err := pass.prepareTexture(item.View, item.Object, slot); err != nil {
+						return err
+					}
+				} else if c.space.kind == currentDrawSourceWorld && !span.IsZero() {
+
+					err := tree.WithCurrentSourceDrawMaterial(item, func(material nap.CurrentSourceDrawMaterial) error {
+						return material.WithGeometryTextureExecution(func(execution nap.CurrentGeometryTextureExecution) error {
+							_, present, err := execution.GetNormalTextureMatrix(slot)
+							if err == nil && !present {
+								return errors.New("ordinary draw lost its selected texture transform")
+							}
+							return err
+						})
+					})
+					if err != nil {
+						return err
+					}
+				} else {
 					return &nap.UnsupportedCurrent{Operation: "ordinary selected texture transform requires its actual owning getter"}
-				}
-				if err := pass.prepareTexture(item.View, item.Object, slot); err != nil {
-					return err
 				}
 
 				if err := pose.ObserveShaderDraw(); err != nil {
@@ -212,10 +237,9 @@ func (w *Window) appendCurrentRigidPart(pass *currentUnitDrawPass, item nap.Curr
 	}
 
 	value := *shape
-	if data.Resident() == nil {
-		value.Data = data.Value()
+	if err := w.rigidDrawStreams(&value); err != nil {
+		return err
 	}
-	value.Positions, value.Normals = value.Data.Vertices, value.Data.Normals
 	return w.appendCurrentRigidAllocatedPart(pass, item, &value, allocation, bind)
 }
 
@@ -243,6 +267,9 @@ func (w *Window) appendCurrentRigidAllocatedPart(pass *currentUnitDrawPass, item
 	texture, err := bind(value, part)
 	if err != nil {
 		return err
+	}
+	if pass.zeroPass(part, item.Source, uint32(item.Object)) {
+		return nil
 	}
 	if err := pass.completePart(part, value.Alpha); err != nil {
 		return err

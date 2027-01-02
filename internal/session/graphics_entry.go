@@ -52,6 +52,10 @@ func prepareWorldGraphics(p gamecore.Provider, h *services) (C.x5_turn_entry, er
 	if e := Check(p); e != nil {
 		return v, e
 	}
+
+	if e := h.resetWorldInterface(p); e != nil {
+		return v, e
+	}
 	for bit := int32(0); bit < int32(v.dirty); bit++ {
 		h.setDirty(bit, true)
 	}

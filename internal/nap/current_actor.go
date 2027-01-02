@@ -426,16 +426,8 @@ func (b *currentControllerBank) sampleControllerAt(id int32, caller float32) (bo
 		}
 		return true, made.physical.manager.publishPhysical(caller)
 	}
-	if b.origin != nil && b.origin.physicalSource && id >= 0 && int(id) < len(b.origin.rig.geometry.Walk.Records) &&
-		b.origin.rig.geometry.Walk.Records[id].Type == "NiControllerManager" {
-		ref, err := b.origin.ControllerReference(int(id))
-		if err != nil {
-			return true, err
-		}
-		if ref.controller == nil || ref.controller.manager == nil {
-			return true, unsupportedCurrent("SOURCE manager visit lacks its physical receiver")
-		}
-		return true, ref.controller.manager.publishPhysical(caller)
+	if handled, err := b.origin.sampleSourceManager(id, caller); handled {
+		return true, err
 	}
 	a := b.actor
 	if b.removed[int(id)] {

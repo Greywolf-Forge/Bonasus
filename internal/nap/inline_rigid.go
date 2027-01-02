@@ -24,6 +24,7 @@ type InlineRaster struct {
 	Vertex  *VertexColorMode
 	Depth   *NIFZBufferPropertyRaw
 	Stencil *NIFStencilPropertyRaw
+	Flat    bool
 }
 
 func EffectiveRaster(data []byte, h NIFContainerHeader, records []NIFRecordRange, p map[string]int32) (InlineRaster, error) {

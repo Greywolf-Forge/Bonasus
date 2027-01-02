@@ -104,7 +104,7 @@ func (s *currentSourceStream) finishKFSource(data []byte, path string, header NI
 	if err != nil {
 		return s.abandonKFSource(err)
 	}
-	if err := s.linkRecords(nil); err != nil {
+	if err := s.linkKFRecords(data, path, header, walk, AssetRef{}); err != nil {
 		return s.abandonKFSource(err)
 	}
 
@@ -112,6 +112,66 @@ func (s *currentSourceStream) finishKFSource(data []byte, path string, header NI
 		return nil, &CurrentSourceCleanupError{cause: err, stream: s}
 	}
 	return s.selectKFSource(data, path, header, walk, rootIndex)
+}
+
+func (s *currentSourceStream) linkKFRecords(data []byte, path string, header NIFContainerHeader, walk NIFRecordWalk, ref AssetRef) error {
+	s.qualifySequenceTails(path, walk)
+	scene := false
+	for j := range s.records {
+		if !isCurrentKFSourceKind(s.records[j].kind, s.version) {
+			scene = true
+			break
+		}
+	}
+	if !scene {
+		return s.linkRecords(nil)
+	}
+	geometry, err := geometryFromWalk(data, header, walk, true)
+	if err != nil {
+		return err
+	}
+	rig, err := geometry.prepareRig(data)
+	if err != nil {
+		return err
+	}
+	rig.sourcePath = path
+	nodes := make(map[int]*plotCurrentAV)
+	skins := make(map[int]*currentSkinState)
+	for j := range s.records {
+		record := &s.records[j]
+		if record.av != nil {
+			nodes[j] = record.av
+		}
+		if record.skin != nil {
+			skins[j] = record.skin
+		}
+	}
+	var factory CurrentRuntimeFactory
+	var clock *InlineTimeCache
+	if a := s.assets; a != nil {
+		clock = a.clock
+		if a.runtimeResolver != nil {
+			view := CurrentSourceView{stream: s, rig: rig, Path: path, Data: data, Header: header, Walk: &rig.geometry.Walk}
+			if ref.SHA256 == "" {
+				ref.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
+			}
+			ops, err := a.runtimeResolver(view, ref)
+			if err != nil {
+				return err
+			}
+			ops, err = checkedCurrentAssetRuntime(ops)
+			if err != nil {
+				return err
+			}
+			factory = ops.Source
+		}
+	}
+	tree := s.issuer.NewCurrentTree(clock)
+	if a := s.assets; a != nil {
+		tree.graphicsRandom, tree.pathBankProcess = a.graphicsRandom, a.pathBankProcess
+	}
+	_, err = tree.importRigSkins(rig, factory, nodes, skins, CurrentSourceCallerDefault, s)
+	return err
 }
 
 func (s *currentSourceStream) selectKFSource(data []byte, path string, header NIFContainerHeader, walk NIFRecordWalk, rootIndex uint32) (*CurrentKFSource, error) {

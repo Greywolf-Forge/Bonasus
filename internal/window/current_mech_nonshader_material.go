@@ -10,17 +10,17 @@ import (
 )
 
 func (l *Land) publishCurrentMechNonShaderMaterial(pose *nap.Pose, shape *nap.RestShape, part *spatialPart,
-	program *currentUnitProgram, parameters *nap.CurrentShaderParameterObservation) error {
+	program *currentUnitProgram, report *UnitFigureReport, parameters *nap.CurrentShaderParameterObservation) error {
 	if l == nil || l.window == nil || pose == nil || shape == nil || part == nil ||
 		program == nil || program.mechFixed == nil || parameters == nil || part.currentProgram != program || part.material == nil || part.mesh == nil {
 		return errors.New("MechNonShader material lost its reached pose/program/material")
 	}
-	return l.window.publishFixedMech(shape, part, program, func(t *nap.CurrentShaderTechnique, i int) (nap.CurrentShaderParameterSnapshot, error) {
+	return l.window.publishFixedMech(report, shape, part, program, func(t *nap.CurrentShaderTechnique, i int) (nap.CurrentShaderParameterSnapshot, error) {
 		return parameters.ParameterSnapshot(pose, int(shape.Object), t, i)
 	})
 }
 
-func (w *Window) publishFixedMech(shape *nap.RestShape, part *spatialPart, program *currentUnitProgram, read func(*nap.CurrentShaderTechnique, int) (nap.CurrentShaderParameterSnapshot, error)) error {
+func (w *Window) publishFixedMech(report *UnitFigureReport, shape *nap.RestShape, part *spatialPart, program *currentUnitProgram, read func(*nap.CurrentShaderTechnique, int) (nap.CurrentShaderParameterSnapshot, error)) error {
 	if err := program.check(); err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func (w *Window) publishFixedMech(shape *nap.RestShape, part *spatialPart, progr
 	}
 	return bindCurrentUnitMechTextures(false, shape.Alpha,
 		func(parameter, slot int) error {
-			return program.pool.setCurrentUnitMechTexture(technique, parameter, shape, slot)
+			return program.pool.setShapeTexture(report, technique, parameter, shape, slot, false)
 		},
 		func(function int, reference float64) error {
 			if err := program.prepareSelectedBind(technique); err != nil {

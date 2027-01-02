@@ -43,7 +43,9 @@ type layer struct {
 	archives     []catalogArchive
 	fresh        []string
 	winners      map[uint32]catalogOwner
-	textureNames map[string]string
+	textureNames map[string][]string
+	folderModels map[string][]string
+	modelsBySize map[int64][]string
 	contributing []int
 	indexReady   bool
 	indirect     bool
@@ -82,6 +84,7 @@ type Catalog struct {
 	userProfile                       string
 	mu                                sync.RWMutex
 	layers                            []layer
+	modelSpellings                    map[string]string
 	mapRoots                          []mapRoot
 	modules                           map[string]pythonModule
 	hideCommonMaps, singlePlayerOnly  bool

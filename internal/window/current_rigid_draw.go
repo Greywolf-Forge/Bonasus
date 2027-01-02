@@ -14,6 +14,12 @@ import (
 )
 
 func (c currentDrawContext) bindCurrentRigidProfileOperands(inputs currentRigidDrawOperands, tree *nap.CurrentTree, shape *nap.RestShape, source string, part *spatialPart, class int32, unit, flag, retainedBase bool, prepareTexture func() error, canonicalSun nap.CurrentEffectProvenance) (cachedTexture, error) {
+	if shape != nil && shape.Raster.Flat {
+		if c.window == nil || inputs == nil || part == nil || flag || part.currentParticle != nil {
+			return cachedTexture{}, &nap.UnsupportedCurrent{Operation: "flat shade requires a physical triangle material"}
+		}
+		return c.bindFixedMaterial(inputs, shape, source, part, class, unit)
+	}
 
 	changed := part != nil && inputs != nil && c.window != nil && !flag && changedVertices(shape, part)
 	if part == nil || part.fixed == nil && !changed {
@@ -1292,7 +1298,7 @@ func (c currentDrawContext) bindSpecializedRigidOperands(inputs currentRigidDraw
 			}
 			resident = contourResident
 		} else {
-			resident = shape.CurrentGeometryData().Resident()
+			resident, _ = rigidMeshBinding(shape.CurrentGeometryData())
 		}
 	}
 

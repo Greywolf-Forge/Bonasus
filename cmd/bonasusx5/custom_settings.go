@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 
 	"bonasusx5/internal/gamecore"
 	"bonasusx5/internal/gametext"
@@ -18,6 +19,27 @@ import (
 type customSetting struct {
 	window.ChoiceSetting
 	apply func(int)
+}
+
+func (r *customRoster) opponentSetting(title, handicap string) customSetting {
+	pick := customSetting{ChoiceSetting: window.ChoiceSetting{Title: title, Enabled: true}}
+	for i := range r.rows {
+		pick.Values = append(pick.Values, strconv.Itoa(i))
+	}
+	pick.Refresh = func() (int, []bool) {
+		active, capacity := r.computers()
+		disabled := make([]bool, len(r.rows))
+		for i := capacity + 1; i < len(disabled); i++ {
+			disabled[i] = true
+		}
+		return active, disabled
+	}
+	pick.Selected, pick.DisabledItems = pick.Refresh()
+	pick.apply = func(target int) {
+		active, _ := r.computers()
+		r.adjustComputers(target-active, handicap)
+	}
+	return pick
 }
 
 func (r *customRoster) settings(l menuLabels, m *session.MenuSetup, src script.MapMenuEntry, setup *session.GameSetup) ([]customSetting, error) {
@@ -136,6 +158,9 @@ func chooseStaging(w *window.Window, l menuLabels, menu *window.MainStart, previ
 			fmt.Fprintf(os.Stderr, "Custom staging map %q ordinal=%d options=%d hidden=%d maps=%q\n", src.Name, at, len(src.Options), src.Hidden, pick.Values)
 		}
 		settings = append([]customSetting{pick}, settings...)
+		if len(roster.rows) > 1 {
+			settings = append(settings, roster.opponentSetting(l.AI, preview.Setup.AIHandicap))
+		}
 		seats, back, err := chooseRoster(w, l, preview, &setup, roster, menu, settings, trace)
 		if err != nil {
 			return "", nil, err

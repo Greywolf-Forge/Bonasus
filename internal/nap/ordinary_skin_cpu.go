@@ -56,6 +56,9 @@ func (o ordinarySkinCPUOperands) skinCPUData() *NIFSkinDataRaw {
 func (o ordinarySkinCPUOperands) skinCPUBoneCount() int {
 	return len(o.skin.instance.Bones)
 }
+func (o ordinarySkinCPUOperands) skinCPUDataCount() int {
+	return len(o.skin.data.Bones)
+}
 func (o ordinarySkinCPUOperands) skinCPURootWorld() (lsystem.DefinitionTransform, error) {
 	return o.world(o.skin.instance.SkeletonRoot)
 }

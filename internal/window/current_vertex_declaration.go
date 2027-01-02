@@ -175,3 +175,67 @@ func validateCurrentVertexBindings(elements []nap.CurrentShaderVertexElement, bi
 	}
 	return nil
 }
+
+func hasCurrentSkinBasis(d *nap.CurrentShaderDeclaration) bool {
+	for _, e := range d.Elements() {
+		if e.Usage == 6 || e.Usage == 7 {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *GeometryResidency) validateSkinBasis(resident nap.GeometryResident, d *nap.CurrentShaderDeclaration) error {
+	if software, err := d.SoftwareVertexProcessingRequested(); err != nil {
+		return err
+	} else if software {
+		return p.w.RequireVertexExecution(VertexSoftwareProcessing)
+	}
+	actual, err := p.currentVertexInputLayout(resident)
+	if err != nil {
+		return err
+	}
+	elements := liveCurrentVertexElements(d.Elements())
+	var bindings []CurrentVertexBinding
+	var seen uint32
+	for i, e := range elements {
+		if e.Usage > 7 || e.Method != 0 || e.UsageIndex != 0 || seen&(1<<e.Usage) != 0 {
+			return &nap.UnsupportedCurrent{Operation: "unsupported palette/basis declaration"}
+		}
+		seen |= 1 << e.Usage
+		var slot uint32
+		switch e.Usage {
+		case 0:
+			slot = 0
+		case 1:
+			slot = 5
+		case 2:
+			slot = 9
+		case 3:
+			slot = 6
+		case 5:
+			slot = 4
+		case 6:
+			slot = 8
+		case 7:
+			slot = 7
+		default:
+			return &nap.UnsupportedCurrent{Operation: "unsupported palette/basis attribute"}
+		}
+		sourcetype := [8]uint32{2, 2, 4, 2, 0, 1, 2, 2}
+		if e.Type != sourcetype[e.Usage] {
+			return &nap.UnsupportedCurrent{Operation: "invalid palette/basis source width"}
+		}
+		switch slot {
+		case 5:
+			elements[i].Type = 1
+		case 6, 7:
+			elements[i].Type = 3
+		}
+		bindings = append(bindings, CurrentVertexBinding{Usage: e.Usage, ArraySlot: slot})
+	}
+	if seen != 0xef {
+		return &nap.UnsupportedCurrent{Operation: "incomplete palette/basis streams"}
+	}
+	return validateCurrentVertexBindings(elements, bindings, actual)
+}

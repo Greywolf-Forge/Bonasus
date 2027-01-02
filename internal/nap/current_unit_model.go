@@ -9,6 +9,24 @@ import (
 	"bonasusx5/internal/pc24"
 )
 
+func UnitFreezeSequences() [17]uint16 {
+	return [...]uint16{1000, 1021, 1031, 1051, 1052, 1054, 1055, 1057, 1058, 1060, 1061, 1063, 1064, 1066, 1067, 2021, 3021}
+}
+
+func UnitFreezeFile(kfm string, id uint16) (string, error) {
+	if len(kfm) < 4 {
+		return "", errors.New("Unit freeze source KFM path lacks its four-byte suffix")
+	}
+	return fmt.Sprintf("%s_freeze%04d.nif", kfm[:len(kfm)-4], id), nil
+}
+
+func (s *CurrentTree) AttachUnitFreeze(wrapper, child int, id uint16) error {
+	if err := s.SetName(child, fmt.Sprintf("EC%04d", id)); err != nil {
+		return err
+	}
+	return s.Attach(wrapper, child, false)
+}
+
 func unitASCIIEqual(a, b string) (bool, error) {
 	for _, text := range []string{a, b} {
 		for index := range len(text) {

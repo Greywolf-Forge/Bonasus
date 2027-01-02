@@ -189,10 +189,9 @@ func (l *Land) appendCurrentUnitRigidView(pass *currentUnitDrawPass, member pres
 		return err
 	}
 	value := shape
-	if data.Resident() == nil {
-		value.Data = data.Value()
+	if err := l.window.rigidDrawStreams(&value); err != nil {
+		return err
 	}
-	value.Positions, value.Normals = value.Data.Vertices, value.Data.Normals
 	if len(value.Positions) != int(value.Data.VertexCount) {
 		return &nap.UnsupportedCurrent{Operation: "rigid Unit packet has no live POSITION or resident SOURCE allocation"}
 	}
@@ -220,6 +219,9 @@ func (l *Land) appendCurrentUnitRigidView(pass *currentUnitDrawPass, member pres
 	texture, err := context.bindCurrentUnitRigidOperands(inputs, view.Tree, &value, view.Source, part, int32(member.RenderClass))
 	if err != nil {
 		return err
+	}
+	if pass.zeroPass(part, view.Source, shape.Object) {
+		return nil
 	}
 	if view.Packet != nil && pass.attempt != nil {
 		pass.attempt.UnitPacketShapes++

@@ -423,6 +423,9 @@ func (p *GeometryResidency) currentRawSkinDeclaration(resident *residentUnitSkin
 }
 
 func (p *GeometryResidency) validateRawDeclaration(resident nap.GeometryResident, declaration *nap.CurrentShaderDeclaration) error {
+	if hasCurrentSkinBasis(declaration) {
+		return p.validateSkinBasis(resident, declaration)
+	}
 	receiver, ok := any(p).(interface {
 		ValidateCurrentVertexDeclaration(nap.GeometryResident, *nap.CurrentShaderDeclaration, []CurrentVertexBinding) error
 	})

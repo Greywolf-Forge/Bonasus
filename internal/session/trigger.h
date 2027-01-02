@@ -16,6 +16,7 @@ int x5_named_effect_info(void*,void*,const char*,x5_effect_info*,x5_failure*);
 
 typedef struct { int id, projectile, sticky; } x5_animation_effect_selection;
 int x5_animation_effect_lookup(void*,void*,const char*,x5_animation_effect_selection*,x5_failure*);
+int x5_checked_animation_effect_lookup(void*,void*,const char*,x5_animation_effect_selection*,int*,x5_failure*);
 typedef struct { float speed, arc; } x5_projectile_info;
 int x5_projectile_info_by_id(void*,void*,int,x5_projectile_info*,x5_failure*);
 int x5_effect_sticky_by_id(void*,void*,int,int*,x5_failure*);

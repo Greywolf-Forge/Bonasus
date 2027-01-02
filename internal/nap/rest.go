@@ -70,11 +70,12 @@ func (m affine) inverse() (affine, error) {
 }
 
 type sceneObject struct {
-	order  int
-	world  affine
-	parent int
-	hidden bool
-	props  map[string]int32
+	order      int
+	world      affine
+	parent     int
+	parentLink int
+	hidden     bool
+	props      map[string]int32
 }
 
 type ShapeCoordinates uint8
@@ -130,7 +131,7 @@ func sourceGraph(records []NIFRecordRange) ([]sceneObject, error) {
 		objects[i].parent = -1
 	}
 	for i, r := range records {
-		for _, ref := range r.References {
+		for link, ref := range r.References {
 			if !strings.HasPrefix(ref.Role, "child[") || ref.Value < 0 {
 				continue
 			}
@@ -139,6 +140,7 @@ func sourceGraph(records []NIFRecordRange) ([]sceneObject, error) {
 				return nil, errors.New("invalid NIF scene child")
 			}
 			objects[child].parent = i
+			objects[child].parentLink = link
 		}
 	}
 
@@ -181,6 +183,10 @@ func sourceGraph(records []NIFRecordRange) ([]sceneObject, error) {
 		}
 	}
 	return objects, nil
+}
+
+func linkedChild(graph []sceneObject, parent, link, child int) bool {
+	return graph[child].parent == parent && graph[child].parentLink == link
 }
 func point(v NIFVec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
 func vertex(v [3]float64) (NIFVec3, error) {
@@ -415,10 +421,11 @@ func (m *Geometry) prepareRig(data []byte) (*Rig, error) {
 			if err != nil {
 				return nil, err
 			}
-			if len(sk.Bones) != len(instance.Bones) || !sk.HasVertexWeights {
+			if len(sk.Bones) > len(instance.Bones) || !sk.HasVertexWeights {
 				return nil, errors.New("software skin requires matched bones and authored vertex weights")
 			}
 
+			instance.Bones = instance.Bones[:len(sk.Bones):len(sk.Bones)]
 			for i, b := range sk.Bones {
 				id := instance.Bones[i]
 				if id < 0 || records[id].Local == nil {

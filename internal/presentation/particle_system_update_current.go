@@ -72,7 +72,8 @@ func (e *ParticleInstance) updateParticleSystem(receiver particleSystemReceiver,
 	if current != state {
 		return errors.New("particle update: system was lost after publication")
 	}
-	if state.resetRequested != 0 || state.previous > at {
+	reset := state.resetRequested != 0 || state.previous > at
+	if reset {
 		if err := e.resetParticleSystem(receiver); err != nil {
 			return err
 		}
@@ -87,6 +88,9 @@ func (e *ParticleInstance) updateParticleSystem(receiver particleSystemReceiver,
 		state.resetRequested = 0
 	}
 	if state.previous == -math.MaxFloat32 {
+		if !reset && data.Active > 0 && int(data.Active) <= len(data.Descriptions) {
+			e.currentImport.AlignInitialParticleTime(record, data.Source, data.Descriptions[:data.Active], at)
+		}
 		state.previous = at
 	}
 	names := e.modifierLinks.names[record]

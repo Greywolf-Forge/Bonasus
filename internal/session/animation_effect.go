@@ -3,16 +3,17 @@ package session
 
 import (
 	"errors"
-	"strings"
 
 	"bonasusx5/internal/lsystem"
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/pc24"
+	"bonasusx5/internal/presentation"
 )
 
 type animationEffectSelection struct {
 	ID                 int
 	Projectile, Sticky bool
+	OtherFamily        bool
 }
 
 type animationEffectNode func() (nap.CurrentAVReference, error)
@@ -27,6 +28,7 @@ type animationEffectServices struct {
 	body      func() (nap.CurrentAVReference, error)
 	observe   animationEffectObservation
 	lookup    func(string) (animationEffectSelection, error)
+	attach    func(string, nap.CurrentAVReference) (bool, error)
 	ground    func(lsystem.DefinitionTransform) (lsystem.DefinitionTransform, error)
 	construct func(int, lsystem.DefinitionTransform) (*ordinaryEffectInstance, error)
 	associate func(*ordinaryEffectInstance) error
@@ -35,11 +37,10 @@ type animationEffectServices struct {
 }
 
 func dispatchAnimationEffect(payload string, calls animationEffectServices) (bool, error) {
-	colon := strings.IndexByte(payload, ':')
-	if colon <= 0 {
+	target, name, parsed := presentation.AnimationEffectNames(payload)
+	if !parsed {
 		return false, nil
 	}
-	target, name := payload[:colon], strings.Trim(payload[colon+1:], " \t\r\n\v\f")
 	observe := calls.observe
 	if observe == nil {
 		observe = func(target string, beforeWorld func(animationEffectNode) (bool, error), consume func(lsystem.DefinitionTransform) error) (bool, error) {
@@ -50,7 +51,7 @@ func dispatchAnimationEffect(payload string, calls animationEffectServices) (boo
 	active, lookupReached, allowed, consumeReached, completed := true, false, false, false, false
 	var selected animationEffectSelection
 	var node nap.CurrentAVReference
-	var outerDisabled bool
+	var outerDisabled, attached bool
 	var failure error
 	fail := func(err error) error {
 		if failure == nil {
@@ -78,6 +79,20 @@ func dispatchAnimationEffect(payload string, calls animationEffectServices) (boo
 			return false, err
 		}
 		if selected.ID < 0 {
+			if selected.OtherFamily && calls.attach != nil {
+				if castNode == nil {
+					return false, fail(errors.New("EFFECT lacks the physical attachment target"))
+				}
+				target, err := castNode()
+				if err != nil {
+					return false, fail(err)
+				}
+				if target.IsNull() {
+					return false, fail(errors.New("EFFECT attachment target is not a NiNode"))
+				}
+				attached, err = calls.attach(name, target)
+				return false, fail(err)
+			}
 			return false, nil
 		}
 		if selected.Sticky {
@@ -181,6 +196,12 @@ func dispatchAnimationEffect(payload string, calls animationEffectServices) (boo
 	if err != nil {
 		return false, err
 	}
+	if attached {
+		if observed || consumeReached || completed {
+			return false, errors.New("EFFECT attachment also consumed the ordinary effect suffix")
+		}
+		return true, nil
+	}
 	if outerDisabled {
 		if observed || consumeReached || !completed {
 			return false, errors.New("disabled sticky observation invented a WORLD suffix")
@@ -193,30 +214,34 @@ func dispatchAnimationEffect(payload string, calls animationEffectServices) (boo
 	return observed, nil
 }
 
+func animationEffectTarget(body func() (nap.CurrentAVReference, error), target string) (nap.CurrentAVReference, error) {
+	if body == nil {
+		return nap.CurrentAVReference{}, errors.New("EFFECT lacks its actual Actor BODY receiver")
+	}
+	ref, err := body()
+	if err != nil {
+		return nap.CurrentAVReference{}, err
+	}
+	tree, root, err := ref.Resolve()
+	if err != nil {
+		return nap.CurrentAVReference{}, err
+	}
+	object, err := tree.FindEffectTargetAV(root, target)
+	if err != nil || object < 0 {
+		return nap.CurrentAVReference{}, err
+	}
+
+	return tree.AVReference(object)
+}
+
 func observeLiveAnimationEffect(
 	body func() (nap.CurrentAVReference, error),
 	target string,
 	beforeWorld func(animationEffectNode) (bool, error),
 	consume func(lsystem.DefinitionTransform) error,
 ) (bool, error) {
-	if body == nil {
-		return false, errors.New("EFFECT lacks its actual Actor BODY receiver")
-	}
-	ref, err := body()
-	if err != nil {
-		return false, err
-	}
-	tree, root, err := ref.Resolve()
-	if err != nil {
-		return false, err
-	}
-	object, err := tree.FindNamedAV(root, target)
-	if err != nil || object < 0 {
-		return false, err
-	}
-
-	found, err := tree.AVReference(object)
-	if err != nil {
+	found, err := animationEffectTarget(body, target)
+	if err != nil || found.IsNull() {
 		return false, err
 	}
 	castOpen, castUsed := true, false
@@ -248,7 +273,7 @@ func observeLiveAnimationEffect(
 	if err != nil || !admitted {
 		return false, err
 	}
-	tree, object, err = found.Resolve()
+	tree, object, err := found.Resolve()
 	if err != nil {
 		return false, err
 	}

@@ -34,6 +34,7 @@ type currentUnitMaterialKey struct {
 }
 
 type currentUnitProgram struct {
+	fx                   *currentFXProgram
 	flag                 *currentFlagProgram
 	symbol               *currentSymbolProgram
 	mechFixed            *currentMechNonShaderProgram
@@ -75,6 +76,9 @@ func (p *currentUnitProgram) AllPassesHaveVertexShader() (bool, error) {
 	if err := p.check(); err != nil {
 		return false, err
 	}
+	if p.fx != nil {
+		return p.fx.selection.AllPassesHaveVertexShader()
+	}
 	if p.rawSkin != nil {
 		return p.rawSkin.selection.AllPassesHaveVertexShader()
 	}
@@ -93,6 +97,9 @@ func (p *currentUnitProgram) SoftwareVertexProcessingRequested() (bool, error) {
 	if err := p.check(); err != nil {
 		return false, err
 	}
+	if p.fx != nil {
+		return p.fx.selection.SoftwareVertexProcessingRequested, nil
+	}
 	if p.rawSkin != nil && p.rawSkin.selection.Declaration != nil {
 		return p.rawSkin.selection.Declaration.SoftwareVertexProcessingRequested()
 	}
@@ -110,6 +117,9 @@ func (p *currentUnitProgram) SoftwareVertexProcessingRequested() (bool, error) {
 func (p *currentUnitProgram) VertexDeclaration() (nap.SkinVertexDeclarationReceiver, error) {
 	if err := p.check(); err != nil {
 		return nil, err
+	}
+	if p.fx != nil {
+		return p.fx.selection.VertexDeclaration()
 	}
 	if p.rawSkin != nil {
 		return p.rawSkin.selection.VertexDeclaration()
@@ -287,7 +297,7 @@ func (p *currentUnitProgram) matchesMaterial(sh *nap.RestShape) (bool, error) {
 	if !p.hasMaterialKey {
 		return false, &nap.UnsupportedCurrent{Operation: "Unit current sampler/raster changed beyond its retained program selection"}
 	}
-	return key == p.materialKey && tex.ref == p.texture.ref, nil
+	return key == p.materialKey && tex.sameUpload(p.texture), nil
 }
 
 func (p *currentUnitProgram) material(sh *nap.RestShape) (string, cachedTexture, currentUnitMaterialKey, error) {
@@ -339,12 +349,16 @@ func (p *currentUnitProgram) materialInputs(sh *nap.RestShape) (currentUnitMater
 	if err != nil {
 		return emptyKey, empty, err
 	}
-	tex, err := p.pool.currentUnitTexture(sh, baseSlot)
+	var tex cachedTexture
+	if sh.Texturing.Textures[baseSlot].Enabled {
+		tex, err = p.pool.currentUnitTexture(sh, baseSlot)
+		if err != nil {
+			return emptyKey, empty, err
+		}
+	}
+	tex, err = p.resolveBaseTexture(baseSlot, tex)
 	if err != nil {
 		return emptyKey, empty, err
-	}
-	if tex.ref == nil {
-		return emptyKey, empty, &nap.UnsupportedCurrent{Operation: "Unit candidate reached an actual NULL BASE texture"}
 	}
 	return p.codegenKey(sh, tex, raster, mode, blend), tex, nil
 }
@@ -367,8 +381,8 @@ func (p *currentUnitProgram) codegenKeyValues(alpha *nap.NIFAlphaPropertyRaw, te
 }
 
 func (p *currentUnitProgram) materialFade(alpha float32) error {
-	clampedFade := p.rawSkin != nil && !p.rawSkin.fog
-	if math.IsNaN(float64(alpha)) || math.IsInf(float64(alpha), 0) || alpha < 0 || alpha > 1 && !clampedFade {
+	signedConstant := p.rawSkin != nil && !p.rawSkin.fog
+	if math.IsNaN(float64(alpha)) || math.IsInf(float64(alpha), 0) || !signedConstant && (alpha < 0 || alpha > 1) {
 		return &nap.UnsupportedCurrent{Operation: fmt.Sprintf("Unit CPU material fade outside the qualified domain for its selected program (alpha=%g raw=%t)", alpha, p.rawSkin != nil)}
 	}
 	return nil

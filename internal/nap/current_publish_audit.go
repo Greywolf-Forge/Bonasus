@@ -367,7 +367,11 @@ func (a *CurrentPublishAudit) Compare() error {
 			ordinals := a.blends[bank]
 			controller, target := block.controller.value.controller, binding.target
 
-			handle, err := a.manager.physicalControllerHandle(controller)
+			if binding.producer == nil || !a.manager.ownsSequenceBank(binding.producer.bank) {
+				return errors.New("Publish block lost its controller bank")
+			}
+			owner := binding.producer.bank
+			handle, err := owner.physicalControllerHandle(controller)
 			if err != nil {
 				return err
 			}
@@ -376,7 +380,7 @@ func (a *CurrentPublishAudit) Compare() error {
 			}
 			if len(ordinals) == 0 || bank.count == 0 || int(slot) >= len(bank.slots) ||
 				bank.count == 1 && bank.single != slot || bank.count > 1 && bank.single != currentBlendNoSlot ||
-				binding.producer == nil || binding.producer.bank != a.manager.currentControllerBank || a.manager.controllers[binding.controller] != binding.producer ||
+				owner.controllers[binding.controller] != binding.producer ||
 				binding.producer.physical != nil && binding.producer.physical != controller ||
 				controller == nil || target < 0 || target >= len(binding.producer.targets) || binding.producer.targets[target].blend != bank ||
 				bank.slots[slot].track != binding.track || bank.slots[slot].physicalInput.sourceSlot() != block.input.sourceSlot() ||

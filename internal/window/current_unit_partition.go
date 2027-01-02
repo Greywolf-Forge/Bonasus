@@ -226,6 +226,13 @@ func (p *GeometryResidency) queueRawSkinPartition(view nap.CurrentSkinPartitionV
 	vertices := int(block.NumVertices)
 	points, normals, weights := make([][3]float32, vertices), make([][3]float32, vertices), make([][3]float32, vertices)
 	uv, indices := make([][2]float32, vertices), make([][4]byte, vertices)
+	var binormals, tangents [][3]float32
+	var aux, extension [][2]float32
+	if hasCurrentSkinBasis(declaration) {
+		binormals = make([][3]float32, vertices)
+		tangents = make([][3]float32, vertices)
+		aux, extension = make([][2]float32, vertices), make([][2]float32, vertices)
+	}
 
 	for element := 0; element < len(layout)-8; element += 8 {
 		offset := uint32(binary.LittleEndian.Uint16(layout[element+2:]))
@@ -244,6 +251,14 @@ func (p *GeometryResidency) queueRawSkinPartition(view nap.CurrentSkinPartitionV
 				uv[vertex] = [2]float32{f(0), f(1)}
 			case 1:
 				weights[vertex] = [3]float32{f(0), f(1), f(2)}
+				if aux != nil {
+					aux[vertex] = [2]float32{f(0), f(1)}
+					extension[vertex][0] = f(2)
+				}
+			case 6:
+				tangents[vertex] = [3]float32{f(0), f(1), f(2)}
+			case 7:
+				binormals[vertex] = [3]float32{f(0), f(1), f(2)}
 			case 2:
 				copy(indices[vertex][:], source[:4])
 			}
@@ -251,7 +266,17 @@ func (p *GeometryResidency) queueRawSkinPartition(view nap.CurrentSkinPartitionV
 	}
 
 	var failure C.x5_win_error
-	r.native = C.x5_unit_mesh_data_queue(p.w.native, (*C.float)(unsafe.Pointer(unsafe.SliceData(points))), (*C.float)(unsafe.Pointer(unsafe.SliceData(uv))), nil, (*C.float)(unsafe.Pointer(unsafe.SliceData(normals))), (*C.float)(unsafe.Pointer(unsafe.SliceData(weights))), nil, (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(indices))), C.size_t(vertices), (*C.int32_t)(unsafe.Pointer(unsafe.SliceData(triangles))), C.size_t(count), nil, &failure)
+	custom1 := weights
+	if aux != nil {
+		custom1 = binormals
+	}
+	r.native = C.x5_unit_mesh_data_queue(p.w.native,
+		(*C.float)(unsafe.Pointer(unsafe.SliceData(points))), (*C.float)(unsafe.Pointer(unsafe.SliceData(uv))),
+		(*C.float)(unsafe.Pointer(unsafe.SliceData(aux))), (*C.float)(unsafe.Pointer(unsafe.SliceData(normals))),
+		(*C.float)(unsafe.Pointer(unsafe.SliceData(custom1))), (*C.float)(unsafe.Pointer(unsafe.SliceData(tangents))),
+		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(indices))), C.size_t(vertices),
+		(*C.int32_t)(unsafe.Pointer(unsafe.SliceData(triangles))), C.size_t(count),
+		(*C.float)(unsafe.Pointer(unsafe.SliceData(extension))), &failure)
 	if r.native == nil {
 		return nil, false, errors.New(C.GoString(&failure.text[0]))
 	}
@@ -264,7 +289,7 @@ func (p *GeometryResidency) queueRawSkinPartition(view nap.CurrentSkinPartitionV
 	if p.w.measureAssets {
 		p.w.unitDrawWork.ResidentColdQueued++
 
-		p.w.unitDrawWork.ResidentColdBytes += uint64(len(points)*12 + len(uv)*8 + len(normals)*12 + len(weights)*12 + len(indices)*4 + len(triangles)*4)
+		p.w.unitDrawWork.ResidentColdBytes += uint64(len(points)*12 + len(uv)*8 + len(normals)*12 + len(custom1)*12 + len(tangents)*12 + len(aux)*8 + len(extension)*8 + len(indices)*4 + len(triangles)*4)
 	}
 	return r, true, nil
 }

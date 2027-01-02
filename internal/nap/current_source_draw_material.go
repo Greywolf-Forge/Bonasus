@@ -2,6 +2,7 @@
 package nap
 
 import (
+	"errors"
 	"math"
 	"slices"
 )
@@ -315,11 +316,27 @@ func (e CurrentSourceDrawMaterial) readMapSeal(index int) (currentSourceDrawMate
 	if err != nil {
 		return out, err
 	}
-	mapping, _, err := currentPhysicalNormalMap(ac, index)
+	mapping, present, err := currentPhysicalNormalMap(ac, index)
 	if err != nil {
 		return out, err
 	}
 	if mapping == nil {
+		if index == 0 && present && out.properties != nil {
+
+			ref, _, err := currentShaderDrawProperty(ac, 8, "NiTexturingProperty")
+			if err != nil {
+				return out, err
+			}
+			out.property = ref.physicalProperty()
+			if out.property == nil || out.property.texturing == nil || out.property.texturing.current != out.property {
+				return out, unsupportedCurrent("SOURCE BASE lost its NULL Map0 Texturing owner")
+			}
+			if out.properties.reached(unitTexturing).physicalProperty() != out.property {
+				return out, unsupportedCurrent("SOURCE BASE surface differs from its actual AC Texturing")
+			}
+			out.texturing = out.property.texturing
+			return out, nil
+		}
 		return out, unsupportedCurrent("SOURCE BASE requires its reached non-NULL physical Map%d", index)
 	}
 	out.property, out.texturing = mapping.currentMap.property, mapping.currentMap.property.texturing
@@ -358,6 +375,13 @@ func (s currentSourceDrawMaterialSeal) matchesMap(shape RestShape, index int) er
 		return unsupportedCurrent("SOURCE BASE has no captured Map%d", index)
 	}
 	frozen := shape.Texturing.Textures[index]
+	if s.mapping == nil && index == 0 {
+		if frozen.currentMap != nil || frozen.Enabled || frozen.HasTransform || frozen.currentSource != nil ||
+			frozen.sourceObserved || len(shape.TextureFiles) != 0 && shape.TextureFiles[0] != "" {
+			return unsupportedCurrent("SOURCE material lost its captured NULL Map0")
+		}
+		return nil
+	}
 	if frozen.currentMap != nil || !frozen.mapFlagsObserved || sourceDrawMapValue(&frozen) != s.value {
 		return unsupportedCurrent("SOURCE material changed its captured Map%d operands", index)
 	}
@@ -534,9 +558,28 @@ func (e CurrentSourceDrawMaterial) PrepareDecalSurface(sample func(filter, clamp
 	if err = before.matchesMap(e.state.surface, decal); err != nil {
 		return RestShape{}, e.fail(err)
 	}
-	shape, _, err := e.PrepareBaseSampler(sample)
-	if err != nil {
-		return RestShape{}, err
+	s := e.state
+	var shape RestShape
+	if s.seal.mapping == nil {
+		if s.surfaceErr != nil || s.sealErr != nil {
+			return RestShape{}, e.fail(errors.Join(s.surfaceErr, s.sealErr))
+		}
+		base, err := e.readSeal()
+		if err != nil {
+			return RestShape{}, e.fail(err)
+		}
+		if base != s.seal || base.property != before.property {
+			return RestShape{}, e.fail(unsupportedCurrent("SOURCE DECAL0 changed the NULL Map0 owner"))
+		}
+		shape = s.surface
+		texture := *shape.Texturing
+		texture.Textures = slices.Clone(texture.Textures)
+		shape.Texturing, s.prepared = &texture, true
+	} else {
+		shape, _, err = e.PrepareBaseSampler(sample)
+		if err != nil {
+			return RestShape{}, err
+		}
 	}
 	now, err := e.readMapSeal(decal)
 	if err != nil {

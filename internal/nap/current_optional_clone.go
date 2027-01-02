@@ -14,7 +14,7 @@ func (a *CurrentAssets) UnsupportedCloneController(path string) (string, error) 
 	if a == nil || a.issuer == nil || a.catalog == nil {
 		return "", errors.New("missing CURRENT catalog for optional visual")
 	}
-	r, src, err := a.issuer.openCurrentSourceFile(a.catalog, path)
+	r, src, _, err := a.openModelFile(path)
 	if err != nil {
 		return "", err
 	}

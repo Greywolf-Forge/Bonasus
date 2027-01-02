@@ -83,10 +83,7 @@ func (pass *menuPass) program(sh *nap.RestShape, lights []nap.StaticLightRig, re
 		pass.highlight = sh.Specular != nil && sh.Specular.Flags&1 != 0 && sh.Material.Specular != (nap.NIFVec3{})
 		shine := ""
 		if pass.highlight {
-			if sh.Material.Glossiness <= 0 {
-				return "", fmt.Errorf("menu highlight without a power on %s", sh.Name)
-			}
-			shine, err = privateHighlightTerms(lights, shaderFloat(sh.Material.Glossiness))
+			shine, err = privateHighlightTerms(lights, sh.Material.Glossiness)
 			if err != nil {
 				return "", err
 			}

@@ -17,11 +17,16 @@ type PlotContourGeometry struct {
 	UseZ           bool
 }
 
-func CopyPlotContourGeometry(shape RestShape, useZ bool) (*PlotContourGeometry, error) {
+func (shape *RestShape) contourData() NIFTriShapeDataRaw {
 	if shape.currentData != nil {
-		shape.Data = shape.currentData.Value()
+		return shape.currentData.Value()
 	}
-	d := shape.Data
+	return shape.Data
+}
+
+func CopyPlotContourGeometry(shape RestShape, useZ bool) (*PlotContourGeometry, error) {
+	d := shape.contourData()
+	shape.Data = d
 	count := len(d.Vertices)
 	if count == 0 || count != int(d.VertexCount) || !d.HasVertices || d.HasVertexColors && len(d.VertexColors) != count {
 		return nil, errors.New("invalid registered Plot contour geometry")

@@ -2,6 +2,7 @@
 package nap
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -47,6 +48,14 @@ func (i *CurrentImport) prepareAssetManager() error {
 				}
 			}
 			if n.parent >= 0 && avASCIIName(n.record.Name) == marker {
+				if marker == "effects" && i.extensionReport != nil && i.effectSocketGroup(n) {
+					if i.effectSockets == nil {
+						i.effectSockets = make(map[int]bool)
+					}
+					i.effectSockets[n.source] = true
+					i.extensionReport(fmt.Sprintf("Bonasus extension: %q kept static EFFECTS attachment nodes under #%d", i.rig.sourcePath, n.source))
+					return nil
+				}
 				if err := i.detachAssetMarker(id); err != nil {
 					return err
 				}
@@ -125,6 +134,58 @@ func (i *CurrentImport) prepareAssetManager() error {
 		return nil
 	}
 	return metadata(i.root)
+}
+
+func (i *CurrentImport) effectSocketGroup(group *plotCurrentAV) bool {
+	if !i.physicalSource || group.origin != i || group.record.Type != "NiNode" || !group.childStorageKnown || len(group.children) == 0 {
+		return false
+	}
+	parents := map[int]int{group.source: i.tree.nodes[group.parent].source}
+	names := make(map[string]int)
+	for _, id := range group.children {
+		if id < 0 {
+			continue
+		}
+		n := i.tree.nodes[id]
+		if n.origin != i || n.record.Type != "NiNode" || !n.namePresent || !n.childStorageKnown {
+			return false
+		}
+		name := avASCIIName(n.record.Name)
+		if _, duplicate := names[name]; duplicate || strings.TrimSpace(name) == "" || name == "effects" || name == "sound" {
+			return false
+		}
+		names[name] = n.source
+		parents[n.source] = group.source
+	}
+	if len(names) == 0 {
+		return false
+	}
+	edges := make(map[int]bool)
+	for at, record := range i.rig.geometry.Walk.Records {
+		if record.Local != nil {
+			if id, found := names[avASCIIName(record.Name)]; found && id != at {
+				return false
+			}
+		}
+		_, inside := parents[at]
+		for _, ref := range record.References {
+			if ref.Value < 0 {
+				continue
+			}
+			to := int(ref.Value)
+			parent, member := parents[to]
+			if inside && (!member || at != group.source) {
+				return false
+			}
+			if member {
+				if at != parent || edges[to] || !strings.HasPrefix(ref.Role, "child[") {
+					return false
+				}
+				edges[to] = true
+			}
+		}
+	}
+	return len(edges) == len(parents)
 }
 
 func (i *CurrentImport) ownsMarkerGeometry(n *plotCurrentAV) bool {

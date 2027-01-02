@@ -42,13 +42,17 @@ func (h *services) launchNotice(p gamecore.Provider, view gfc.PopupForm, timeout
 	return h.launchAppForm(p, form)
 }
 
+func (f *sdkForm) checkNoticeTimeout(now uint32) {
+	if n := f.notice; n != nil && f.launched && n.timeout != 0 && now-n.started > n.timeout {
+		f.dying = true
+	}
+}
+
 func (h *services) expireNotices(p gamecore.Provider, now uint32) error {
 	for i := 0; i < len(h.forms); {
 		f := h.forms[i]
 
-		if n := f.notice; n != nil && f.launched && n.timeout != 0 && now-n.started > n.timeout {
-			f.dying = true
-		}
+		f.checkNoticeTimeout(now)
 
 		if f.notice == nil || !f.dying || f.view.Minimized {
 			i++

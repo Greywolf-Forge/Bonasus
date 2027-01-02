@@ -196,7 +196,7 @@ func (s *CurrentTree) foldEffectScopesValue(id int, lights CurrentLightScope, bi
 	var err error
 	if node.hasLocalLights {
 		inherited := binding
-		textureLanes := len(inherited.projected) != 0 || env.effect.node != nil || inherited.texturePresent
+		textureLanes := inherited.hasTextureSlots(env) || inherited.texturePresent
 		lights = node.localLights
 
 		binding = currentLightBinding{observed: lights == CurrentLightsEmpty, foldOwner: inherited.foldOwner}
@@ -204,6 +204,7 @@ func (s *CurrentTree) foldEffectScopesValue(id int, lights CurrentLightScope, bi
 
 			binding.observed = binding.observed && inherited.observed
 
+			binding.projectedLights, binding.fogMap = inherited.projectedLights, inherited.fogMap
 			binding.projected, binding.texturePresent, binding.state = inherited.projected, inherited.texturePresent, inherited.state
 		}
 		if node.rootSun != nil {
@@ -249,20 +250,22 @@ func (s *CurrentTree) foldEffectScopesValue(id int, lights CurrentLightScope, bi
 			if err != nil {
 				return lights, binding, env, err
 			}
-			if selector == 1 {
+
+			switch selector {
+			case 0:
+				binding.projectedLights, err = s.insertCurrentEffectList(binding.projectedLights, ref)
+			case 1:
 				binding.projected, err = s.insertCurrentEffectList(binding.projected, ref)
-				if err != nil {
-					return lights, binding, env, err
-				}
-
-				binding.texturePresent = true
-				continue
-			}
-
-			if selector != 2 {
+			case 2:
+				env = currentEnvironmentScope{known: true, effect: ref}
+			case 3:
+				binding.fogMap = ref
+			default:
 				return lights, binding, env, unsupportedCurrent("CURRENT texture effect state selector %d is unqualified", selector)
 			}
-			env = currentEnvironmentScope{known: true, effect: ref}
+			if err != nil {
+				return lights, binding, env, err
+			}
 			binding.texturePresent = true
 			continue
 		}

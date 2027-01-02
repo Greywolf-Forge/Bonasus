@@ -24,6 +24,7 @@ type FilePrompt struct {
 	Extension    string
 	Directory    string
 	Folders      gfc.FolderRoot       `json:"-"`
+	Shortcuts    []gfc.FileShortcut   `json:"-"`
 	InitialName  string               `json:",omitempty"`
 	ConfirmPath  string               `json:"-"`
 	MessageTitle string               `json:",omitempty"`

@@ -28,6 +28,8 @@ func init() {
 	campaignRun = runCampaign
 	if os.Getenv("X5_CAMPAIGN_DIR") != "" {
 		inspectPortStatistics = inspectCampaignStatistics
+	} else {
+		inspectPrivateStatistics = verifyPrivateStatistics
 	}
 }
 
@@ -66,6 +68,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(out)
 	file := fs.String("file", "", "single-player save to restore")
+	verifyBudget := fs.Int64("verify-world", 0, "private save preflight byte budget")
 	stock := fs.String("gamecore", "", "player's BTS provider for mods that inherit the original rules")
 	menuMod := fs.String("menu-mod", "", "open this installed profile without selecting a game")
 	work := fs.String("work", "", "private work directory for this session")
@@ -112,6 +115,11 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 	if err := start.resolve(); err != nil {
 		return err
 	}
+	verify := *verifyBudget != 0
+	if verify && (*verifyBudget < 0 || *file == "" || *graphical || *to >= 0 || *savePath != "" || *trace || *enable != "" ||
+		os.Getenv("X5_CAMPAIGN_DIR") == "" && entry.statistics == nil) {
+		return errors.New("invalid private save preflight")
+	}
 	defaults, err := campaignDefaults(fs)
 	if err != nil {
 		return err
@@ -144,7 +152,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		}
 	} else if *profileFile != "" && !filepath.IsAbs(*profileFile) {
 		return errors.New("campaign profile must be an absolute path")
-	} else if language.explicit || *hold != 0 || *audioServer != "" || *observeUnitSound || *menu || frames.samples > 0 || *uncapped || *noVSync {
+	} else if language.explicit && !verify || *hold != 0 || *audioServer != "" || *observeUnitSound || *menu || frames.samples > 0 || *uncapped || *noVSync {
 		return errors.New("window settings require --window")
 	}
 	mod := *menuMod
@@ -163,7 +171,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		if err != nil {
 			return err
 		}
-		mod, err = save.ModName(string(header.RequiredMod))
+		mod, err = savedProfile(header)
 		if err != nil || mod == "" {
 			return fmt.Errorf("invalid campaign mod %q", header.RequiredMod)
 		}
@@ -182,10 +190,10 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		selection, err := gamecore.Resolve(c)
 		rules := selection.Rules
 		mod = c.ModName()
-		if _, tagged := gamecore.TaggedSetupImage(rules); err == nil && !*graphical && !tagged {
+		if _, tagged := gamecore.TaggedSetupImage(rules); err == nil && !*graphical && !verify && !tagged {
 			err = fmt.Errorf("headless campaign requires tagged setup for %q", mod)
 		}
-		if err == nil && !gamecore.IsolatedCampaign(rules) && !(*graphical && c.InstalledModSettings()) {
+		if err == nil && !gamecore.IsolatedCampaign(rules) && !((*graphical || verify) && c.InstalledModSettings()) {
 			err = fmt.Errorf("no isolated campaign adapter for %q", mod)
 		}
 		if err == nil {
@@ -195,6 +203,12 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 			return err
 		}
 		err = entry.launchCampaign(fs, out, root, mod, selection.SaveKey, *file, data, *work, *savePath, *graphical)
+		if verify {
+			if err != nil {
+				return err
+			}
+			return readCampaignStatistics(*work, *verifyBudget, entry.statistics)
+		}
 		request, ok := err.(*campaignMenuRequest)
 		if !ok {
 			return err
@@ -236,7 +250,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 			return err
 		}
 	}
-	if *graphical {
+	if *graphical || verify {
 		saves := filepath.Join(profileDir, "Saves", "single")
 		if err := os.MkdirAll(saves, 0700); err != nil {
 			return err
@@ -250,7 +264,7 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 			err = errors.New("selected GameCore save family changed during launch")
 		}
 		provider := gamecore.ApplicationImage(selection.Rules, selection.Native, *stock)
-		if err == nil && (returning || selection.Native == "") {
+		if err == nil && (verify || returning || selection.Native == "") {
 			selection.Native = provider
 			err = selection.CheckMenu()
 		}
@@ -259,6 +273,11 @@ func runCampaign(args []string, out io.Writer, entry campaignEntry) error {
 		}
 		if provider == "" {
 			return errors.New("campaign has no installed native GameCore")
+		}
+		if verify {
+			opts := resumeOptions{playProfile: true, profileFile: pfl, ini: ini, language: language,
+				personal: profileDir, localData: local, documents: docs}
+			return writeCampaignStatistics(dir, root, mod, provider, data, *verifyBudget, opts)
 		}
 		play := []string{"--civ4", root, "--mod", mod, "--gamecore", provider,
 			"--sdk-graphics",

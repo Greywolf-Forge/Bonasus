@@ -133,7 +133,7 @@ func (c *retiredClosure) finish() {
 			c.member(target)
 		}
 		for _, refs := range [][]CurrentEffectReference{node.effectLinks.references(), node.lightBinding.objects,
-			node.lightBinding.projected, {node.environment.effect}} {
+			node.lightBinding.projectedLights, node.lightBinding.projected, {node.environment.effect, node.lightBinding.fogMap}} {
 			for _, ref := range refs {
 				c.member(ref.node)
 			}

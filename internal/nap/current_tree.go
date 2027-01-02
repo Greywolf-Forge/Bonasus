@@ -59,27 +59,31 @@ type CurrentTree struct {
 }
 
 type CurrentImport struct {
-	identity           CurrentImportIdentity
-	physicalSource     bool
-	sourceRoot         *CurrentAVSlot
-	sourceTextures     map[int]*currentSourceTexture
-	tree               *CurrentTree
-	rig                *Rig
-	root               int
-	occurrences        []int
-	records            map[int][]int
-	runtime            CurrentRuntime
-	actor              *CurrentActor
-	managed            *currentControllerBank
-	controls           *InlinePlayback
-	controllerIssues   map[int32]error
-	lightValues        map[int32]*CurrentLightState
-	lightControls      map[int32]*currentLightController
-	skinRecords        map[int]*CurrentSkinInstance
-	unitAlphas         map[int32]*NIFAlphaPropertyRaw
-	unitRasters        map[int32]*NIFPropertyRaw
-	normalTableVisitor CurrentNormalTableVisitor
-	refusedControllers []int32
+	identity            CurrentImportIdentity
+	extensionReport     func(string)
+	effectNameIssues    map[effectTargetIssue]bool
+	effectSockets       map[int]bool
+	zeroScaleBillboards map[uint32]bool
+	physicalSource      bool
+	sourceRoot          *CurrentAVSlot
+	sourceTextures      map[int]*currentSourceTexture
+	tree                *CurrentTree
+	rig                 *Rig
+	root                int
+	occurrences         []int
+	records             map[int][]int
+	runtime             CurrentRuntime
+	actor               *CurrentActor
+	managed             *currentControllerBank
+	controls            *InlinePlayback
+	controllerIssues    map[int32]error
+	lightValues         map[int32]*CurrentLightState
+	lightControls       map[int32]*currentLightController
+	skinRecords         map[int]*CurrentSkinInstance
+	unitAlphas          map[int32]*NIFAlphaPropertyRaw
+	unitRasters         map[int32]*NIFPropertyRaw
+	normalTableVisitor  CurrentNormalTableVisitor
+	refusedControllers  []int32
 }
 
 func (i *CurrentImport) Root() int               { return i.root }
@@ -173,7 +177,12 @@ func (s *CurrentTree) importRig(rig *Rig, factory CurrentRuntimeFactory, constru
 
 func (s *CurrentTree) importRigSkins(rig *Rig, factory CurrentRuntimeFactory, constructed map[int]*plotCurrentAV, constructedSkins map[int]*currentSkinState, caller CurrentSourceCaller, streams ...*currentSourceStream) (*CurrentImport, error) {
 	physicalSource := len(streams) != 0 && streams[0] != nil
-	rootRecord, selectionErr := caller.selectRootRecord(rig)
+	linkOnly := physicalSource && streams[0].kfSource
+	rootRecord := -1
+	var selectionErr error
+	if !linkOnly {
+		rootRecord, selectionErr = caller.selectRootRecord(rig)
+	}
 
 	pendingRootNil := physicalSource && caller == CurrentSourceCallerFirstNode &&
 		errors.Is(selectionErr, ErrCurrentSourceRootNil)
@@ -182,6 +191,9 @@ func (s *CurrentTree) importRigSkins(rig *Rig, factory CurrentRuntimeFactory, co
 	}
 	begin := len(s.nodes)
 	source := &CurrentImport{identity: newCurrentImportIdentity(), physicalSource: physicalSource, tree: s, rig: rig, root: -1, records: make(map[int][]int)}
+	if physicalSource && streams[0].assets != nil {
+		source.extensionReport = streams[0].assets.extendedNAP
+	}
 	shapes := make(map[int]*RestShape, len(rig.shapes))
 	for i := range rig.shapes {
 		shapes[int(rig.shapes[i].Object)] = &rig.shapes[i]
@@ -217,6 +229,10 @@ func (s *CurrentTree) importRigSkins(rig *Rig, factory CurrentRuntimeFactory, co
 		}
 		r := &records[record]
 		switch r.Type {
+		case "FxWidget", "FxButton", "FxRadioButton":
+			if node := constructed[record]; !physicalSource || node == nil || !node.childStorageKnown || r.FxWidget == nil {
+				return -1, unsupportedCurrent("CURRENT widget requires a physical factory and Load")
+			}
 		case "NiNode", "NiSortAdjustNode", "NiBillboardNode", "NiTriShape", "NiTriStrips":
 		case "NiSwitchNode", "NiLODNode":
 			node := constructed[record]
@@ -354,7 +370,7 @@ func (s *CurrentTree) importRigSkins(rig *Rig, factory CurrentRuntimeFactory, co
 		return id, nil
 	}
 	root := -1
-	if !pendingRootNil {
+	if !pendingRootNil && !linkOnly {
 		root, err = visit(rootRecord, -1)
 	}
 	if err == nil && constructed != nil {
@@ -397,7 +413,7 @@ func (s *CurrentTree) importRigSkins(rig *Rig, factory CurrentRuntimeFactory, co
 	if err == nil && physicalSource {
 		err = streams[0].linkImport(source, skins)
 	}
-	if err == nil && pendingRootNil {
+	if err == nil && (pendingRootNil || linkOnly) {
 
 		return source, selectionErr
 	}
@@ -458,7 +474,8 @@ func (s *CurrentTree) updateAV(id int, op CurrentUpdate, checkHidden bool) error
 		return fmt.Errorf("invalid CURRENT AV %d", id)
 	}
 	n := s.nodes[id]
-	if checkHidden && !op.VisitHidden && n.flags&1 != 0 {
+
+	if n.flags&1 != 0 && (checkHidden && !op.VisitHidden || op.VisitHidden && n.record != nil && currentFxWidgetKind(n.record.Type)) {
 		return nil
 	}
 	if n.record != nil && n.record.Type == "NiParticleMeshes" {
@@ -746,7 +763,7 @@ func (s *CurrentTree) updateAV(id int, op CurrentUpdate, checkHidden bool) error
 		}
 		return err
 	}
-	if !n.replaced && n.record != nil && (currentPlainNodeBody(n.record.Type) || selectedBillboard) &&
+	if !n.replaced && n.record != nil && (currentNodeChildren(n.record.Type) || selectedBillboard) &&
 		n.effectLifetime != nil && !n.effectSnapshot {
 
 		size, err := currentAVChildSlotCount(n)
@@ -857,8 +874,15 @@ func (s *CurrentTree) UpdateAndParents(id int, op CurrentUpdate) error {
 	if err := s.Update(id, op); err != nil {
 		return err
 	}
+	return s.RefreshParentBounds(id, op.VisitHidden)
+}
+
+func (s *CurrentTree) RefreshParentBounds(id int, visitHidden bool) error {
+	if !s.valid(id) {
+		return fmt.Errorf("invalid CURRENT bound source %d", id)
+	}
 	for id = s.nodes[id].parent; id >= 0; id = s.nodes[id].parent {
-		if err := s.fold(id, op.VisitHidden); err != nil {
+		if err := s.fold(id, visitHidden); err != nil {
 			return err
 		}
 	}
@@ -938,10 +962,17 @@ func (s *CurrentTree) Hide(id int, hidden bool) error {
 }
 
 func (s *CurrentTree) Find(root int, name string) int {
+	return s.findObject(root, name, false)
+}
+
+func (s *CurrentTree) findObject(root int, name string, palette bool) int {
 	if !s.valid(root) {
 		return -1
 	}
 	n := s.nodes[root]
+	if palette && n.origin != nil && n.origin.effectSockets[n.source] {
+		return -1
+	}
 	actual := ""
 	if !n.replaced && n.record != nil {
 		actual = n.record.Name
@@ -951,7 +982,7 @@ func (s *CurrentTree) Find(root int, name string) int {
 	}
 	for _, child := range n.children {
 		if child >= 0 {
-			if found := s.Find(child, name); found >= 0 {
+			if found := s.findObject(child, name, palette); found >= 0 {
 				return found
 			}
 		}
@@ -963,7 +994,7 @@ func (s *CurrentTree) IsNode(id int) bool {
 		return false
 	}
 	n := s.nodes[id]
-	return !n.replaced && n.record != nil && (currentPlainNodeBody(n.record.Type) || n.record.Type == "NiBillboardNode" || n.switchState != nil)
+	return !n.replaced && n.record != nil && (currentNodeChildren(n.record.Type) || n.record.Type == "NiBillboardNode" || n.switchState != nil)
 }
 
 func (s *CurrentTree) Attach(parent, child int, firstFree bool) error {
@@ -1051,7 +1082,7 @@ func (s *CurrentTree) detachAVOutput(child int) (*plotCurrentAV, error) {
 		return nil, nil
 	}
 	old := s.nodes[n.parent]
-	if old.childStorageKnown && old.record != nil && currentPlainNodeBody(old.record.Type) {
+	if old.childStorageKnown && old.record != nil && currentNodeChildren(old.record.Type) {
 		output, err := detachCurrentNodeChild(old, n)
 		if err != nil {
 			return nil, err

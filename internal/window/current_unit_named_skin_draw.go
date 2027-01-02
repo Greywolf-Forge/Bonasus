@@ -291,7 +291,7 @@ func (c currentDrawContext) drawFixedMechSkin(pass *currentUnitDrawPass, row fix
 	if err = c.bindNamedSoftwareGeometry(row, &sh, part, class, 2, parent, layer); err != nil {
 		return false, err
 	}
-	if err = w.publishFixedMech(&sh, part, program, read); err != nil {
+	if err = w.publishFixedMech(&pass.report, &sh, part, program, read); err != nil {
 		return false, err
 	}
 	s := scene{w: w}

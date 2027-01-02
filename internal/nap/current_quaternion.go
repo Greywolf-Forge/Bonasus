@@ -26,7 +26,8 @@ func prepareCurrentQuaternion(keys *KFTrack) (*currentQuaternionSource, error) {
 
 func validateCurrentQuaternionKeys(keys *KFTrack) error {
 	for index, key := range keys.Keys {
-		if !finite32(key.Time) || index > 0 && key.Time <= keys.Keys[index-1].Time {
+		unreachable := keys.boundedRotation && index == len(keys.Keys)-1
+		if !finite32(key.Time) || !unreachable && index > 0 && key.Time <= keys.Keys[index-1].Time {
 			return errors.New("invalid CURRENT Quaternion key time")
 		}
 		for _, v := range key.Value {
@@ -89,6 +90,12 @@ func (source *currentQuaternionSource) sampleKeys(at float32, cursor *int) ([4]f
 	}
 	if len(keys) < 2 || *cursor < 0 || *cursor >= len(keys) {
 		return [4]float32{}, errors.New("invalid CURRENT Quaternion cursor")
+	}
+	if source.keys.boundedRotation && (!finite32(at) || at > keys[len(keys)-2].Time || *cursor >= len(keys)-2) {
+		return [4]float32{}, errors.New("CURRENT Quaternion outside ordered sequence segments")
+	}
+	if v, ok := source.keys.tailValue(at); ok {
+		return v, nil
 	}
 	if at < keys[*cursor].Time {
 		*cursor = 0

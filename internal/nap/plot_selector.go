@@ -38,6 +38,10 @@ func avASCIIName(name string) string {
 }
 
 func walkAV(records []NIFRecordRange, root int, visit func(int)) error {
+	return walkLinkedAV(records, nil, root, visit)
+}
+
+func walkLinkedAV(records []NIFRecordRange, graph []sceneObject, root int, visit func(int)) error {
 	stack := []int{root}
 	seen := make(map[int]bool)
 	for len(stack) > 0 {
@@ -56,6 +60,14 @@ func walkAV(records []NIFRecordRange, root int, visit func(int)) error {
 		for j := len(refs) - 1; j >= 0; j-- {
 			ref := refs[j]
 			if ref.Value >= 0 && strings.HasPrefix(ref.Role, "child[") {
+				if graph != nil {
+					if int(ref.Value) >= len(graph) {
+						return errors.New("invalid linked AV child")
+					}
+					if !linkedChild(graph, i, j, int(ref.Value)) {
+						continue
+					}
+				}
 				stack = append(stack, int(ref.Value))
 			}
 		}

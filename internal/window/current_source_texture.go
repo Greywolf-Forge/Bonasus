@@ -93,6 +93,8 @@ func (p *GeometryResidency) PrepareCurrentSourceTexture(source nap.CurrentSource
 type residentSourceTexture struct {
 	pool           *GeometryResidency
 	source         nap.CurrentSourceTextureReference
+	filename       string
+	sourceFaces    uint32
 	native         *C.x5_texture
 	extra          []*C.x5_texture
 	pixels         *nap.CurrentPixelData
@@ -112,6 +114,17 @@ type residentSourceTexture struct {
 }
 
 func (r *residentSourceTexture) SourceTextureReady() bool { return r != nil && r.ready.Load() }
+
+func (p *GeometryResidency) InspectSourceImage(source *nap.CurrentSourceTextureObservation) (levels uint32, errorTexture bool, err error) {
+	r, err := p.currentSourceTextureLease(source)
+	if err != nil {
+		return 0, false, err
+	}
+	if _, err := p.sourceTextureNativeFormat(r); err != nil {
+		return 0, false, err
+	}
+	return r.levels, r.errorTexture, nil
+}
 
 func (r *residentSourceTexture) SourceTexturePixelsCurrent(pixels *nap.CurrentPixelData) (bool, error) {
 	if !r.SourceTextureReady() || r.released.Load() {
@@ -326,6 +339,11 @@ func (p *GeometryResidency) UpdateSourceTexture(source nap.CurrentSourceTextureR
 
 		defer func() { p.updatePixels = value.Pixels[:0] }()
 	}
+
+	filename, err := source.Filename()
+	if err != nil {
+		return held, false, err
+	}
 	var upload currentSourceTextureUpload
 	if errorTexture {
 
@@ -384,6 +402,7 @@ func (p *GeometryResidency) UpdateSourceTexture(source nap.CurrentSourceTextureR
 			return current, false, err
 		}
 		current.pixels, current.revision, current.errorTexture = actualPixels, observed.UploadRevision(), errorTexture
+		current.filename, current.sourceFaces = filename, value.Faces
 		current.palette = observed.Palette()
 		current.gpuReady.Store(true)
 		current.ready.Store(true)
@@ -394,7 +413,7 @@ func (p *GeometryResidency) UpdateSourceTexture(source nap.CurrentSourceTextureR
 	if err != nil {
 		return held, false, err
 	}
-	r := &residentSourceTexture{pool: p, source: source, native: natives[0], extra: natives[1:], pixels: actualPixels,
+	r := &residentSourceTexture{pool: p, source: source, filename: filename, sourceFaces: value.Faces, native: natives[0], extra: natives[1:], pixels: actualPixels,
 		revision: observed.UploadRevision(), width: upload.width, height: upload.height,
 		levels: upload.levels, rendererFormat: upload.rendererFormat, nativeFormat: upload.nativeFormat, errorTexture: errorTexture, gpuReferences: 1}
 	p.registerSourceTexture(r)

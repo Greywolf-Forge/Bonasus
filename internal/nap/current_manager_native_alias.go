@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 package nap
 
-import "math"
-
 func (c *nativeInlineCopy) aliasNativeManager(m *currentActorManager) error {
 	if c.target == nil {
 		if len(m.sequences) == 0 && m.physical.target == nil {
@@ -98,12 +96,7 @@ func (m *currentActorManager) nativeControllerHandle(controller *currentTimeCont
 			return id, nil
 		}
 	}
-	id := m.nextControllerID()
-	if id > math.MaxInt32 {
-		return -1, unsupportedCurrent("native controller handle exceeds its signed32-bit namespace")
-	}
-	m.created[id] = currentCreatedController{physical: controller, owner: owner, kind: controller.life.kind}
-	return id, nil
+	return m.borrowControllerHandle(controller, owner)
 }
 
 func (m *currentActorManager) aliasNativeSequence(s *currentActorSequence) error {
@@ -168,9 +161,20 @@ func (m *currentActorManager) aliasNativeSequence(s *currentActorSequence) error
 			}
 			continue
 		}
-		id, err := m.physicalControllerHandle(controller)
-		if err != nil {
-			return err
+		var id int
+		var err error
+		if !controller.recordOwner.IsNull() && controller.recordOwner != m.origin.Identity() {
+
+			if controller.record < 0 || !controller.loaded || !controller.linked || controller.life.references == 0 ||
+				controller.life.terminal || controller.life.retired || controller.life.snapshot {
+				return unsupportedCurrent("native Sequence retained an invalid source controller")
+			}
+			id = m.physicalCandidateID(controller)
+		} else {
+			id, err = m.physicalControllerHandle(controller)
+			if err != nil {
+				return err
+			}
 		}
 		s.bindings[j].controller = id
 		s.bindings[j].controllerRetained = true

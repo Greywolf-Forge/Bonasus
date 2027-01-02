@@ -289,6 +289,16 @@ func (s *CurrentTree) walkUnitProperties(root int, visit func(int, *plotCurrentA
 	})
 }
 
+func (s *CurrentTree) PrepareLoadedUnitBody(root int, at float32) error {
+	if err := s.PrepareUnitProperties(root); err != nil {
+		return err
+	}
+	if err := s.RefreshLightScopes(root); err != nil {
+		return err
+	}
+	return s.Update(root, CurrentUpdate{Time: at, VisitHidden: true, Controllers: true})
+}
+
 func (s *CurrentTree) PrepareUnitBoundAlpha(root int) error {
 	return s.walkUnitProperties(root, func(_ int, _ *plotCurrentAV, state *currentUnitProperties) error {
 		_, ref, err := state.first("NiAlphaProperty")
@@ -534,6 +544,9 @@ func projectCurrentDrawProperties(tree *CurrentTree, shapes []RestShape, texture
 		var err error
 		if err = projectCurrentRaster(shape, state); err != nil {
 			return err
+		}
+		if shape.Raster.Flat && (shape.CurrentShader() != nil || shape.Shader != "" || node.particle() || node.legacyParticle()) {
+			return unsupportedCurrent("flat shade requires a default triangle material")
 		}
 		if shape.Material, err = state.reached(unitMaterial).material(); err != nil {
 			return err

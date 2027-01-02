@@ -5,7 +5,6 @@ package session
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 
 	"bonasusx5/internal/nap"
@@ -128,10 +127,7 @@ func (sub *unitSubRuntime) beginModelSwitch() (int, error) {
 
 func (sub *unitSubRuntime) attachFrozenModel(wrapper int, freeze *nap.CurrentImport, file string, id uint16) error {
 	tree := sub.owner.tree
-	if err := tree.SetName(freeze.Root(), fmt.Sprintf("EC%04d", id)); err != nil {
-		return err
-	}
-	if err := tree.Attach(wrapper, freeze.Root(), false); err != nil {
+	if err := tree.AttachUnitFreeze(wrapper, freeze.Root(), id); err != nil {
 		return err
 	}
 	sub.frozen = append(sub.frozen, unitSubFrozen{origin: freeze, file: file, reference: sub.modelOutputReference(freeze)})
@@ -178,17 +174,10 @@ func (sub *unitSubRuntime) acquireBody(call unitSubCall) (err error) {
 	return sub.finishBodyModelCall()
 }
 func (sub *unitSubRuntime) prepareLoadedBody() error {
-	tree := sub.owner.tree
 	if sub.root < 0 {
 		return errors.New("Unit loaded preparation has NULL Sub+C")
 	}
-	if err := tree.PrepareUnitProperties(sub.root); err != nil {
-		return err
-	}
-	if err := tree.RefreshLightScopes(sub.root); err != nil {
-		return err
-	}
-	return tree.Update(sub.root, nap.CurrentUpdate{Time: sub.fields.PoseTime, VisitHidden: true, Controllers: true})
+	return sub.owner.tree.PrepareLoadedUnitBody(sub.root, sub.fields.PoseTime)
 }
 func (sub *unitSubRuntime) loadModel(call unitSubCall) error {
 	if err := sub.acquireBody(call); err != nil {
@@ -282,7 +271,7 @@ func (sub *unitSubRuntime) finishLoadedBody(call unitSubCall) (err error) {
 		if len(sub.art.kfm) < 4 {
 			return errors.New("Unit freeze source KFM path lacks its four-byte suffix")
 		}
-		for _, id := range []uint16{1000, 1021, 1031, 1051, 1052, 1054, 1055, 1057, 1058, 1060, 1061, 1063, 1064, 1066, 1067, 2021, 3021} {
+		for _, id := range nap.UnitFreezeSequences() {
 			present, err := sub.vm.DefinesSequence(id)
 			if err != nil {
 				return err
@@ -290,7 +279,10 @@ func (sub *unitSubRuntime) finishLoadedBody(call unitSubCall) (err error) {
 			if !present {
 				continue
 			}
-			file := fmt.Sprintf("%s_freeze%04d.nif", sub.art.kfm[:len(sub.art.kfm)-4], id)
+			file, err := nap.UnitFreezeFile(sub.art.kfm, id)
+			if err != nil {
+				return err
+			}
 			freeze, err := sub.acquireModel(file, 0xe4, true, call)
 			var pending interface{ FinishCleanup() error }
 			if sub.modelOutput == nil && errors.Is(err, fs.ErrNotExist) && !errors.As(err, &pending) {

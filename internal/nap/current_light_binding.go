@@ -8,14 +8,16 @@ import (
 )
 
 type currentLightBinding struct {
-	observed       bool
-	objects        []CurrentEffectReference
-	projected      []CurrentEffectReference
-	texturePresent bool
-	sun            *CurrentLightCapture
-	captures       []*CurrentLightCapture
-	state          *currentEffectStateToken
-	foldOwner      *currentEffectStateSlot
+	observed        bool
+	objects         []CurrentEffectReference
+	projectedLights []CurrentEffectReference
+	projected       []CurrentEffectReference
+	fogMap          CurrentEffectReference
+	texturePresent  bool
+	sun             *CurrentLightCapture
+	captures        []*CurrentLightCapture
+	state           *currentEffectStateToken
+	foldOwner       *currentEffectStateSlot
 }
 
 type CurrentBoundLight struct {
@@ -123,10 +125,12 @@ func (r CurrentEffectReference) lightClass() bool {
 
 func cloneCurrentLightBindingState(binding currentLightBinding) (currentLightBinding, error) {
 	binding.objects = slices.Clone(binding.objects)
+	binding.projectedLights = slices.Clone(binding.projectedLights)
 	binding.projected = slices.Clone(binding.projected)
 	binding.captures = slices.Clone(binding.captures)
 	state := newCurrentEffectStateToken()
-	state.objects, state.projected = binding.objects, binding.projected
+	state.objects, state.projectedLights, state.projected = binding.objects, binding.projectedLights, binding.projected
+	state.fogMap = binding.fogMap
 	if binding.foldOwner != nil {
 		if err := binding.foldOwner.set(state); err != nil {
 			return binding, err

@@ -61,6 +61,22 @@ func (c currentDrawContext) appendCurrentOrdinaryNamedSkinObject(pass *currentUn
 
 func (c currentDrawContext) appendCurrentOrdinaryNamedSkinOperands(pass *currentUnitDrawPass, operands currentUnitNamedSkinOperands, item nap.CurrentDrawObject, shape *nap.RestShape, class int32) error {
 	w, l := c.window, c.legacyMap
+	if w != nil && operands != nil && shape != nil && (l != nil || c.privateCamera != nil && pass.sourceCapture != nil) {
+		key := currentUnitGeometry{view: item.View, source: item.Source, object: shape.Object}
+		if sel, ok := shape.CurrentShaderSelection(); ok && sel.Technique != nil {
+			pool, err := w.SharedGeometryResidency()
+			if err != nil {
+				return err
+			}
+			if factory := pool.findUnitFactoryProgram(sel.Technique); factory != nil && factory.fx != nil {
+				live, ok := operands.(currentUnitNamedSkinTreeOperands)
+				if !ok || shape.CurrentShader() == nil {
+					return &nap.UnsupportedCurrent{Operation: "effect requires the active Geometry occurrence"}
+				}
+				return c.appendSkinFX(pass, live, item, key, sel, factory, class)
+			}
+		}
+	}
 	if w == nil || (l == nil && (c.privateModel == nil || c.privateModel.UnitLight == nil || c.privateModel.Light.Provenance() != pass.canonicalSun || pass.target != nil || pass.sourceCapture == nil)) {
 		return &nap.UnsupportedCurrent{Operation: "ordinary named Skin requires its actual selected program receiver and light"}
 	}
@@ -109,6 +125,9 @@ func (c currentDrawContext) appendCurrentOrdinaryNamedSkinOperands(pass *current
 		}
 	}
 	if selected, ok := shape.CurrentShaderSelection(); ok && isCurrentFlag(selected.Technique) {
+		if live, ok := operands.(currentUnitNamedSkinTreeOperands); ok && !rigid && pass.target == nil {
+			return c.appendTreeFlagSkin(pass, live, item, key, class)
+		}
 		frozen, ok := operands.(currentUnitNamedSkinObservationOperands)
 		if !ok || pass.target == nil {
 			return unboundCurrentFlag("requires its frozen row in a clipped target")
@@ -153,7 +172,7 @@ func (c currentDrawContext) appendCurrentOrdinaryNamedSkinOperands(pass *current
 	profile := program.rawSkin
 	if l == nil {
 		_, mech := operands.(*immediateMechOperands)
-		if profile == nil || profile.fog || profile.mech != mech {
+		if profile == nil || profile.mech != mech {
 			return &nap.UnsupportedCurrent{Operation: "private named Skin lacks its selected scene program"}
 		}
 	} else if profile != nil && profile.mech {
@@ -194,6 +213,7 @@ func (c currentDrawContext) appendCurrentOrdinaryNamedSkinOperands(pass *current
 	}
 
 	context := currentNamedSkinBindContext{
+		report:      &pass.report,
 		renderLayer: ordinarySceneLayer, renderClass: int(class), light: pass.unitLight, mechLight: pass.mechLight,
 	}
 	if pass.target != nil {

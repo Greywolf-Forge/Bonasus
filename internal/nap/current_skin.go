@@ -7,6 +7,17 @@ import (
 	"bonasusx5/internal/lsystem"
 )
 
+func (s *currentSkinState) dataBoneLinks() ([]currentSkinAVRef, bool) {
+	if s == nil || s.data == nil {
+		return nil, false
+	}
+	n := len(s.data.value.Bones)
+	if (s.data.boneCountKnown && uint64(s.data.boneCount) != uint64(n)) || n > len(s.bones) {
+		return nil, false
+	}
+	return s.bones[:n:n], true
+}
+
 func (n *plotCurrentAV) skinBound(tree *CurrentTree) (lsystem.SceneBound, error) {
 	const pc = lsystem.DefinitionPrecision24
 	if n.skin == nil || tree == nil {
@@ -19,11 +30,12 @@ func (n *plotCurrentAV) skinBound(tree *CurrentTree) (lsystem.SceneBound, error)
 	if n.geometry != nil && !n.effectSnapshot && n.geometry.skin != skin {
 		return lsystem.SceneBound{}, unsupportedCurrent("Skin bound lost its actual Geometry+B8 bank identity")
 	}
-	if skin.data == nil || len(skin.bones) == 0 || len(skin.bones) != len(skin.data.value.Bones) {
+	bones, ok := skin.dataBoneLinks()
+	if !ok || len(bones) == 0 {
 		return lsystem.SceneBound{}, errors.New("CURRENT skin lacks matched bone spheres")
 	}
 	var merged lsystem.SceneBound
-	for slot, ref := range skin.bones {
+	for slot, ref := range bones {
 		world, err := ref.world()
 		if err != nil {
 			return merged, err

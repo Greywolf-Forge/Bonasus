@@ -47,6 +47,7 @@ func (l *currentAnimationLifetime) release(terminal func() error) error {
 type currentTimeController struct {
 	life                    currentAnimationLifetime
 	record                  int
+	recordOwner             CurrentImportIdentity
 	clock                   KFController
 	state                   *inlineState
 	next                    *currentTimeController
@@ -76,6 +77,7 @@ type currentTimeController struct {
 	named                   currentNamedModifier
 	nameFreed, scratchFreed bool
 	loaded, linked          bool
+	kfSingle                bool
 	legacyVisLinkStarted    bool
 }
 
@@ -607,40 +609,49 @@ func (v CurrentSourceView) ControllerForRecord(record int) (CurrentControllerRef
 	}
 	return CurrentControllerReference{c}, nil
 }
-func (i *CurrentImport) ControllerReference(record int) (CurrentControllerReference, error) {
-	if i == nil || i.tree == nil {
-		return CurrentControllerReference{}, errors.New("nil CURRENT controller namespace")
-	}
-	find := func(head *currentTimeController) *currentTimeController {
-		for c := head; c != nil; c = c.next {
-			if c.record == record {
-				return c
-			}
+
+func (i *CurrentImport) findCurrentController(head *currentTimeController, record int, exact *currentTimeController) *currentTimeController {
+	for c := head; c != nil; c = c.next {
+		if c.record == record && c.recordOwner == i.identity && (exact == nil || c == exact) {
+			return c
 		}
-		return nil
 	}
+	return nil
+}
+
+func (i *CurrentImport) attachedController(record int, exact *currentTimeController) (*currentTimeController, int) {
 	for _, id := range i.occurrences {
-		if id < 0 || id >= len(i.tree.nodes) {
+		if !i.tree.valid(id) {
 			continue
 		}
 		node := i.tree.nodes[id]
-		if c := find(node.controller); c != nil {
-			return CurrentControllerReference{c}, nil
+		if c := i.findCurrentController(node.controller, record, exact); c != nil {
+			return c, node.source
 		}
 
 		if node.unitProperties != nil {
 			for _, ref := range node.unitProperties.local {
 				if property := ref.physicalProperty(); property != nil {
-					if c := find(property.controller); c != nil {
-						return CurrentControllerReference{c}, nil
+					if c := i.findCurrentController(property.controller, record, exact); c != nil {
+						return c, int(ref.record)
 					}
 				}
 			}
 		}
 	}
+	return nil, -1
+}
+
+func (i *CurrentImport) ControllerReference(record int) (CurrentControllerReference, error) {
+	if i == nil || i.tree == nil {
+		return CurrentControllerReference{}, errors.New("nil CURRENT controller namespace")
+	}
+	if c, _ := i.attachedController(record, nil); c != nil {
+		return CurrentControllerReference{c}, nil
+	}
 
 	for _, id := range i.occurrences {
-		if id < 0 || id >= len(i.tree.nodes) {
+		if !i.tree.valid(id) {
 			continue
 		}
 		for head := i.tree.nodes[id].controller; head != nil; head = head.next {
@@ -652,7 +663,7 @@ func (i *CurrentImport) ControllerReference(record int) (CurrentControllerRefere
 					continue
 				}
 				for k := range sequence.physical.blocks {
-					if c := find(sequence.physical.blocks[k].controller.value.controller); c != nil {
+					if c := i.findCurrentController(sequence.physical.blocks[k].controller.value.controller, record, nil); c != nil {
 						return CurrentControllerReference{c}, nil
 					}
 				}

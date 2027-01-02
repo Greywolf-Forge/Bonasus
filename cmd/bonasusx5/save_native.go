@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"bonasusx5/internal/assets"
 	"bonasusx5/internal/gamecore"
@@ -17,6 +18,16 @@ import (
 )
 
 var inspectPortStatistics func(string, string, *assets.Catalog, *save.Envelope) (*saveInitDisplay, error)
+
+var inspectPrivateStatistics func(string, string, *assets.Catalog, []byte, int64, resumeOptions) (*saveInitDisplay, error)
+
+func savedProfile(header save.Header) (string, error) {
+	name, err := xmlhost.CommonACP.Decode(header.RequiredMod)
+	if err != nil {
+		return "", err
+	}
+	return save.ModName(name)
+}
 
 func inspectSaveSDK(path string, raw []byte, budget int64, destination string, stage saveStage, root, mod string, opts resumeOptions) (*save.Envelope, *saveInitDisplay, error) {
 	if inspectPortStatistics != nil && (stage != restoreStats || destination != "" || opts.sectionHashes) {
@@ -40,6 +51,23 @@ func inspectSaveSDK(path string, raw []byte, budget int64, destination string, s
 			}
 		}
 		e, err = save.Decode(raw, budget)
+		if err == nil && opts.playProfile && catalog.ModName() != "" && inspectPrivateStatistics != nil {
+			_, rules, _, lookupErr := gamecore.MountedFiles(catalog)
+			if lookupErr != nil {
+				return nil, nil, lookupErr
+			}
+			if gamecore.IsolatedCampaign(rules) || catalog.InstalledModSettings() {
+				if stage != restoreStats || destination != "" || opts.sectionHashes {
+					return nil, nil, errors.New("campaign preflight requires restore-through statistics")
+				}
+				name, nameErr := savedProfile(e.Header)
+				if nameErr != nil || !strings.EqualFold(name, catalog.ModName()) {
+					return nil, nil, errors.New("save does not belong to the selected campaign")
+				}
+				metadata, verifyErr := inspectPrivateStatistics(root, path, catalog, raw, budget, opts)
+				return e, metadata, verifyErr
+			}
+		}
 		if err == nil && inspectPortStatistics != nil {
 			s, err := gamecore.Resolve(catalog)
 			if err != nil {

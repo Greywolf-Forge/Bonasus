@@ -161,7 +161,7 @@ func sceneEffectRecords(r *Rig, object uint32) (lights, maps []int, err error) {
 		record := rs[i]
 		for j := len(record.References) - 1; j >= 0; j-- {
 			ref := record.References[j]
-			if strings.HasPrefix(ref.Role, "child[") && ref.Value >= 0 {
+			if strings.HasPrefix(ref.Role, "child[") && ref.Value >= 0 && linkedChild(r.graph, i, j, int(ref.Value)) {
 				stack = append(stack, int(ref.Value))
 			}
 		}

@@ -4,6 +4,7 @@ package nap
 import "slices"
 
 type CurrentBlendState struct {
+	AttachedRoot                                             int `json:",omitempty"`
 	Controller, TargetSlot, Object                           int
 	Kind                                                     string
 	Flags, Count, Single                                     uint8
@@ -51,26 +52,50 @@ func (a *CurrentActor) BlendStates() []CurrentBlendState {
 }
 
 func (a *CurrentActor) blendStates(banks map[*currentBlend][]int) []CurrentBlendState {
-	if a == nil || a.currentActorManager == nil {
-		return nil
+	var out []CurrentBlendState
+	for bank := range a.sequenceBanks {
+		out = a.appendBlendStates(out, bank, banks)
 	}
-	keys := make([]int, 0, len(a.controllers))
-	for id := range a.controllers {
+	return out
+}
+
+func (a *CurrentActor) sequenceBanks(yield func(*currentControllerBank) bool) {
+	if a == nil || a.currentActorManager == nil || a.currentControllerBank == nil || !yield(a.currentControllerBank) {
+		return
+	}
+	if a.origin != nil && a.origin.tree != nil {
+		for _, origin := range a.origin.tree.imports {
+			b := origin.managed
+			if b != a.currentControllerBank && a.ownsSequenceBank(b) && !yield(b) {
+				return
+			}
+		}
+	}
+}
+
+func (a *CurrentActor) appendBlendStates(out []CurrentBlendState, bank *currentControllerBank, banks map[*currentBlend][]int) []CurrentBlendState {
+	keys := make([]int, 0, len(bank.controllers))
+	for id := range bank.controllers {
 		keys = append(keys, id)
 	}
 	slices.Sort(keys)
-	var out []CurrentBlendState
 	for _, id := range keys {
-		controller := a.controllers[id]
+		controller := bank.controllers[id]
 		for targetIndex, target := range controller.targets {
 			b := target.blend
 			if b == nil {
 				continue
 			}
-			v := CurrentBlendState{Controller: id, TargetSlot: targetIndex, Object: target.object, Kind: a.controllerKind(int32(id)), Flags: b.flags, Count: b.count, Single: b.single, HighPriority: b.high, NextPriority: b.next, SingleTime: b.singleTime, Last: b.last, FloatValue: b.floatValue, BoolValue: b.boolValue, HighSum: b.highSum, NextSum: b.nextSum, HighEase: b.highEase}
+			v := CurrentBlendState{Controller: id, TargetSlot: targetIndex, Object: target.object, Kind: bank.controllerKind(int32(id)), Flags: b.flags, Count: b.count, Single: b.single, HighPriority: b.high, NextPriority: b.next, SingleTime: b.singleTime, Last: b.last, FloatValue: b.floatValue, BoolValue: b.boolValue, HighSum: b.highSum, NextSum: b.nextSum, HighEase: b.highEase}
+			if bank != a.currentControllerBank {
+				v.AttachedRoot = bank.origin.root
+			}
 			v.Point3Value, v.Point3HasValue = b.pointValue, b.pointHas
-			v.Light = a.observeManagedLight(int32(id))
-			v.ControllerClock = a.observeManagedSingle(int32(id))
+			v.Light = bank.observeManagedLight(int32(id))
+			v.ControllerClock = bank.observeManagedSingle(int32(id))
+			if v.ControllerClock != nil {
+				v.ControllerClock.AttachedRoot = v.AttachedRoot
+			}
 			for index, input := range b.slots {
 				s := CurrentBlendInputState{Slot: uint8(index), Active: input.track != nil, Sequence: CurrentNoSequence, SourceRecord: -1, Priority: input.priority, Weight: input.weight, Normalized: input.normalized, Ease: input.ease, Time: input.time}
 				if input.track != nil {
@@ -95,7 +120,7 @@ func (a *CurrentActor) blendStates(banks map[*currentBlend][]int) []CurrentBlend
 							continue
 						}
 						for _, attachment := range sequence.attachments {
-							if attachment.controller == id && attachment.target == targetIndex && attachment.slot == uint8(index) {
+							if attachment.controller == id && (attachment.producer == nil || attachment.producer == controller) && attachment.target == targetIndex && attachment.slot == uint8(index) {
 								s.Sequence = sequence.id
 							}
 						}

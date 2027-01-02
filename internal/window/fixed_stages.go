@@ -127,6 +127,10 @@ func (b *fixedBuilder) close(withBase bool) {
 	b.open, b.room = false, 0
 }
 
+func (m *fixedMaterial) emptyReplace() bool {
+	return m.apply == 0 && !m.base && !m.dark && !m.detail && !m.glow && !m.shadow && !m.envmap && len(m.decals) == 0
+}
+
 func (m *fixedMaterial) passes() []fixedPass {
 	b := &fixedBuilder{limit: m.stages, base: m.base}
 	lit := m.apply != 0

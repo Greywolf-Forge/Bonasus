@@ -39,9 +39,11 @@ type KFKey struct {
 	TCB            [3]float32
 }
 type KFTrack struct {
-	Mode         uint32
-	ImplicitMode bool
-	Keys         []KFKey
+	sequenceTail    *float32
+	Mode            uint32
+	ImplicitMode    bool
+	boundedRotation bool
+	Keys            []KFKey
 }
 type KFCurve struct {
 	Rotation           KFTrack
@@ -117,6 +119,7 @@ type KFRecord struct {
 	ShortPoints     []int16
 	BasisCount      uint32
 	Palette         string
+	PaletteUsed     uint32
 	Text            []NIFTextKey
 }
 type KFFile struct {
@@ -258,9 +261,11 @@ func (r *kfReader) record(kind string) (v KFRecord) {
 	case "NiControllerSequence", "NiSequence":
 		v.Sequence = r.sequence(kind)
 	case "NiStringPalette":
+
 		v.Palette = r.str()
-		if n := r.word(); r.err == nil && len(v.Palette) != int(n) {
-			r.err = errors.New("inconsistent KF string palette")
+		v.PaletteUsed = r.word()
+		if r.err == nil && uint64(v.PaletteUsed) > uint64(len(v.Palette)) {
+			r.err = errors.New("KF string palette cursor outside allocation")
 		}
 	case "NiBoolInterpolator", "NiBoolTimelineInterpolator":
 		v.Interpolator = &KFInterpolator{Scalar: float32(r.byte()), Data: r.ref()}

@@ -16,8 +16,10 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"unsafe"
+	"weak"
 
 	"bonasusx5/internal/assets"
 	"bonasusx5/internal/nap"
@@ -57,13 +59,33 @@ func samplingMarker(block [8]byte) vec4 {
 }
 
 type cachedTexture struct {
+	lease         weak.Pointer[residentSourceTexture]
 	coarseDXT     [8]byte
 	hasDXTColor   bool
 	levels        []*C.x5_texture
 	ref           *C.x5_texture
 	mipCount      uint32
-	terrainLevels uint32
+	boundedLevels uint32
 	info          SceneTexture
+}
+
+func (r *residentSourceTexture) cachedUpload(info SceneTexture) cachedTexture {
+	return cachedTexture{lease: weak.Make(r), ref: r.native, levels: r.extra, mipCount: r.levels, info: info}
+}
+
+func (t cachedTexture) sameUpload(other cachedTexture) bool {
+	return t.lease == other.lease && t.ref == other.ref && slices.Equal(t.levels, other.levels)
+}
+
+func (t cachedTexture) checkUpload() error {
+	if t.lease == (weak.Pointer[residentSourceTexture]{}) {
+		return nil
+	}
+	r := t.lease.Value()
+	if !r.ShaderTextureObjectReady() || r.native == nil || r.native != t.ref || !slices.Equal(r.extra, t.levels) {
+		return errors.New("retained material lost its GPU texture upload")
+	}
+	return nil
 }
 
 type textureCache struct {
@@ -163,11 +185,17 @@ func (e *textureOpenMiss) Error() string { return e.cause.Error() }
 func (e *textureOpenMiss) Unwrap() error { return e.cause }
 
 func (w *Window) findModelTexture(stream, token string) (cachedTexture, bool, error) {
+	return w.findModelTextureStorage(stream, token, false)
+}
+
+func (w *Window) findModelTextureStorage(stream, token string, bounded bool) (cachedTexture, bool, error) {
 
 	asked := [2]string{stream, token}
 	if key, ok := w.textures.found[asked]; ok {
-		if _, live := w.textures.byPath[key]; live {
-			tex, err := w.loadSourceTexture(key)
+		_, live := w.textures.byPath[key]
+		_, pyramid := w.textures.byPath[boundedMipPrefix+key]
+		if live || bounded && pyramid {
+			tex, err := w.readTextureSource(key, "", false, bounded)
 			return tex, err == nil, err
 		}
 	}
@@ -176,22 +204,49 @@ func (w *Window) findModelTexture(stream, token string) (cachedTexture, bool, er
 		return cachedTexture{}, false, err
 	}
 	for _, key := range keys {
-		tex, err := w.loadSourceTexture(key)
+		tex, err := w.readTextureSource(key, "", false, bounded)
 		if _, missing := err.(*textureOpenMiss); !missing {
 			if err == nil {
-				if w.textures.found == nil {
-					w.textures.found = make(map[[2]string]string)
-				}
-				w.textures.found[asked] = key
+				w.rememberModelTexture(asked, key)
 			}
 			return tex, err == nil, err
 		}
 	}
-	return cachedTexture{}, false, nil
+	if !w.extendedNAP {
+		return cachedTexture{}, false, nil
+	}
+	key, err := nap.ExtendedTextureReference(w.textures.catalog, stream, token, w.reportModelIssue)
+	if err != nil || key == "" {
+		return cachedTexture{}, false, err
+	}
+	tex, err := w.readTextureSource(key, "", false, bounded)
+	if err != nil {
+		return cachedTexture{}, false, err
+	}
+	src, ok, err := w.textures.catalog.LookupSourceEntry(key)
+	if err != nil {
+		return cachedTexture{}, false, err
+	}
+	if !ok || tex.info.Path != src.Path || tex.info.Layer != src.Layer || tex.info.Archive != src.Archive {
+		return cachedTexture{}, false, fmt.Errorf("repaired texture %q changed mounted source", key)
+	}
+	w.rememberModelTexture(asked, key)
+	return tex, true, nil
+}
+
+func (w *Window) rememberModelTexture(asked [2]string, key string) {
+	if w.textures.found == nil {
+		w.textures.found = make(map[[2]string]string)
+	}
+	w.textures.found[asked] = key
 }
 
 func (w *Window) loadModelTexture(stream, token string) (cachedTexture, error) {
-	tex, found, err := w.findModelTexture(stream, token)
+	return w.loadModelTextureStorage(stream, token, false)
+}
+
+func (w *Window) loadModelTextureStorage(stream, token string, bounded bool) (cachedTexture, error) {
+	tex, found, err := w.findModelTextureStorage(stream, token, bounded)
 	if err != nil || found {
 		return tex, err
 	}
@@ -243,7 +298,9 @@ func (w *Window) sampledTexture(texture cachedTexture) (cachedTexture, error) {
 	if texture.ref != nil {
 		return texture, nil
 	}
-	return w.constantTexture("\x00unset sampler", [4]byte{0, 0, 0, 255})
+	unset, err := w.constantTexture("\x00unset sampler", [4]byte{0, 0, 0, 255})
+	unset.info.UnsetSampler = true
+	return unset, err
 }
 
 func (w *Window) constantTexture(key string, texel [4]byte) (cachedTexture, error) {
@@ -326,10 +383,10 @@ func (w *Window) loadModelMap(path string, nif nap.AssetRef, m nap.ModelMap) (ca
 	return tex, nil
 }
 
-const terrainMipPrefix = "\x00terrain-mips:"
+const boundedMipPrefix = "\x00terrain-mips:"
 
 func (w *Window) terrainTexture(name string) cachedTexture {
-	if t, ok := w.textures.byPath[terrainMipPrefix+name]; ok {
+	if t, ok := w.textures.byPath[boundedMipPrefix+name]; ok {
 		return t
 	}
 	return w.textures.byPath[name]
@@ -348,7 +405,7 @@ func (w *Window) readEncodedTexture(name, packed string, canvas bool) (cachedTex
 	return w.readTextureSource(name, packed, canvas, false)
 }
 
-func (w *Window) readTextureSource(name, packed string, canvas, terrain bool) (cachedTexture, error) {
+func (w *Window) readTextureSource(name, packed string, canvas, bounded bool) (cachedTexture, error) {
 
 	key := name
 	if packed != "" {
@@ -359,8 +416,8 @@ func (w *Window) readTextureSource(name, packed string, canvas, terrain bool) (c
 	}
 
 	t, ok := w.textures.byPath[key]
-	if terrain && (!ok || len(t.levels) > 0) {
-		t, ok = w.textures.byPath[terrainMipPrefix+key]
+	if bounded && (!ok || len(t.levels) > 0) {
+		t, ok = w.textures.byPath[boundedMipPrefix+key]
 	}
 	if ok {
 		if w.measureAssets {
@@ -398,7 +455,7 @@ func (w *Window) readTextureSource(name, packed string, canvas, terrain bool) (c
 
 	w.assetWork.Read.record(readStart, len(data))
 
-	return w.cacheSampledDDS(key, src, data, h, canvas, terrain, fmt.Sprintf("%x", sha256.Sum256(data)))
+	return w.cacheSampledDDS(key, src, data, h, canvas, bounded, fmt.Sprintf("%x", sha256.Sum256(data)))
 }
 
 var defaultTexturePreferences = nap.SourceTexturePreferences{PixelLayout: 6, AlphaFormat: 3, MipMapFormat: 2}
@@ -444,7 +501,7 @@ func (w *Window) cacheDDS2D(key string, src assets.Source, data []byte, h nap.DD
 	return w.cacheSampledDDS(key, src, data, h, canvas, false, digest)
 }
 
-func (w *Window) cacheSampledDDS(key string, src assets.Source, data []byte, h nap.DDSHeader, canvas, terrain bool, digest string) (cachedTexture, error) {
+func (w *Window) cacheSampledDDS(key string, src assets.Source, data []byte, h nap.DDSHeader, canvas, bounded bool, digest string) (cachedTexture, error) {
 	var err error
 	var ref *C.x5_texture
 	var levels []*C.x5_texture
@@ -462,18 +519,18 @@ func (w *Window) cacheSampledDDS(key string, src assets.Source, data []byte, h n
 		w.assetWork.Convert.record(start, len(payload))
 		payload = rgba
 	}
-	var terrainLevels uint32
+	var boundedLevels uint32
 	if canvas {
 		ref, err = w.uploadDDS(h.Width, h.Height, h.FourCC, 1, payload)
-	} else if terrain {
+	} else if bounded {
 		mipCount = h.Levels()
-		storage, physical, e := terrainMipStorage(h, payload)
+		storage, physical, e := boundedMipStorage(h, payload)
 		if e != nil {
-			return cachedTexture{}, fmt.Errorf("terrain %s: %w", src.Path, e)
+			return cachedTexture{}, fmt.Errorf("bounded texture %s: %w", src.Path, e)
 		}
 		if physical != mipCount {
-			terrainLevels = mipCount
-			key = terrainMipPrefix + key
+			boundedLevels = mipCount
+			key = boundedMipPrefix + key
 		}
 		ref, err = w.uploadDDS(h.Width, h.Height, h.FourCC, physical, storage)
 	} else {
@@ -483,7 +540,7 @@ func (w *Window) cacheSampledDDS(key string, src assets.Source, data []byte, h n
 	if err != nil {
 		return cachedTexture{}, err
 	}
-	t := cachedTexture{ref: ref, levels: levels, mipCount: mipCount, terrainLevels: terrainLevels, info: SceneTexture{Path: src.Path, Layer: src.Layer, Archive: src.Archive, SourceSHA256: digest, Width: h.Width, Height: h.Height}}
+	t := cachedTexture{ref: ref, levels: levels, mipCount: mipCount, boundedLevels: boundedLevels, info: SceneTexture{Path: src.Path, Layer: src.Layer, Archive: src.Archive, SourceSHA256: digest, Width: h.Width, Height: h.Height}}
 	if !canvas {
 		t.coarseDXT, t.hasDXTColor = h.CoarsestDXTColor(data)
 	}

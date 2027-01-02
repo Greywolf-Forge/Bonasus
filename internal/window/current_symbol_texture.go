@@ -3,7 +3,7 @@ package window
 
 import "bonasusx5/internal/nap"
 
-const currentSymbolTextureMissing uint32 = 0x80000010
+const currentTextureMissing uint32 = 0x80000010
 
 func applyCurrentSymbolTextureDescriptor(source *nap.CurrentSourceTextureObservation, known bool,
 	resolve func(*nap.CurrentSourceTextureObservation) (nap.CurrentShaderTextureObject, error),
@@ -12,7 +12,7 @@ func applyCurrentSymbolTextureDescriptor(source *nap.CurrentSourceTextureObserva
 		return 0, unboundCurrentSymbol("texture SOURCE has no completed constructor/Link observation")
 	}
 	if source == nil {
-		return currentSymbolTextureMissing, nil
+		return currentTextureMissing, nil
 	}
 	value, err := resolve(source)
 	if err != nil {

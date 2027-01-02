@@ -50,7 +50,7 @@ type fileModal struct {
 func (w *Window) makeFileModal(parent nodeRef, p FilePrompt, receive func(string)) (m *fileModal, err error) {
 	m = &fileModal{w: w, prompt: p, receive: receive, dirty: true, selected: p.InitialName}
 	if p.Message == "" {
-		if err = m.list.Read(p.Directory, p.Extension); err != nil {
+		if err = m.readDirectory(p.Directory); err != nil {
 			return nil, err
 		}
 		m.styles, err = p.Styles.FileControlStyles(p.Mode != gfc.MenuLoad)
@@ -223,6 +223,16 @@ func (m *fileModal) showComputer() {
 	m.refreshDirectory()
 }
 
+func (m *fileModal) readDirectory(directory string) error {
+	if err := m.list.Read(directory, m.prompt.Extension); err != nil {
+		return err
+	}
+	if m.prompt.Mode == gfc.MenuLoad && !m.prompt.Save && m.list.Directory == m.prompt.Directory {
+		m.list.AddShortcuts(m.prompt.Shortcuts)
+	}
+	return nil
+}
+
 func (m *fileModal) navigate(directory string) {
 	if strings.EqualFold(directory, computerLabel) && m.tables.computer.directories[""] != nil {
 		m.showComputer()
@@ -239,7 +249,7 @@ func (m *fileModal) navigate(directory string) {
 
 	resolved, err := filepath.EvalSymlinks(directory)
 	if err == nil {
-		err = m.list.Read(resolved, m.prompt.Extension)
+		err = m.readDirectory(resolved)
 	}
 	if err != nil {
 		m.refuse(err)

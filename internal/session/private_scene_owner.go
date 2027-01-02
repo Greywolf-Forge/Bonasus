@@ -332,26 +332,12 @@ func (s *PrivateScene) constructEnvironment() (err error) {
 	s.phase = "scene setup: initialize environment"
 	var root int
 	if s.spec.Show == 0 {
-		root = s.tree.NewNode("")
-		ref, e := s.tree.AVReference(root)
-		if e != nil {
-			return e
+		var entity presentation.EntityLighting
+		if lights := s.host.graphicsLights; lights != nil && lights.failure == nil {
+			entity.Tree, entity.Light = lights.entityTree, lights.entityLight
 		}
-		if err = s.root.Set(ref); err != nil {
-			return err
-		}
-		lights := s.host.graphicsLights
-		if lights == nil || lights.failure != nil || lights.entityTree == nil {
-			return errors.New("private scene lacks its existing EntWidgetLight")
-		}
-		light, e := lights.entityTree.EffectReference(lights.entityLight)
-		if e != nil {
-			return e
-		}
-		if err = s.tree.AttachEffectReference(root, light); err != nil {
-			return err
-		}
-		if err = s.tree.RefreshLightScopes(root); err != nil {
+		root, err = entity.NewWidgetEnvironment(s.tree, &s.root)
+		if err != nil {
 			return err
 		}
 	} else {

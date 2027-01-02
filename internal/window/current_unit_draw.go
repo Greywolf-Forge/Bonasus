@@ -1587,7 +1587,7 @@ func (l *Land) appendUnitNamedRigid(pass *currentUnitDrawPass, body *presentatio
 		return parentDrawFailure(pass, fmt.Errorf("%s Geometry%d: %w", view.Source, shape.Object, err))
 	}
 	if program.mechFixed != nil {
-		err = l.publishCurrentMechNonShaderMaterial(pose, shape, part, program, view.ShaderParameters)
+		err = l.publishCurrentMechNonShaderMaterial(pose, shape, part, program, &pass.report, view.ShaderParameters)
 		program = part.currentProgram
 	} else if packet != nil {
 		err = l.window.publishCurrentFlagMaterialOperands(packet, nil, shape, part, program, body.UnitLight, nil)

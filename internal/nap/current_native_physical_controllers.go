@@ -57,6 +57,11 @@ func (c *nativeInlineCopy) controllerPropertyTarget(source *currentPropertyLifet
 }
 func (c *nativeInlineCopy) registerController(source, fresh *currentTimeController) error {
 	c.controllerCopies[source] = fresh
+	fresh.recordOwner = source.recordOwner
+	if source.recordOwner != c.source.Identity() {
+		return nil
+	}
+	fresh.recordOwner = c.target.Identity()
 	if c.playback == nil || c.source.controls == nil {
 		return nil
 	}
@@ -178,7 +183,7 @@ func (c *nativeInlineCopy) directController(source *currentTimeController) (*cur
 			}
 		}
 	}
-	if c.target != nil {
+	if c.target != nil && fresh.recordOwner == c.target.identity {
 		if control := c.target.lightControls[int32(source.record)]; control != nil {
 			if fresh.scalar != nil && fresh.scalar.floating != nil {
 				control.channel.floatInput = fresh.scalar.floating.source

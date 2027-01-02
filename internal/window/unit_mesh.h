@@ -127,6 +127,7 @@ x5_unit_mesh *x5_skin_group_create(x5_unit_mesh*,void*,const char*,size_t,size_t
 
 int x5_skin_group_gloss_match(const x5_unit_mesh*,x5_unit_mesh* const*,size_t);
 int x5_skin_group_update(x5_unit_mesh*,void*,x5_unit_mesh* const*,size_t,size_t,int,x5_skin_output,x5_win_error*);
+int x5_unit_mesh_fx_rows(x5_unit_mesh*,int,const uint32_t*,size_t,x5_win_error*);
 int x5_unit_mesh_fow_rows(x5_unit_mesh*,const uint32_t*,size_t,x5_win_error*);
 int x5_unit_mesh_invview_rows(x5_unit_mesh*,const uint32_t*,size_t,x5_win_error*);
 int x5_unit_mesh_viewproj_rows(x5_unit_mesh*,const uint32_t*,size_t,x5_win_error*);

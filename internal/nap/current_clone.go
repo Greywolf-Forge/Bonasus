@@ -42,6 +42,7 @@ func (s *CurrentTree) cloneCurrent(clock *InlineTimeCache, runtime CurrentRuntim
 		copy.controls = nil
 		copy.sourceRoot = nil
 		copy.sourceTextures = nil
+		copy.effectNameIssues = nil
 		copy.controllerIssues = maps.Clone(source.controllerIssues)
 		copy.skinRecords = maps.Clone(source.skinRecords)
 		copy.cloneUnitAlphas(source)

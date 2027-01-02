@@ -1,4 +1,4 @@
-# Building Bonasus 0.1.5-alpha
+# Building Bonasus 0.1.6-alpha
 
 Build on x86-64 Linux. The Windows target uses a MinGW-w64 cross-compiler.
 You can build either target without installing Civilization IV. Running the
@@ -32,7 +32,7 @@ game requires your own Beyond the Sword 3.19 installation.
   The build compiles the adapters for your target from the SDK headers, checks
   their C entry points and binds their digests into the host. A GameCore
   library is a separate download for players.
-* For the portable player, use the matching Bonasus 0.1.5-alpha executable
+* For the portable player, use the matching Bonasus 0.1.6-alpha executable
   from the release for the target system, or a ZIP of its runtime
   dependencies. The executable is read as data. The build reuses only
   the files listed in [the runtime manifests](../build/runtime), checking

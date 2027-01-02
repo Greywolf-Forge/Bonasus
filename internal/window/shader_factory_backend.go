@@ -128,6 +128,7 @@ func (p *GeometryResidency) ValidateShaderTechnique(t *nap.CurrentShaderTechniqu
 	}
 	program := p.findUnitFactoryProgram(t)
 	if program == nil {
+		var fx *currentFXProgram
 		var code string
 		if t.Source().EffectSHA256 == currentFlagEffectSHA {
 			profile, err := currentFlagTechniqueProfile(t)
@@ -147,13 +148,21 @@ func (p *GeometryResidency) ValidateShaderTechnique(t *nap.CurrentShaderTechniqu
 			code = currentMechNonShaderShader("cull_disabled,depth_test_disabled,depth_draw_never", "blend_mix", "ALPHA=alpha;")
 		} else {
 			stages, err := currentUnitRawSkinTechnique(t)
-			if err != nil {
-				return false, err
+			if err == nil {
+				code = unitProgramShader(stages.team, stages, "", "", "ALPHA=alpha;")
+			} else {
+				if family, _, _, _ := nap.RecognizeCurrentSkinStages(t); family != nap.CurrentSkinStageUnknown {
+					return false, err
+				}
+				fx, err = compileCurrentFX(t)
+				if err != nil {
+					return false, err
+				}
+				code = fx.shader("cull_disabled,depth_test_disabled,depth_draw_never", "blend_mix", "ALPHA=alpha;")
 			}
-			code = unitProgramShader(stages.team, stages, "", "", "ALPHA=alpha;")
 		}
 
-		program = &currentUnitProgram{pool: p, factoryTechnique: t, code: code}
+		program = &currentUnitProgram{pool: p, factoryTechnique: t, code: code, fx: fx}
 		if err := program.retainNative(); err != nil {
 			return false, err
 		}

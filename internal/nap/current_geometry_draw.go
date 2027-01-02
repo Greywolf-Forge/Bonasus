@@ -3,6 +3,20 @@ package nap
 
 import "fmt"
 
+func (s *CurrentTree) WithOrdinaryDraw(root int, camera CurrentCullCamera, model func(int, float32, bool) error, consume func(*CurrentCullPass) error) error {
+	if consume == nil {
+		return unsupportedCurrent("ordinary draw requires a synchronous consumer")
+	}
+	return s.WithOrdinaryCull(root, camera, model, func(pass *CurrentCullPass) error {
+		for _, row := range pass.rows {
+			if err := row.tree.prepareReachedGeometry(row.object); err != nil {
+				return err
+			}
+		}
+		return consume(pass)
+	})
+}
+
 func (s *CurrentTree) prepareReachedGeometry(id int) error {
 	n := s.nodes[id]
 	if n.shape == nil || n.origin == nil || n.replaced {

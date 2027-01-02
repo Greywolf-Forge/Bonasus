@@ -785,6 +785,7 @@ func (s *currentSourceStream) linkAnimationRecord(i *CurrentImport, record int) 
 	if !c.loaded {
 		return errors.New("SOURCE controller Link precedes complete Load")
 	}
+	c.recordOwner = i.Identity()
 	if c.legacyParticle != nil || c.life.kind == "NiParticleSystemController" {
 		return s.linkLegacyParticleController(c)
 	}

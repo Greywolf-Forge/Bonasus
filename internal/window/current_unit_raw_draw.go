@@ -17,9 +17,11 @@ import (
 	"bonasusx5/internal/nap"
 	"bonasusx5/internal/presentation"
 	"bonasusx5/internal/silvestris"
+	"bonasusx5/internal/terrain"
 )
 
 type currentNamedSkinBindContext struct {
+	report                   *UnitFigureReport
 	contact                  *unitGroundContact
 	root                     nodeRef
 	renderLayer, renderClass int
@@ -34,6 +36,7 @@ type currentNamedSkinBindContext struct {
 
 func (l *Land) bindCurrentUnitSkinPartitionOperands(operands currentUnitNamedSkinOperands, pass *currentUnitDrawPass, view presentation.UnitCurrentView, pose *nap.Pose, shape *nap.RestShape, partitions *nap.CurrentSkinPartitionView, index int, part *spatialPart, body *presentation.UnitCurrentBody, member presentation.UnitCurrentMember, plotSize float32, shift vec3) (int, error) {
 	context := currentNamedSkinBindContext{
+		report:  &pass.report,
 		contact: pass.contact,
 		root:    l.units.figureRoot, renderLayer: plotUnitLayer, renderClass: member.RenderClass,
 		light: body.UnitLight, mechLight: body.MechLight, primaryColor: member.PrimaryColor,
@@ -81,7 +84,7 @@ func (w *Window) bindCurrentNamedVertices(l *Land, operands currentUnitNamedSkin
 		c := context.draw
 		if c.privateModel != nil {
 			if l != nil || c.window != w || c.parent != context.root || c.target.owner != w || c.space.kind != currentDrawSourceWorld ||
-				c.waterPlot || c.sourceClip != nil || program.poseProgram || program.streamProgram || program.sourceClipped || program.rawSkin.fog ||
+				c.waterPlot || c.sourceClip != nil || program.poseProgram || program.streamProgram || program.sourceClipped ||
 				program.rawSkin.mech && (context.mechLight == nil || context.mechLight != c.privateModel.MechLight) ||
 				context.light == nil || context.light != c.privateModel.UnitLight {
 				return 0, errors.New("raw Skin changed its private target, light or program")
@@ -205,44 +208,8 @@ func (w *Window) bindCurrentNamedVertices(l *Land, operands currentUnitNamedSkin
 		if err := program.prepareRawBind(); err != nil {
 			return 0, err
 		}
-		s := scene{w: w}
-		part.node = s.add(context.root, "MeshInstance3D")
-		s.set(part.node, "set_layer_mask", s.w.unitLayer(part.renderLayer))
-
-		s.set(part.node, "set_visible", false)
-		if s.err != nil {
-			return 0, s.err
-		}
-		var target nodeRef
-		if context.draw != nil {
-			target, err = w.prepareSpatialPartTarget(part, context.draw.target)
-			if err != nil {
-				return 0, err
-			}
-		}
-		var material unsafe.Pointer
-		var failure C.x5_win_error
-		w.untrackedLightWrite("named Skin material publication is outside the tracked CURRENT light bind")
-		part.mesh = C.x5_unit_mesh_data_bind_program(native, unsafe.Pointer(part.node), unsafe.Pointer(target), program.texture.ref, program.native, &material, &failure)
-		if part.mesh == nil {
-			return 0, errors.New(C.GoString(&failure.text[0]))
-		}
-		part.retainedProgramMesh = true
-		part.material = nodeRef(material)
-		if program.streamProgram {
-			part.skinStream, err = w.bindSkinStream(part.mesh, program.rawSkin.rows)
-			if err != nil {
-				return 0, err
-			}
-		}
-		s.set(part.material, "set_render_priority", worldBodyPriorityMode(shape, part.bodyClass, part.deferAlpha))
-		if s.err != nil {
-			return 0, s.err
-		}
-		for i, mip := range program.texture.levels {
-			if C.x5_unit_mesh_mip(part.mesh, mip, C.int(i+1), &failure) == 0 {
-				return 0, errors.New(C.GoString(&failure.text[0]))
-			}
+		if err = w.bindSkinMesh(part, program, native, context, shape); err != nil {
+			return 0, err
 		}
 	}
 	if (native != nil && C.x5_unit_mesh_data_same(native, part.mesh) == 0) || !program.same(part) {
@@ -364,29 +331,11 @@ func (w *Window) bindCurrentNamedVertices(l *Land, operands currentUnitNamedSkin
 	if err != nil {
 		return 0, err
 	}
-	if !(bound.Radius > 0) {
-		return 0, &nap.UnsupportedCurrent{Operation: "raw Unit draw requires representable nonempty source WorldBound"}
-	}
-	center := [3]float32{bound.Center[0], bound.Center[2], -bound.Center[1]}
-	box := upload.matrix[:6]
-	for axis := range 3 {
-		box[axis], box[axis+3] = center[axis]-bound.Radius, 2*bound.Radius
-		if math.IsNaN(float64(box[axis])) || math.IsInf(float64(box[axis]), 0) || math.IsNaN(float64(box[axis+3])) || math.IsInf(float64(box[axis+3]), 0) {
-			return 0, errors.New("nonfinite source Unit draw bound")
-		}
-	}
-	var bounded C.int
-	bounds := (*C.float)(unsafe.Pointer(&box[0]))
-	if staged {
-		bounded = C.x5_unit_mesh_stage_bounds(part.mesh, unsafe.Pointer(part.node), bounds, &upload.failure)
-	} else {
-		bounded = C.x5_unit_mesh_source_bounds(part.mesh, unsafe.Pointer(part.node), bounds, &upload.failure)
-	}
-	if bounded == 0 {
-		return 0, errors.New(C.GoString(&upload.failure.text[0]))
+	if err = publishSkinBounds(part, bound, staged, upload); err != nil {
+		return 0, err
 	}
 	if program.rawSkin.mech {
-		if err := w.publishCurrentUnitMechSuffix(operands, context.globals, shape, part); err != nil {
+		if err := w.publishCurrentUnitMechSuffix(context.report, operands, context.globals, shape, part); err != nil {
 			return 0, err
 		}
 	} else {
@@ -405,7 +354,11 @@ func (w *Window) bindCurrentNamedVertices(l *Land, operands currentUnitNamedSkin
 	}
 	if program.rawSkin.fog {
 
-		texture, err := w.currentUnitFogTexture(program.pool, shape, 1, l.source)
+		var world *terrain.Surface
+		if l != nil {
+			world = l.source
+		}
+		texture, err := w.currentUnitFogTexture(program.pool, shape, 1, world)
 		if err != nil {
 			return 0, err
 		}
@@ -465,6 +418,9 @@ func (w *Window) bindMainSampler(part *spatialPart, uniform string, texture cach
 	if !silvestris.X2() {
 		return bindSpatialTexture(part, uniform, texture)
 	}
+	if err := texture.checkUpload(); err != nil {
+		return err
+	}
 	b := w.borrowSceneCall(uniform, 0)
 	defer w.releaseSceneCall(b)
 	name := (*C.char)(unsafe.Pointer(&b.method[0]))
@@ -499,5 +455,96 @@ func (w *Window) bindMainSamplers(part *spatialPart, names []string, textures []
 		&b.textureLevels[0], C.size_t(len(b.textureLevels)), &b.textureSpans[0], C.size_t(len(b.textureSpans)), &b.failure) == 0 {
 		return errors.New(C.GoString(&b.failure.text[0]))
 	}
+	return nil
+}
+
+func (w *Window) bindSkinMesh(part *spatialPart, program *currentUnitProgram, native *C.x5_unit_mesh_data, context currentNamedSkinBindContext, shape *nap.RestShape) error {
+	if err := program.texture.checkUpload(); err != nil {
+		return err
+	}
+	var err error
+	s := scene{w: w}
+	part.node = s.add(context.root, "MeshInstance3D")
+	s.set(part.node, "set_layer_mask", s.w.unitLayer(part.renderLayer))
+
+	s.set(part.node, "set_visible", false)
+	if s.err != nil {
+		return s.err
+	}
+	var target nodeRef
+	if context.draw != nil {
+		target, err = w.prepareSpatialPartTarget(part, context.draw.target)
+		if err != nil {
+			return err
+		}
+	}
+	var material unsafe.Pointer
+	var failure C.x5_win_error
+	w.untrackedLightWrite("named Skin material publication is outside the tracked CURRENT light bind")
+	part.mesh = C.x5_unit_mesh_data_bind_program(native, unsafe.Pointer(part.node), unsafe.Pointer(target), program.texture.ref, program.native, &material, &failure)
+	if part.mesh == nil {
+		return errors.New(C.GoString(&failure.text[0]))
+	}
+	part.retainedProgramMesh = true
+	part.material = nodeRef(material)
+	if program.streamProgram {
+		part.skinStream, err = w.bindSkinStream(part.mesh, program.rawSkin.rows)
+		if err != nil {
+			return err
+		}
+	}
+	s.set(part.material, "set_render_priority", worldBodyPriorityMode(shape, part.bodyClass, part.deferAlpha))
+	if s.err != nil {
+		return s.err
+	}
+	for i, mip := range program.texture.levels {
+		if C.x5_unit_mesh_mip(part.mesh, mip, C.int(i+1), &failure) == 0 {
+			return errors.New(C.GoString(&failure.text[0]))
+		}
+	}
+
+	return nil
+}
+
+func skinDrawBox(box []float32, bound lsystem.SceneBound) error {
+	if !(bound.Radius >= 0) {
+		return &nap.UnsupportedCurrent{Operation: "raw Unit draw has an invalid source WorldBound radius"}
+	}
+	center := [3]float32{bound.Center[0], bound.Center[2], -bound.Center[1]}
+	for axis := range 3 {
+		box[axis], box[axis+3] = center[axis]-bound.Radius, 2*bound.Radius
+		if bound.Radius == 0 && !math.IsInf(float64(center[axis]), 0) {
+
+			x := center[axis]
+			tiny := math.Float32frombits(1 << 23)
+			lo, hi := math.Nextafter32(x, -math.MaxFloat32), math.Nextafter32(x, math.MaxFloat32)
+			if -tiny <= x && x <= tiny {
+				lo, hi = -tiny, tiny
+			}
+			box[axis], box[axis+3] = lo, hi-lo
+		}
+		if math.IsNaN(float64(box[axis])) || math.IsInf(float64(box[axis]), 0) || math.IsNaN(float64(box[axis+3])) || math.IsInf(float64(box[axis+3]), 0) {
+			return errors.New("nonfinite source Unit draw bound")
+		}
+	}
+	return nil
+}
+
+func publishSkinBounds(part *spatialPart, bound lsystem.SceneBound, staged bool, upload *sceneCallBuffer) error {
+	box := upload.matrix[:6]
+	if err := skinDrawBox(box, bound); err != nil {
+		return err
+	}
+	var bounded C.int
+	bounds := (*C.float)(unsafe.Pointer(&box[0]))
+	if staged {
+		bounded = C.x5_unit_mesh_stage_bounds(part.mesh, unsafe.Pointer(part.node), bounds, &upload.failure)
+	} else {
+		bounded = C.x5_unit_mesh_source_bounds(part.mesh, unsafe.Pointer(part.node), bounds, &upload.failure)
+	}
+	if bounded == 0 {
+		return errors.New(C.GoString(&upload.failure.text[0]))
+	}
+
 	return nil
 }

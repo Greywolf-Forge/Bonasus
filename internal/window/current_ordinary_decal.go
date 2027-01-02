@@ -43,8 +43,19 @@ func currentSelectedDecalSource(sh *nap.RestShape, skin *currentOrdinarySkinSlot
 		len(sh.TextureFiles) <= 6 {
 		return unboundCurrentDecal("typed reader requires qualified primary LIGHT1 MODULATE BASE and DECAL0")
 	}
-	if err := currentMaterialBaseSource(sh, unboundCurrentDecal); err != nil {
-		return err
+	base, decal := sh.Texturing.Textures[0], sh.Texturing.Textures[6]
+	if base.Enabled {
+		if err := currentMaterialBaseSource(sh, unboundCurrentDecal); err != nil {
+			return err
+		}
+	} else {
+		_, known, err := base.ObserveCurrentSourceTexture()
+		if err != nil {
+			return err
+		}
+		if known || sh.TextureFiles[0] != "" || base.HasTransform || !decal.Enabled || secondary {
+			return unboundCurrentDecal("diffuse primary requires a NULL Map0 and an active DECAL0")
+		}
 	}
 	_, known, err := sh.Texturing.Textures[6].ObserveCurrentSourceTexture()
 	if err != nil {
@@ -60,9 +71,6 @@ func currentSelectedDecalSource(sh *nap.RestShape, skin *currentOrdinarySkinSlot
 
 	if sh.Alpha == nil || mode != "blend_mix" {
 		return unboundCurrentDecal("typed reader requires observed opaque or MIX BASE")
-	}
-	if !sh.Texturing.Textures[0].Enabled {
-		return unboundCurrentDecal("typed BASE requires an enabled source Map0")
 	}
 	glow := skin != nil && currentSkinGlowReader(sh)
 	for index, descriptor := range sh.Texturing.Textures {
@@ -83,14 +91,18 @@ func currentSelectedDecalSource(sh *nap.RestShape, skin *currentOrdinarySkinSlot
 		}
 	}
 
-	base, decal := sh.Texturing.Textures[0], sh.Texturing.Textures[6]
-	if _, err := spatialFilter(base.Filter); err != nil || base.Clamp > 3 {
-		return unboundCurrentDecal("typed BASE lost its sampler translation")
+	if base.Enabled {
+		if _, err := spatialFilter(base.Filter); err != nil || base.Clamp > 3 {
+			return unboundCurrentDecal("typed BASE lost its sampler translation")
+		}
 	}
 	if _, err := spatialFilter(decal.Filter); err != nil || decal.Clamp > 3 {
 		return unboundCurrentDecal("typed DECAL0 lost its sampler translation")
 	}
 	for _, slot := range []int{0, 6} {
+		if slot == 0 && !base.Enabled {
+			continue
+		}
 		d := sh.Texturing.Textures[slot]
 		uv := d.UVSet == 0 || (slot == 6 && d.UVSet == 1 && (skin == nil || skin.layout.UVCount >= 2))
 		if !uv {
@@ -117,7 +129,13 @@ func currentDefaultDecalChainSource(sh *nap.RestShape, chain *currentDecalChain,
 	if chain == nil || len(chain.passes) != 1 || chain.passes[0].slot != 6 {
 		return unboundCurrentDecal("typed receiver has no single actual DECAL0 program")
 	}
-	return currentSelectedDecalSource(sh, skin, chain.secondary)
+	if err := currentSelectedDecalSource(sh, skin, chain.secondary); err != nil {
+		return err
+	}
+	if chain.diffuseBase == sh.Texturing.Textures[0].Enabled {
+		return unboundCurrentDecal("primary selection differs from the physical Map0")
+	}
+	return nil
 }
 
 func currentOrdinaryDecalProgram(sh *nap.RestShape, part *spatialPart) (*nap.RestShape, error) {
@@ -132,7 +150,7 @@ func currentOrdinaryRigidProgram(sh *nap.RestShape, part *spatialPart, fw, fh in
 	var reader *currentRigidSurfaceReader
 	if part.currentDecals != nil {
 
-		reader = &currentRigidSurfaceReader{slot: 0}
+		reader = &currentRigidSurfaceReader{slot: part.currentDecals.baseSlot()}
 	}
 	return currentRigidShaderWithReader(view, part, fw, fh, reader)
 }
@@ -189,7 +207,8 @@ func currentSelectedDecalProgram(sh *nap.RestShape, part *spatialPart, skin *cur
 	}
 	part.currentDecals = &currentDecalChain{
 		secondary: secondary, skin: skin,
-		base: sh.Texturing.Textures[0], baseName: sh.TextureFiles[0],
+		diffuseBase: !sh.Texturing.Textures[0].Enabled,
+		base:        sh.Texturing.Textures[0], baseName: sh.TextureFiles[0],
 		passes: []currentDecalPass{{slot: 6, descriptor: sh.Texturing.Textures[6], name: sh.TextureFiles[6]}},
 	}
 	return sh, nil
@@ -298,12 +317,15 @@ func prepareCurrentDefaultDecalsSource(pool *GeometryResidency, sh *nap.RestShap
 	if err != nil {
 		return nil, empty, err
 	}
-	if !known || base == nil {
-		return nil, empty, unboundCurrentDecal("typed BASE has no established physical source")
-	}
-	texture, err := currentOrdinaryEnvironmentTexture(pool, base)
-	if err != nil {
-		return nil, empty, err
+	var texture cachedTexture
+	if !chain.diffuseBase {
+		if !known || base == nil {
+			return nil, empty, unboundCurrentDecal("typed BASE has no established physical source")
+		}
+		texture, err = currentOrdinaryEnvironmentTexture(pool, base)
+		if err != nil {
+			return nil, empty, err
+		}
 	}
 	chain.baseSource, chain.baseTexture = base, texture
 	pass := &chain.passes[0]
@@ -328,7 +350,7 @@ func prepareCurrentDefaultDecalsSource(pool *GeometryResidency, sh *nap.RestShap
 			coordinate := "UV"
 			if pass.descriptor.UVSet == 1 {
 
-				if skin == nil && sh.CurrentGeometryData().Resident() == nil {
+				if skin == nil && needsRigidUpload(sh.CurrentGeometryData()) {
 					set := pass.descriptor.UVSet
 					part.auxUVSet = &set
 					part.auxUV = make([][2]float32, len(sh.Positions))
@@ -363,7 +385,7 @@ func prepareCurrentDefaultDecalsSource(pool *GeometryResidency, sh *nap.RestShap
 
 func currentOrdinaryDecalRetained(part *spatialPart, prepared *currentDecalChain) error {
 	chain := part.currentDecals
-	if chain == nil || chain.baseSource == nil || len(chain.passes) != 1 || len(prepared.passes) != 1 {
+	if !chain.typed() || !prepared.typed() || chain.diffuseBase != prepared.diffuseBase || len(chain.passes) != 1 || len(prepared.passes) != 1 {
 		return unboundCurrentDecal("retained typed draw lost its physical DECAL0 chain")
 	}
 	old, next := &chain.passes[0], &prepared.passes[0]
@@ -390,7 +412,7 @@ func (w *Window) publishCurrentOrdinaryDecals(sh *nap.RestShape, part *spatialPa
 	pass, next := &chain.passes[0], &prepared.passes[0]
 	active := next.descriptor.Enabled && next.source != nil
 	wasPublished := chain.published
-	sameBase := wasPublished && chain.baseSource.SameSource(prepared.baseSource) &&
+	sameBase := wasPublished && !chain.diffuseBase && chain.baseSource.SameSource(prepared.baseSource) &&
 		chain.baseTexture.ref == prepared.baseTexture.ref
 	sameDecal := wasPublished && pass.source != nil && next.source != nil &&
 		pass.source.SameSource(next.source) && pass.texture.ref == next.texture.ref
@@ -406,7 +428,7 @@ func (w *Window) publishCurrentOrdinaryDecals(sh *nap.RestShape, part *spatialPa
 		}
 		sameBase, sameDecal = false, false
 	}
-	if !sameBase || part.currentBaseTexture != prepared.baseTexture.ref {
+	if !chain.diffuseBase && (!sameBase || part.currentBaseTexture != prepared.baseTexture.ref) {
 		if err := bindSpatialTexture(part, "albedo_tex", prepared.baseTexture); err != nil {
 			return err
 		}
@@ -423,13 +445,15 @@ func (w *Window) publishCurrentOrdinaryDecals(sh *nap.RestShape, part *spatialPa
 			return err
 		}
 	}
-	if !sameBase {
-		if err := bindSpatialMaterialTexture(part, chain.fog.material, "albedo_tex", "albedo", prepared.baseTexture); err != nil {
+	if !chain.diffuseBase {
+		if !sameBase {
+			if err := bindSpatialMaterialTexture(part, chain.fog.material, "albedo_tex", "albedo", prepared.baseTexture); err != nil {
+				return err
+			}
+		}
+		if err := updateSpatialMaterialUV(&s, chain.fog.material, &chain.fog.mapping, prepared.base); err != nil {
 			return err
 		}
-	}
-	if err := updateSpatialMaterialUV(&s, chain.fog.material, &chain.fog.mapping, prepared.base); err != nil {
-		return err
 	}
 	pass.enabled = active
 	if err := linkCurrentMaterialPasses(&s, part, environment); err != nil {

@@ -70,7 +70,13 @@ type UnitFigurePartialSource struct {
 	Material                             *UnitFigurePartialMaterial `json:",omitempty"`
 }
 
+type ZeroPassGeometry struct {
+	Source        string
+	Object, Apply uint32
+}
+
 type UnitFigureReport struct {
+	ZeroPass                  []ZeroPassGeometry       `json:",omitempty"`
 	ShaderDescriptorResults   []ShaderDescriptorResult `json:",omitempty"`
 	Degraded                  bool                     `json:",omitempty"`
 	DegradedPrefix            bool                     `json:",omitempty"`
@@ -938,6 +944,9 @@ func (w *Window) createSourceDisplayOrdinaryOneOnePartUnder(root nodeRef, sh *na
 }
 
 func (w *Window) createSpatialPartUnderTargetProgram(root nodeRef, target spatialTargetBorrow, sh *nap.RestShape, part *spatialPart, tex cachedTexture, code string, slot int, oneOne *sourceDisplayOrdinaryOneOneEmission) error {
+	if err := tex.checkUpload(); err != nil {
+		return err
+	}
 	if oneOne != nil {
 		if err := oneOne.admit(w, target, sh, part, code, slot); err != nil {
 			return err
@@ -973,7 +982,7 @@ func (w *Window) createSpatialPartUnderTargetProgram(root nodeRef, target spatia
 		}
 	}
 	var uv []nap.NIFVec2
-	if part.currentProgram != nil && part.currentProgram.mechFixed != nil && part.currentSkin == nil && part.resident == nil {
+	if part.currentProgram != nil && (part.currentProgram.mechFixed != nil || part.currentProgram.fx != nil) && part.currentSkin == nil && part.resident == nil {
 		var err error
 		if uv, err = part.softwareUV(sh, slot); err != nil {
 			return err

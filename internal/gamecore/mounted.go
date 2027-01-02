@@ -85,6 +85,18 @@ func distribution(rules string) corepackage.Build {
 	return corepackage.Build{ID: port.adapter, DLL: port.retail, Image: releasePins[port.image]}
 }
 
+func (p Provider) ActiveBuild(home string) (profile, release string, err error) {
+	active := p.profile()
+	if active.adapter == "" {
+		return "", "", errors.New("unknown active GameCore")
+	}
+	selected, err := distribution(active.retail).Selected(home)
+	if err != nil || selected.Image != p.ImageSHA256 {
+		return active.adapter, "", err
+	}
+	return active.adapter, selected.Release, nil
+}
+
 func sameFamily(a, b rulesPair) bool {
 	return a.family != "" && a.family == b.family &&
 		a.operations&campaignOperation != 0 && b.operations&campaignOperation != 0

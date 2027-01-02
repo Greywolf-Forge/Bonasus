@@ -75,24 +75,15 @@ func (w *Window) ResetOrdinaryLighting() error {
 		return err
 	}
 
-	actual, err := w.RendererIdentity()
-	if err != nil {
+	if err := w.invalidateSourceStencil(); err != nil {
 		return err
-	}
-	ordered := actual.Backend == RendererForwardPlus
-	if ordered {
-		if _, err := w.sourceStencilState(sourceStencilInvalidate, 0, 0); err != nil {
-			return err
-		}
 	}
 	for _, write := range [...]struct{ state, value uint32 }{
 		{28, 0}, {59, 0xffffffff}, {141, 1}, {142, 1}, {146, 2}, {185, 0},
 	} {
 		if write.state == 59 || write.state == 185 {
-			if ordered {
-				if _, err := w.sourceStencilState(sourceStencilWrite, write.state, write.value); err != nil {
-					return err
-				}
+			if _, err := w.sourceStencilState(sourceStencilWrite, write.state, write.value); err != nil {
+				return err
 			}
 			continue
 		}

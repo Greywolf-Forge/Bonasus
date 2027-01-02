@@ -92,6 +92,14 @@ func cinematicGlobals(r *Rig) (map[string]NIFVec3, error) {
 	}
 	return out, nil
 }
+
+func rigidShaderMaps(property *NIFTexturingPropertyRaw) (maps [4]NIFTextureDescriptorRaw) {
+	for i := 0; i < len(maps) && i < len(property.ShaderTextures); i++ {
+		maps[i] = property.ShaderTextures[i].Texture
+	}
+	return maps
+}
+
 func rigidMovie(r *Rig, s RestShape, library string, g map[string]NIFVec3) (*MovieRigid, error) {
 	if library != "8a7c8ff42fbb140502b07a7202340f01f18351613566dede60df0efabd0f101e" {
 		return nil, fmt.Errorf("unqualified FXO library %s", library)
@@ -101,19 +109,18 @@ func rigidMovie(r *Rig, s RestShape, library string, g map[string]NIFVec3) (*Mov
 		return nil, errors.New("unqualified named material implementation or tangent basis")
 	}
 	var out MovieRigid
-	for _, v := range s.Texturing.ShaderTextures {
-		t := v.Texture
+	for slot, t := range rigidShaderMaps(s.Texturing) {
 		if !t.Enabled {
 			continue
 		}
-		if int(v.ShaderID) >= len(out.Maps) || out.Maps[v.ShaderID].Source != nil || t.UVSet != 0 || t.Clamp != 3 || t.Filter != 2 || t.SourceTexture < 0 {
-			return nil, fmt.Errorf("unqualified Rigid20 map id=%d uv=%d clamp=%d filter=%d transform=%t source=%d", v.ShaderID, t.UVSet, t.Clamp, t.Filter, t.HasTransform, t.SourceTexture)
+		if t.UVSet != 0 || t.Clamp != 3 || t.Filter != 2 || t.SourceTexture < 0 {
+			return nil, fmt.Errorf("unqualified Rigid20 map slot=%d uv=%d clamp=%d filter=%d transform=%t source=%d", slot, t.UVSet, t.Clamp, t.Filter, t.HasTransform, t.SourceTexture)
 		}
 		m, err := r.ModelMap(t.SourceTexture)
 		if err != nil {
 			return nil, err
 		}
-		out.Maps[v.ShaderID] = m
+		out.Maps[slot] = m
 	}
 	for _, m := range out.Maps {
 		if m.Source == nil {

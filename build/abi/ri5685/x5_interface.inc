@@ -14,8 +14,8 @@ void makeSelectionListDirty() override { selection(X5_S_DIRTY); }
 bool mirrorsSelectionGroup() override { return selection(X5_S_MIRRORS); }
 bool canSelectionListFound() override { return selection(X5_S_FOUND)!=0; }
 void bringToTop(CvPopup *pPopup) override { unsupported("bringToTop"); }
-bool isPopupUp() override { unsupported("isPopupUp"); }
-bool isPopupQueued() override { unsupported("isPopupQueued"); }
+bool isPopupUp() override { return playerHost(X5_POPUP_UP,0); }
+bool isPopupQueued() override { return playerHost(X5_POPUP_QUEUED,0); }
 bool isDiploOrPopupWaiting() override { return waitingForPlayerDecision(); }
 CvUnit* getLastSelectedUnit() override { return reinterpret_cast<CvUnit*>(selection(X5_S_LAST_GET)); }
 void setLastSelectedUnit(CvUnit* pUnit) override { selection(X5_S_LAST_SET,pUnit); }

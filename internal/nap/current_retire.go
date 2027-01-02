@@ -91,6 +91,13 @@ func (s *CurrentTree) RetireCurrentImport(wrapper int, origin *CurrentImport, re
 				return unsupportedCurrent("CURRENT retirement has a retained foreign light-state reference")
 			}
 		}
+		for _, list := range [][]CurrentEffectReference{n.lightBinding.projectedLights, n.lightBinding.projected, {n.lightBinding.fogMap}} {
+			for _, ref := range list {
+				if ownedNodes[ref.node] {
+					return unsupportedCurrent("CURRENT retirement has a retained foreign texture-effect reference")
+				}
+			}
+		}
 		if n.environment.known && ownedNodes[n.environment.effect.node] {
 			return unsupportedCurrent("CURRENT retirement has a retained foreign environment reference")
 		}

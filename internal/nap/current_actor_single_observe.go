@@ -4,6 +4,7 @@ package nap
 import "slices"
 
 type CurrentManagedSingleState struct {
+	AttachedRoot                     int `json:",omitempty"`
 	Controller, OwnerRecord          int
 	Kind, SourceSHA256               string
 	SourceController                 int32
@@ -25,7 +26,7 @@ type CurrentTextureControllerSelectorState struct {
 	Operation uint32
 }
 
-func (a *CurrentActor) observeManagedSingle(id int32) *CurrentManagedSingleState {
+func (a *currentControllerBank) observeManagedSingle(id int32) *CurrentManagedSingleState {
 	kind := a.controllerKind(id)
 	if kind != "NiAlphaController" && kind != "NiVisController" && kind != "NiMaterialColorController" && kind != "NiTextureTransformController" {
 		return nil
@@ -39,6 +40,7 @@ func (a *CurrentActor) observeManagedSingle(id int32) *CurrentManagedSingleState
 		physical = true
 		clock, state = &c.clock, c.state
 		out.InputReady = c.singleBlend != nil
+		out.Created = c.kfSingle
 		out.SourceController = int32(c.record)
 		if c.target != nil {
 			out.OwnerRecord = c.target.source
@@ -163,18 +165,20 @@ func (a *CurrentActor) observeManagedSingle(id int32) *CurrentManagedSingleState
 }
 
 func (a *CurrentActor) SingleStates() []CurrentManagedSingleState {
-	if a == nil || a.currentActorManager == nil {
-		return nil
-	}
-	keys := make([]int, 0, len(a.controllers))
-	for id := range a.controllers {
-		keys = append(keys, id)
-	}
-	slices.Sort(keys)
 	var out []CurrentManagedSingleState
-	for _, id := range keys {
-		if state := a.observeManagedSingle(int32(id)); state != nil {
-			out = append(out, *state)
+	for bank := range a.sequenceBanks {
+		keys := make([]int, 0, len(bank.controllers))
+		for id := range bank.controllers {
+			keys = append(keys, id)
+		}
+		slices.Sort(keys)
+		for _, id := range keys {
+			if state := bank.observeManagedSingle(int32(id)); state != nil {
+				if bank != a.currentControllerBank {
+					state.AttachedRoot = bank.origin.root
+				}
+				out = append(out, *state)
+			}
 		}
 	}
 	return out

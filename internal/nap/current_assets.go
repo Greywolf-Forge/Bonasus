@@ -34,6 +34,7 @@ type CurrentAssets struct {
 	cached                                        map[string]*CurrentAsset
 	cachedKF                                      map[string]*CurrentKFSource
 	cachedKFM                                     map[string]*CurrentKFMSource
+	resourceLog                                   func(CurrentResourceFailure) error
 	kfmCacheHits, kfmSourceLoads, kfmLoadFailures uint32
 	kfSourceLoads, kfNativeClones, kfLoadFailures uint32
 	avMemoryCopies                                uint32
@@ -46,6 +47,12 @@ type CurrentAssets struct {
 	refused                                       map[string]*refusedModel
 	refusedReport                                 func(string, error)
 	packedTextureReport                           func(model, leaf, matched string)
+	ddsCapsRepair                                 func(DDSHeaderIssue)
+	extendedNAP                                   func(string)
+}
+
+func (a *CurrentAssets) SetExtendedNAP(report func(string)) {
+	a.extendedNAP = report
 }
 
 func (a *CurrentAssets) SetGeometryBackend(backend GeometryResidencyBackend) {
@@ -296,7 +303,15 @@ func (a *CurrentAssets) acquireModelOnce(file string, flags uint32, observed *cu
 			return nil, holdFilePrefix(err)
 		}
 		openStarted := observed.begin("open")
-		reader, opened, err := a.issuer.openCurrentSourceFile(a.catalog, fileStream.filename)
+		reader, opened, matched, err := a.openModelFile(fileStream.filename)
+		if matched != "" {
+			if err = fileStream.setFilename(matched); err == nil {
+				_, err = a.issuer.replaceSourceFileReference(matched)
+			}
+			if err != nil {
+				err = errors.Join(err, reader.Close())
+			}
+		}
 		var missing *fs.PathError
 		if miss, ok := err.(*fs.PathError); ok && miss.Op == "source-file" && miss.Err == fs.ErrNotExist && canMarkMissing {
 			missing = miss

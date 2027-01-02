@@ -12,11 +12,11 @@ import (
 	"bonasusx5/internal/nap"
 )
 
-func terrainMipStorage(h nap.DDSHeader, data []byte) ([]byte, uint32, error) {
+func boundedMipStorage(h nap.DDSHeader, data []byte) ([]byte, uint32, error) {
 	full := uint32(bits.Len32(max(h.Width, h.Height)))
 	levels := h.Levels()
 	if h.Width == 0 || h.Height == 0 || levels == 0 || levels > full {
-		return nil, 0, errors.New("invalid terrain mip extent")
+		return nil, 0, errors.New("invalid bounded mip extent")
 	}
 	if levels == 1 || levels == full {
 		return data, levels, nil
@@ -29,18 +29,18 @@ func terrainMipStorage(h nap.DDSHeader, data []byte) ([]byte, uint32, error) {
 		size = 8
 	case "DXT3", "DXT5":
 	default:
-		return nil, 0, fmt.Errorf("unknown terrain format %q", h.FourCC)
+		return nil, 0, fmt.Errorf("unknown bounded texture format %q", h.FourCC)
 	}
 	var n uint64
 	for i := uint32(0); i < full; i++ {
 		x := (uint64(max(1, h.Width>>i)) + unit - 1) / unit
 		y := (uint64(max(1, h.Height>>i)) + unit - 1) / unit
 		if x > (math.MaxInt-n)/y/size {
-			return nil, 0, errors.New("terrain mip storage overflow")
+			return nil, 0, errors.New("bounded mip storage overflow")
 		}
 		n += x * y * size
 		if i+1 == levels && n != uint64(len(data)) {
-			return nil, 0, fmt.Errorf("terrain mip storage needs %d bytes, got %d", n, len(data))
+			return nil, 0, fmt.Errorf("bounded mip storage needs %d bytes, got %d", n, len(data))
 		}
 	}
 	storage := make([]byte, n)
@@ -67,7 +67,7 @@ func terrainMipProgram(code, sampler string, levels uint32, coords ...string) (s
 	for _, uv := range coords {
 		call := prefix + uv + ")"
 		if !strings.Contains(code, call) {
-			return "", fmt.Errorf("terrain mip clamp has no %s", call)
+			return "", fmt.Errorf("bounded mip clamp has no %s", call)
 		}
 		tap := fmt.Sprintf("textureLod(%s,%s,terrain_lod((%s)*vec2(textureSize(%s,0)),%d.))", sampler, uv, uv, sampler, levels-1)
 		code = strings.ReplaceAll(code, call, tap)

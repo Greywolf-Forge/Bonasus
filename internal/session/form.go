@@ -103,8 +103,14 @@ func (h *services) clearQueuedForms(p gamecore.Provider) error {
 }
 
 func (h *services) closeForms(p gamecore.Provider) error {
+	for _, f := range h.forms {
+		if f.launching {
+			return errors.New("closing interface during a popup launch")
+		}
+	}
+
 	for len(h.forms) > 0 {
-		if e := h.dropForm(p, h.forms[len(h.forms)-1]); e != nil {
+		if e := h.dropForm(p, h.forms[0]); e != nil {
 			return e
 		}
 	}
@@ -255,8 +261,27 @@ func (h *services) canShowForm() bool {
 }
 
 func (h *services) hasOpenForm() bool {
+	return h.popupUp(nil)
+}
+
+func (h *services) popupUp(clock func() uint32) bool {
 	for _, f := range h.forms {
-		if f.launched && !f.dying && !f.view.Minimized {
+		if !f.launched || f.view.Minimized {
+			continue
+		}
+		if clock != nil && f.notice != nil && f.notice.timeout != 0 {
+			f.checkNoticeTimeout(clock())
+		}
+		if !f.dying {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *services) popupQueued() bool {
+	for _, f := range h.forms {
+		if f.view.State == 1 || f.view.State == 2 {
 			return true
 		}
 	}

@@ -209,7 +209,7 @@ func (s *PrivateScene) draw(model presentation.PrivateSceneModelInputs) error {
 		if !captureKnown {
 			return errors.New("private target frame has no actual installed accumulator capture")
 		}
-		return s.tree.WithOrdinaryCull(root, nap.OrdinaryCurrentCullCamera(view), s.updateModel, func(pass *nap.CurrentCullPass) error {
+		return s.tree.WithOrdinaryDraw(root, nap.OrdinaryCurrentCullCamera(view), s.updateModel, func(pass *nap.CurrentCullPass) error {
 
 			if !captured.IsNull() {
 				if err := captured.BeginEmbedded(s.camera); err != nil {

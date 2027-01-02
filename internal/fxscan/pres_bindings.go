@@ -116,7 +116,9 @@ func bindFXFloatConstants(e *CompiledEffect, table *D3D9ConstantTable, inputs FX
 			t.Type == 3 && ct.Type == 3 && t.Class == 2 && ct.Class == 3 &&
 			t.Rows == 4 && t.Columns == 3 && ct.Rows == 4 && ct.Columns == 3 &&
 			uint64(t.Elements) == uint64(ct.Elements)
-		if ((t.Elements != 0 || ct.Elements > 1) && !matrixArray) || len(ct.Members) != 0 ||
+		vectorArray := numericShaderOnly && t.Elements > 0 && t.Elements == uint32(ct.Elements) &&
+			t.Type == 3 && ct.Type == 3 && t.Class == 1 && ct.Class == 1 && t.Rows == 1 && t.Columns == 4
+		if ((t.Elements != 0 || ct.Elements > 1) && !matrixArray && !vectorArray) || len(ct.Members) != 0 ||
 			(t.Type != 2 && t.Type != 3) || uint32(ct.Type) != t.Type ||
 			t.Rows < 1 || t.Rows > 4 || t.Columns < 1 || t.Columns > 4 ||
 			uint32(ct.Rows) != t.Rows || uint32(ct.Columns) != t.Columns {
@@ -127,6 +129,12 @@ func bindFXFloatConstants(e *CompiledEffect, table *D3D9ConstantTable, inputs FX
 
 			if uint64(c.RegisterCount) != 3*uint64(t.Elements) {
 				return nil, nil, fmt.Errorf("FXLC binding %q: matrix array requires full CTAB register count", c.Name)
+			}
+			words *= uint64(t.Elements)
+		}
+		if vectorArray {
+			if uint32(c.RegisterCount) != t.Elements {
+				return nil, nil, fmt.Errorf("FXLC binding %q: vector array requires full CTAB register count", c.Name)
 			}
 			words *= uint64(t.Elements)
 		}
@@ -161,6 +169,14 @@ func bindFXFloatConstants(e *CompiledEffect, table *D3D9ConstantTable, inputs FX
 			}
 			bindings = append(bindings, PresBinding{Register: address, Source: PresDependency{index, c.Name, word}, ParameterType: t.Type, Bits: bits})
 			return nil
+		}
+		if vectorArray {
+			for i := range input.Words {
+				if err := put(uint32(c.RegisterIndex)+uint32(i/4), uint32(i%4), i); err != nil {
+					return nil, nil, err
+				}
+			}
+			continue
 		}
 		if matrixArray {
 

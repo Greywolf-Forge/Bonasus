@@ -3,6 +3,7 @@
 #include "setup.h"
 #include "finders.h"
 #include "world_bridge.hpp"
+#include "xml_reset.hpp"
 #include "CvEventReporter.h"
 #include "CvGameAI.h"
 #include "CvMap.h"
@@ -55,7 +56,9 @@ extern "C" int x5_world_to_menu_v1(void *module, void *base, x5_failure *err) {
         for (auto *core : cores)
             init(core, GAMEMODE_NORMAL);
         stats(&reporter);
-        resetGame(g, NO_HANDICAP, false);
+        x5xml::gameReset([&]{
+            resetGame(g, NO_HANDICAP, false);
+        });
         CvMapInitData empty;
         resetMap(m, &empty);
         for (int i = 0; i < nt; ++i)

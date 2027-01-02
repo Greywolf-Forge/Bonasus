@@ -33,6 +33,24 @@ type CurrentAttachment struct {
 	Omitted   bool
 }
 
+func (a *CurrentAssets) AcquireAttachment(tree *CurrentTree, path string) (*CurrentImport, AssetRef, error) {
+	if a == nil {
+		return nil, AssetRef{}, errors.New("ATTACH lacks the canonical asset owner")
+	}
+	asset, err := a.Acquire(path, 0x24)
+	if err != nil {
+		return nil, AssetRef{}, err
+	}
+	if asset == nil || asset.Origin == nil {
+		return nil, AssetRef{}, errors.New("ATTACH acquired no physical import")
+	}
+	origin, err := tree.AdoptCurrent(asset.Origin)
+	if err != nil {
+		return asset.Origin, asset.Reference, err
+	}
+	return origin, asset.Reference, nil
+}
+
 func (s *CurrentTree) AttachMetadata(body int, token string, host *CurrentAttachServices) (CurrentAttachment, error) {
 	return s.attachMetadata(body, token, host, nil)
 }
@@ -68,6 +86,38 @@ func (s *CurrentTree) attachMetadata(body int, token string, host *CurrentAttach
 		out.Ignored = "ATTACH target is not a NiNode: " + target
 		return out, nil
 	}
+	return s.attachAt(body, out, token, name, host, modelAttachments, false)
+}
+
+func (m *CurrentModelMetadata) AttachAnimation(body *CurrentImport, socket CurrentAVReference, name string, host *CurrentAttachServices) (CurrentAttachment, error) {
+	out := CurrentAttachment{Root: -1, Target: -1}
+	if m == nil || body == nil || body.extensionReport == nil || body.tree == nil {
+		return out, errors.New("EFFECT attachment requires an extended model owner")
+	}
+	s, target, err := socket.Resolve()
+	if err != nil {
+		return out, err
+	}
+	if s != body.tree || m.state.CurrentTree != nil && m.state.CurrentTree != s || !s.IsNode(target) {
+		return out, errors.New("EFFECT attachment requires this model's NiNode")
+	}
+	root := target
+	for left := len(s.nodes); left > 0 && s.valid(root) && root != body.root; left-- {
+		root = s.nodes[root].parent
+	}
+	if root != body.root || !s.valid(root) || s.nodes[root].origin != body {
+		return out, errors.New("EFFECT attachment target is outside the live body")
+	}
+	out.Target = target
+	out, err = s.attachAt(root, out, "", name, host, &m.attachments, true)
+	if err == nil && out.Ignored != "" {
+		body.extensionReport(fmt.Sprintf("EFFECT %q has no matching EffectInfo or AttachableInfo", name))
+	}
+	return out, err
+}
+
+func (s *CurrentTree) attachAt(body int, dst CurrentAttachment, token, name string, host *CurrentAttachServices, modelAttachments *[]CurrentAttachment, animated bool) (out CurrentAttachment, err error) {
+	out = dst
 	if host == nil || host.Resolve == nil || (host.Load == nil && host.Acquire == nil) || host.Scale == nil || host.EffectsDisabled == nil {
 		return out, errors.New("ATTACH lacks its active owner services")
 	}
@@ -79,6 +129,18 @@ func (s *CurrentTree) attachMetadata(body int, token string, host *CurrentAttach
 	if !info.Valid {
 		out.Ignored = "ATTACH info not found: " + name
 		return out, nil
+	}
+	if animated {
+		for _, prior := range *modelAttachments {
+			if prior.Target != out.Target || prior.Info.ID != info.ID {
+				continue
+			}
+			if prior.Info.Path != info.Path || prior.Origin == nil || prior.Origin.tree != s ||
+				!s.valid(prior.Root) || s.nodes[prior.Root].origin != prior.Origin || s.nodes[prior.Root].parent != out.Target {
+				return out, errors.New("EFFECT lost its previously acquired attachment")
+			}
+			return prior, nil
+		}
 	}
 	prepared := host.Acquire != nil
 	boundary := s.captureAttachPreparationBoundary(body, out.Target)
@@ -105,7 +167,7 @@ func (s *CurrentTree) attachMetadata(body int, token string, host *CurrentAttach
 		}()
 	}
 	if err != nil {
-		if prepared && child == nil && host.IsolatePreparationRefusal != nil {
+		if !animated && prepared && child == nil && host.IsolatePreparationRefusal != nil {
 			omitted, observationErr := s.isolateAttachPreparation(boundary, body, token, out, err, host.IsolatePreparationRefusal)
 			if observationErr != nil {
 				return out, errors.Join(err, observationErr)
@@ -143,7 +205,21 @@ func (s *CurrentTree) attachMetadata(body int, token string, host *CurrentAttach
 	if err = s.Attach(out.Target, child.root, false); err != nil {
 		return out, err
 	}
-	if err = s.UpdateAndParents(out.Target, CurrentUpdate{VisitHidden: true, Controllers: true}); err != nil {
+	updateRoot := out.Target
+	if animated {
+
+		updateRoot = child.root
+		if err = s.PrepareUnitProperties(updateRoot); err != nil {
+			return out, err
+		}
+		if err = s.RefreshLightScopes(updateRoot); err != nil {
+			return out, err
+		}
+		if err = s.PrepareUnitBoundAlpha(updateRoot); err != nil {
+			return out, err
+		}
+	}
+	if err = s.UpdateAndParents(updateRoot, CurrentUpdate{VisitHidden: true, Controllers: !animated}); err != nil {
 		return out, err
 	}
 	disabled, err := host.EffectsDisabled()
@@ -165,6 +241,9 @@ func (s *CurrentTree) attachMetadata(body int, token string, host *CurrentAttach
 		if err = output.Clear(); err != nil {
 			return out, err
 		}
+	}
+	if animated {
+		s.nodes[body].origin.extensionReport(fmt.Sprintf("Bonasus extension resolved animation EFFECT %q as AttachableInfo %d at target %d (%s)", name, info.ID, out.Target, info.Path))
 	}
 	return out, nil
 }

@@ -383,6 +383,7 @@ func (a *menuApplication) show(w *window.Window, profile, server string, startup
 	result := make(chan error, 1)
 	go func() {
 		result <- a.call(func(r *script.Runtime, p gamecore.Provider, t *gametext.Catalog) error {
+			recordDisplay(renderer, a.catalog.ModName(), p)
 			if e := session.SetApplicationMenu(p, true); e != nil {
 				return e
 			}

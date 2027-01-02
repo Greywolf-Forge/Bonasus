@@ -27,7 +27,7 @@ func updateCurrentParentBounds(first *plotCurrentAV) error {
 
 func updateCurrentParentBound(n *plotCurrentAV) error {
 	switch n.record.Type {
-	case "NiNode", "NiSortAdjustNode":
+	case "NiNode", "NiSortAdjustNode", "FxWidget", "FxButton", "FxRadioButton":
 		return updateCurrentPlainNodeBound(n)
 	case "NiSwitchNode", "NiLODNode":
 		if n.switchState == nil {

@@ -7,32 +7,35 @@ import (
 )
 
 type currentSourceRootReference struct {
-	av            *plotCurrentAV
-	property      *currentPropertyLifetime
-	texture       *currentSourceTexture
-	pixels        *CurrentPixelData
-	palette       *CurrentPixelPalette
-	geometryData  *CurrentGeometryData
-	rangeLOD      *currentRangeLODData
-	collision     *currentCollisionData
-	skin          *currentSkinState
-	skinData      *currentSkinData
-	skinPartition *currentSkinPartition
-	sequence      *currentControllerSequence
-	stringPalette *currentStringPalette
-	avPalette     *currentPhysicalAVPalette
-	controller    *currentTimeController
-	interpolator  *currentTransformInterpolator
-	point3        *currentPoint3Interpolator
-	uvData        *currentUVData
-	transformData *currentTransformData
-	morphData     *currentMorphData
-	compactData   *currentCompactData
-	compactBasis  *currentCompactBasis
-	scalar        *currentScalarInterpolator
-	blend         *currentBlend
-	keyData       *currentKeyData
-	extra         *CurrentExtraData
+	av               *plotCurrentAV
+	property         *currentPropertyLifetime
+	texture          *currentSourceTexture
+	pixels           *CurrentPixelData
+	palette          *CurrentPixelPalette
+	geometryData     *CurrentGeometryData
+	particleData     CurrentParticleDataReference
+	particleModifier CurrentParticleModifierReference
+	particleCollider CurrentParticleColliderReference
+	rangeLOD         *currentRangeLODData
+	collision        *currentCollisionData
+	skin             *currentSkinState
+	skinData         *currentSkinData
+	skinPartition    *currentSkinPartition
+	sequence         *currentControllerSequence
+	stringPalette    *currentStringPalette
+	avPalette        *currentPhysicalAVPalette
+	controller       *currentTimeController
+	interpolator     *currentTransformInterpolator
+	point3           *currentPoint3Interpolator
+	uvData           *currentUVData
+	transformData    *currentTransformData
+	morphData        *currentMorphData
+	compactData      *currentCompactData
+	compactBasis     *currentCompactBasis
+	scalar           *currentScalarInterpolator
+	blend            *currentBlend
+	keyData          *currentKeyData
+	extra            *CurrentExtraData
 
 	legacyEmitterData *currentLegacyEmitterData
 }
@@ -61,6 +64,12 @@ func (r currentSourceRootReference) retain() error {
 		return r.rangeLOD.retain()
 	case r.geometryData != nil:
 		return r.geometryData.Retain()
+	case !r.particleData.IsNull():
+		return r.particleData.Retain()
+	case !r.particleModifier.IsNull():
+		return r.particleModifier.Retain()
+	case !r.particleCollider.IsNull():
+		return r.particleCollider.Retain()
 	case r.skin != nil:
 		return (CurrentSkinReference{state: r.skin}).Retain()
 	case r.skinData != nil:
@@ -121,6 +130,12 @@ func (r currentSourceRootReference) release() error {
 		return r.rangeLOD.release()
 	case r.geometryData != nil:
 		return r.geometryData.Release()
+	case !r.particleData.IsNull():
+		return r.particleData.Release()
+	case !r.particleModifier.IsNull():
+		return r.particleModifier.Release()
+	case !r.particleCollider.IsNull():
+		return r.particleCollider.Release()
 	case r.skin != nil:
 		return (CurrentSkinReference{state: r.skin}).Release()
 	case r.skinData != nil:
@@ -193,6 +208,12 @@ func (s *currentSourceStream) sourceRootReference(index int, record int32) (curr
 		return currentSourceRootReference{rangeLOD: entry.rangeLOD}, nil
 	case entry.geometryData != nil:
 		return currentSourceRootReference{geometryData: entry.geometryData}, nil
+	case !entry.particleData.IsNull():
+		return currentSourceRootReference{particleData: entry.particleData}, nil
+	case !entry.particleModifier.IsNull():
+		return currentSourceRootReference{particleModifier: entry.particleModifier}, nil
+	case !entry.particleCollider.IsNull():
+		return currentSourceRootReference{particleCollider: entry.particleCollider}, nil
 	case entry.skin != nil:
 		return currentSourceRootReference{skin: entry.skin}, nil
 	case entry.skinData != nil:

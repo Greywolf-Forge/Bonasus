@@ -106,6 +106,7 @@ func (s *currentActorSequence) unbind() error {
 			p.blocks[index].blend = nil
 			if index < len(s.bindings) {
 				s.bindings[index].unbound = true
+				s.bindings[index].miss = bindReleased
 				s.bindings[index].producer = nil
 				s.bindings[index].controllerRetained = false
 			}

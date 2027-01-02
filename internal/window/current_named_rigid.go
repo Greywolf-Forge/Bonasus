@@ -114,6 +114,12 @@ func (c currentDrawContext) bindCurrentNamedRigidResident(parent nodeRef, shape 
 				slot = 6
 			case 5:
 				slot = 4
+			case 6:
+				slot = 8
+			case 7:
+				slot = 7
+			case 10:
+				slot = 9
 			default:
 				return &nap.UnsupportedCurrent{Operation: "named rigid declaration has no qualified SOURCE carrier"}
 			}
@@ -131,10 +137,13 @@ func (c currentDrawContext) bindCurrentNamedRigidResident(parent nodeRef, shape 
 		return errors.New("named rigid part belongs to another vertex receiver")
 	}
 	part.renderLayer, part.bodyClass, part.deferAlpha = plotUnitLayer, int(class), c.deferAlpha
-	if c.privateModel != nil || c.mapObject {
+	if c.privateCamera != nil || c.privateModel != nil || c.mapObject {
 		part.renderLayer = ordinarySceneLayer
 	}
 	if part.mesh == nil {
+		if err := program.texture.checkUpload(); err != nil {
+			return err
+		}
 		if err := program.prepareSelectedBind(selection.Technique); err != nil {
 			return err
 		}

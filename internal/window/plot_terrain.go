@@ -121,8 +121,8 @@ func (l *Land) bindSpatialGrid(p *spatialPart, path string, on bool) error {
 		if e != nil {
 			return e
 		}
-		if tx.terrainLevels > 0 {
-			gridLast = float64(tx.terrainLevels - 1)
+		if tx.boundedLevels > 0 {
+			gridLast = float64(tx.boundedLevels - 1)
 		}
 		if e = bindSpatialTexture(p, "source_grid", tx); e != nil {
 			return e
@@ -255,11 +255,11 @@ func (l *Land) buildPlotDiffuse(part *spatialPart, b terrain.Batch, layer, step 
 	}
 	code := fmt.Sprintf(plotLandShader, a[0], a[1], a[2], a[3], light.scale[0], light.scale[1], spatialDisplayRGB+dt.samplingTag("source_detail"), fogCode, detail, alpha)
 	tex := w.terrainTexture(b.Texture)
-	code, e = terrainMipProgram(code, "albedo_tex", tex.terrainLevels, "UV")
+	code, e = terrainMipProgram(code, "albedo_tex", tex.boundedLevels, "UV")
 	if e != nil {
 		return 0, e
 	}
-	code, e = terrainMipProgram(code, "source_detail", dt.terrainLevels, "detail_uv")
+	code, e = terrainMipProgram(code, "source_detail", dt.boundedLevels, "detail_uv")
 	if e != nil {
 		return 0, e
 	}

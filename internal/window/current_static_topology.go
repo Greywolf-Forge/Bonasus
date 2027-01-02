@@ -23,6 +23,23 @@ func currentRigidPrimitives(shape *nap.RestShape) (int, bool) {
 }
 
 func currentStaticUploadIndices(d nap.NIFTriShapeDataRaw) ([]int32, error) {
+	return currentTriangleIndices(d, currentStripStatic)
+}
+
+func currentFlatUploadIndices(d nap.NIFTriShapeDataRaw, last bool) ([]int32, error) {
+	indices, err := currentTriangleIndices(d, currentStripD3D9)
+	if err != nil {
+		return nil, err
+	}
+	if last {
+		for i := 0; i < len(indices); i += 3 {
+			indices[i], indices[i+1], indices[i+2] = indices[i+1], indices[i+2], indices[i]
+		}
+	}
+	return indices, nil
+}
+
+func currentTriangleIndices(d nap.NIFTriShapeDataRaw, order currentStripIndexOrder) ([]int32, error) {
 	n := len(d.Vertices)
 	if n == 0 || n != int(d.VertexCount) {
 		return nil, &nap.UnsupportedCurrent{Operation: "cold renderer requires actual static vertex/triangle streams"}
@@ -70,7 +87,7 @@ func currentStaticUploadIndices(d nap.NIFTriShapeDataRaw) ([]int32, error) {
 	}
 	indices := make([]int32, 0, primitives*3)
 	for _, strip := range strips.Strips {
-		indices = appendCurrentStripIndices(indices, strip, currentStripStatic)
+		indices = appendCurrentStripIndices(indices, strip, order)
 	}
 	return indices, nil
 }

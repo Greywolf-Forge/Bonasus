@@ -11,7 +11,7 @@ func (s *currentBoolState) sampleTimeline(keys *KFTrack, at float32) (bool, bool
 	if keys != nil && len(keys.Keys) != 0 {
 
 		s.previousKey = s.key
-		raw, err := sourceBoolKey(keys.Keys, at, &s.key)
+		raw, err := keys.sampleBool(at, &s.key)
 		if err != nil {
 			return false, false, err
 		}

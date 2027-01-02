@@ -91,7 +91,7 @@ func (r currentUnitMechGlobalReceiver) ApplyGlobalVector(index int) error {
 	return r.operands.ApplyObservedGlobalVector(r.CurrentShaderTechnique, index, r.legacy)
 }
 
-func (w *Window) publishCurrentUnitMechSuffix(operands currentUnitNamedSkinOperands, legacy *nap.CurrentShaderGlobalObservation, shape *nap.RestShape, part *spatialPart) error {
+func (w *Window) publishCurrentUnitMechSuffix(report *UnitFigureReport, operands currentUnitNamedSkinOperands, legacy *nap.CurrentShaderGlobalObservation, shape *nap.RestShape, part *spatialPart) error {
 	program := part.currentProgram
 	if err := program.check(); err != nil {
 		return err
@@ -143,7 +143,7 @@ func (w *Window) publishCurrentUnitMechSuffix(operands currentUnitNamedSkinOpera
 	}
 	err = bindCurrentUnitMechTextures(program.rawSkin.gloss, shape.Alpha,
 		func(parameter, slot int) error {
-			return program.pool.setCurrentUnitMechTexture(technique, parameter, shape, slot)
+			return program.pool.setShapeTexture(report, technique, parameter, shape, slot, false)
 		},
 		func(function int, reference float64) error {
 
@@ -175,16 +175,23 @@ func (w *Window) publishCurrentUnitMechSuffix(operands currentUnitNamedSkinOpera
 	return nil
 }
 
-func (p *GeometryResidency) setCurrentUnitMechTexture(technique *nap.CurrentShaderTechnique, parameter int, shape *nap.RestShape, slot int) error {
+func (p *GeometryResidency) setShapeTexture(report *UnitFigureReport, technique *nap.CurrentShaderTechnique, parameter int, shape *nap.RestShape, slot int, shaderMap bool) error {
 	if err := p.CheckShaderTextureAccess(technique); err != nil {
 		return err
 	}
-	source, err := currentUnitMechTextureSource(shape, slot)
+	read := currentUnitMechTextureSource
+	if shaderMap {
+		read = currentUnitShaderSource
+	}
+	source, err := read(shape, slot)
 	if err != nil {
 		return err
 	}
 	if source == nil {
 
+		if report != nil {
+			report.ShaderDescriptorResults = append(report.ShaderDescriptorResults, ShaderDescriptorResult{Shape: shape.Object, Parameter: parameter, Result: currentTextureMissing})
+		}
 		return nil
 	}
 	value, err := p.currentSourceTextureLease(source)

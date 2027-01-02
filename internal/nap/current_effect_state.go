@@ -7,10 +7,21 @@ import (
 )
 
 type currentEffectStateToken struct {
-	references         uint32
-	terminal, retired  bool
-	objects, projected []CurrentEffectReference
-	environment        CurrentEffectReference
+	references                          uint32
+	terminal, retired                   bool
+	objects, projectedLights, projected []CurrentEffectReference
+	environment, fogMap                 CurrentEffectReference
+}
+
+func (b currentLightBinding) hasTextureSlots(env currentEnvironmentScope) bool {
+	return len(b.projectedLights) != 0 || len(b.projected) != 0 || !env.effect.IsNull() || !b.fogMap.IsNull()
+}
+
+func (b currentLightBinding) publishEffectSlots(env currentEnvironmentScope) {
+	if state := b.state; state != nil {
+		state.objects, state.projectedLights, state.projected = b.objects, b.projectedLights, b.projected
+		state.environment, state.fogMap = env.effect, b.fogMap
+	}
 }
 
 type CurrentEffectStateIdentity struct{ state *currentEffectStateToken }
@@ -45,9 +56,9 @@ func currentConstructorNullGeometryEffectState(node *plotCurrentAV) (CurrentEffe
 	}
 	binding := node.lightBinding
 	if binding.observed || node.environment.known || binding.state != nil ||
-		len(binding.objects) != 0 || len(binding.projected) != 0 ||
+		len(binding.objects) != 0 || binding.hasTextureSlots(node.environment) ||
 		binding.texturePresent || binding.sun != nil || len(binding.captures) != 0 ||
-		binding.foldOwner != nil || node.environment.effect.node != nil ||
+		binding.foldOwner != nil ||
 		node.rootSun != nil || node.hasLocalLights ||
 		node.localLights != CurrentLightsUnknown || node.lights != CurrentLightsUnknown {
 		return CurrentEffectStateIdentity{}, false
@@ -88,7 +99,7 @@ func releaseCurrentEffectState(state *currentEffectStateToken) error {
 	}
 	state.terminal = true
 
-	state.objects, state.projected = nil, nil
+	state.objects, state.projectedLights, state.projected = nil, nil, nil
 	state.retired = true
 	return nil
 }
@@ -136,11 +147,7 @@ func (s *CurrentTree) foldEffectScopes(id int, lights CurrentLightScope, binding
 	if err := local.set(result.state); err != nil {
 		return lights, result, env, err
 	}
-	if result.state != nil {
-		result.state.objects = result.objects
-		result.state.projected = result.projected
-		result.state.environment = env.effect
-	}
+	result.publishEffectSlots(env)
 
 	if err := retainCurrentEffectState(result.state); err != nil {
 		return lights, result, env, err

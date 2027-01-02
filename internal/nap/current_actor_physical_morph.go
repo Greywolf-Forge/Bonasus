@@ -99,7 +99,7 @@ func (m *currentActorManager) bindPhysicalMorph(s *currentActorSequence, index i
 			return err
 		}
 		s.bindings[index] = currentSequenceBinding{controller: id, target: -1, producer: producer,
-			track: track, source: track, slot: block.blendIndex, unbound: true}
+			track: track, source: track, slot: block.blendIndex, unbound: true, miss: bindMorphChannel}
 		return nil
 	}
 	if int(slot) >= len(c.morph.ownedInputs) {

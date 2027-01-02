@@ -173,14 +173,6 @@ func SpeakerPortrait(p gamecore.Provider, q DiplomacyRequest, action int32, revi
 	return
 }
 
-func LeaderMotion(rig gfc.PortraitRig, action, mood int32, revision uint64) gfc.PortraitMotion {
-	return gfc.PortraitMotion{
-		PortraitRig: rig, Action: leaderRequest(action, mood), Revision: revision,
-		Idle:       uint16(privateLeaderActionID(-1, mood, false)),
-		FamilyIdle: uint16(privateLeaderActionID(-1, mood, true)),
-	}
-}
-
 func (q *privateLeaderQueries) background() (string, error) {
 	path, _, err := q.replacementBackgroundKFM()
 	if err == nil && path == "" {

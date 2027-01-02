@@ -17,7 +17,7 @@ func (s *CurrentTree) UpdateNodeModelBound(id int) error {
 	if n.shape != nil && n.record.Type == "NiTriShape" {
 		return nil
 	}
-	if !currentPlainNodeBody(n.record.Type) {
+	if !currentNodeChildren(n.record.Type) {
 		return unsupportedCurrent("model-bound virtual+40 for %s is not qualified", n.record.Type)
 	}
 	for slot := 0; slot < len(n.children); slot++ {

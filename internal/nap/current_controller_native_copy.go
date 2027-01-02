@@ -78,6 +78,7 @@ func createNativeCurrentControllerWithHostInitialization(source *currentTimeCont
 		c.floatExtra.nameOwner = currentNameOwner{manager: names.currentNameProcess().currentNames()}
 	}
 	host.applyFresh(c)
+	c.kfSingle = source.kfSingle
 	if err := copyNativeCurrentTimeController(source, c, receiver); err != nil {
 		return c, err
 	}
@@ -155,6 +156,7 @@ func createNativeCurrentControllerWithHostInitialization(source *currentTimeCont
 		if err := c.multi.construct(source.multi.count); err != nil {
 			return c, err
 		}
+		c.multi.additional = source.multi.additional
 		if len(source.multi.blends) != int(source.multi.count) {
 			return c, unsupportedCurrent("native Multi Copy lost its source inline array")
 		}

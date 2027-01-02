@@ -29,6 +29,7 @@ type currentDecalPass struct {
 
 type currentDecalChain struct {
 	secondary   bool
+	diffuseBase bool
 	links       currentDecalLinks
 	skin        *currentOrdinarySkinSlot
 	baseSource  *nap.CurrentSourceTextureObservation
@@ -39,6 +40,17 @@ type currentDecalChain struct {
 	fog         currentDecalPass
 	published   bool
 	issue       string
+}
+
+func (c *currentDecalChain) typed() bool {
+	return c != nil && (c.diffuseBase || c.baseSource != nil)
+}
+
+func (c *currentDecalChain) baseSlot() int {
+	if c.diffuseBase {
+		return -1
+	}
+	return 0
 }
 
 func unboundCurrentDecal(reason string) error {
@@ -156,6 +168,9 @@ func currentDecalFogShader(sh *nap.RestShape, base cachedTexture, fw, fh int) (s
 	if err != nil {
 		return "", err
 	}
+	if !sh.Texturing.Textures[0].Enabled {
+		return code, nil
+	}
 	return mipShader(code, base, int(sh.Texturing.Textures[0].Filter)), nil
 }
 
@@ -188,15 +203,6 @@ func currentDecalFogShaderProgram(sh *nap.RestShape, fw, fh int) (string, error)
 }
 
 func (cache *shaderTextCache) decalFogProgram(sh *nap.RestShape, fw, fh int) (string, error) {
-	descriptor := currentUVDescriptor(sh.Texturing.Textures[0])
-	uv, transform, err := spatialTextureUV(descriptor)
-	if err != nil {
-		return "", err
-	}
-	filter, err := spatialFilter(descriptor.Filter)
-	if err != nil {
-		return "", err
-	}
 	raster, err := spatialBodyRaster(sh, false)
 	if err != nil {
 		return "", err
@@ -206,13 +212,26 @@ func (cache *shaderTextCache) decalFogProgram(sh *nap.RestShape, fw, fh int) (st
 		cut = spatialAlphaCut(sh.Alpha)
 	}
 
-	prefix := "shader_type spatial;render_mode unshaded," + raster + ",blend_mul;uniform float opacity=1.0;" +
-		"uniform sampler2D albedo_tex:source_color," + filter + "," + spatialSamplerWrap(descriptor.Clamp) + ";"
-	key := shaderTextKey{fog: true, source: prefix + "\x00" + transform + "\x00" + uv + "\x00" + cut, fw: fw, fh: fh}
+	prefix := "shader_type spatial;render_mode unshaded," + raster + ",blend_mul;uniform float opacity=1.0;"
+	transform, alpha := "", "current_primary0.a"
+	if sh.Texturing.Textures[0].Enabled {
+		descriptor := currentUVDescriptor(sh.Texturing.Textures[0])
+		uv, rows, err := spatialTextureUV(descriptor)
+		if err != nil {
+			return "", err
+		}
+		filter, err := spatialFilter(descriptor.Filter)
+		if err != nil {
+			return "", err
+		}
+		prefix += "uniform sampler2D albedo_tex:source_color," + filter + "," + spatialSamplerWrap(descriptor.Clamp) + ";"
+		transform, alpha = rows, "texture(albedo_tex,"+uv+").a*current_primary0.a"
+	}
+	key := shaderTextKey{fog: true, source: prefix + "\x00" + transform + "\x00" + alpha + "\x00" + cut, fw: fw, fh: fh}
 	return cache.emit(key, func() (string, error) {
 		return prefix + spatialDisplayRGB + transform + currentVertexLighting + mapSpatialFogDeclaration +
 			"void vertex(){current_primary0=current_primary(CUSTOM0.xyz,CUSTOM3);fog_uv=projected_map_fog((MODEL_MATRIX*vec4(VERTEX,1.0)).xyz);}" +
-			"void fragment(){float alpha=texture(albedo_tex," + uv + ").a*current_primary0.a;" + cut +
+			"void fragment(){float alpha=" + alpha + ";" + cut +
 			"vec3 fog=" + mapSpatialFogSample(fw, fh) + ";ALBEDO=display_rgb(fog);ALPHA=1.0;}", nil
 	})
 }
@@ -283,13 +302,13 @@ func (w *Window) createCurrentDecals(sh *nap.RestShape, part *spatialPart, inclu
 	}
 	s := scene{w: w}
 	create := func(pass *currentDecalPass) error {
-		if chain.baseSource != nil && pass.code == "" {
+		if chain.typed() && pass.code == "" {
 			return nil
 		}
 
 		part.currentLight.initialized = false
 		var err error
-		if chain.baseSource == nil || pass.material == nil {
+		if !chain.typed() || pass.material == nil {
 			if pass.sourceDisplay.code != "" {
 				pass.material, _, err = w.newSourceDisplayType1MultiplyMaterial(part, sh, pass.sourceDisplay)
 			} else if pass.multiply {
@@ -301,8 +320,10 @@ func (w *Window) createCurrentDecals(sh *nap.RestShape, part *spatialPart, inclu
 				return err
 			}
 		}
-		if err = bindSpatialMaterialTexture(part, pass.material, "albedo_tex", "albedo", pass.texture); err != nil {
-			return err
+		if !chain.diffuseBase || pass != &chain.fog {
+			if err = bindSpatialMaterialTexture(part, pass.material, "albedo_tex", "albedo", pass.texture); err != nil {
+				return err
+			}
 		}
 		priority := 0
 		if part.bodyClass != 0 {
@@ -323,7 +344,7 @@ func (w *Window) createCurrentDecals(sh *nap.RestShape, part *spatialPart, inclu
 		if err := create(&chain.fog); err != nil {
 			return err
 		}
-		if chain.baseSource == nil {
+		if !chain.typed() {
 			if bindLegacyMapFog == nil {
 				return errors.New("legacy DECAL has no actual map texture owner")
 			}

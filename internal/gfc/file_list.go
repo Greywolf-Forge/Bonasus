@@ -36,8 +36,51 @@ type FileRow struct {
 	Name        string
 	Size        int64
 	Modified    time.Time
+	shortcut    string
 	nameKey     []uint16
 	localMillis int64
+}
+
+type FileShortcut struct {
+	Label, Path string
+	Info        os.FileInfo
+}
+
+func fileRow(name string, info os.FileInfo) FileRow {
+	when := info.ModTime().Local()
+
+	civil := time.Date(when.Year(), when.Month(), when.Day(), when.Hour(), when.Minute(), when.Second(), when.Nanosecond(), time.UTC)
+	folded := []rune(name)
+	for i, ch := range folded {
+		if ch >= 'A' && ch <= 'Z' {
+			folded[i] = ch + ('a' - 'A')
+		}
+	}
+	return FileRow{Name: name, Size: info.Size(), Modified: when, nameKey: utf16.Encode(folded), localMillis: civil.UnixMilli()}
+}
+
+func (f *FileList) AddShortcuts(rows []FileShortcut) {
+	if len(rows) == 0 || f.Directory == "" {
+		return
+	}
+	used := make(map[string]bool, len(f.Files)+len(rows))
+	for _, row := range f.Files {
+		used[strings.ToLower(row.Name)] = true
+	}
+	for _, name := range f.Folders {
+		used[strings.ToLower(name)] = true
+	}
+	for _, row := range rows {
+		label := row.Label
+		for i := 2; used[strings.ToLower(label)]; i++ {
+			label = fmt.Sprintf("(%d) %s", i, row.Label)
+		}
+		used[strings.ToLower(label)] = true
+		file := fileRow(label, row.Info)
+		file.shortcut = row.Path
+		f.Files = append(f.Files, file)
+	}
+	f.sort()
 }
 
 func (r FileRow) SizeText() string {
@@ -96,16 +139,7 @@ func (f *FileList) Read(directory, extension string) error {
 		if !info.Mode().IsRegular() || extension != "" && !strings.EqualFold(filepath.Ext(e.Name()), extension) {
 			continue
 		}
-		when := info.ModTime().Local()
-
-		civil := time.Date(when.Year(), when.Month(), when.Day(), when.Hour(), when.Minute(), when.Second(), when.Nanosecond(), time.UTC)
-		folded := []rune(e.Name())
-		for i, ch := range folded {
-			if ch >= 'A' && ch <= 'Z' {
-				folded[i] = ch + ('a' - 'A')
-			}
-		}
-		next.Files = append(next.Files, FileRow{Name: e.Name(), Size: info.Size(), Modified: when, nameKey: utf16.Encode(folded), localMillis: civil.UnixMilli()})
+		next.Files = append(next.Files, fileRow(e.Name(), info))
 	}
 	SortFolders(next.Folders)
 	next.sort()
@@ -157,6 +191,11 @@ func (f *FileList) Resolve(name string) (string, error) {
 	}
 	if f.Directory == "" {
 		return "", errors.New("selected file has no active directory")
+	}
+	for _, row := range f.Files {
+		if row.shortcut != "" && row.Name == name {
+			return row.shortcut, nil
+		}
 	}
 
 	return strings.TrimSuffix(f.Directory, string(os.PathSeparator)) + string(os.PathSeparator) + name, nil

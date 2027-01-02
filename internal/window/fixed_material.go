@@ -50,6 +50,7 @@ type fixedProgram struct {
 	threshold                      uint8
 	raster                         string
 	lit                            bool
+	flat                           bool
 	secondary                      bool
 	colors                         bool
 	emissive, diffuse, highlight   bool
@@ -80,6 +81,15 @@ type fixedMaterialPasses struct {
 	values    map[fixedUniform]any
 	textures  map[fixedUniform]*C.x5_texture
 	detached  bool
+}
+
+func (pass *currentUnitDrawPass) zeroPass(part *spatialPart, source string, object uint32) bool {
+	if part.fixed == nil || len(part.fixed.plan) != 0 {
+		return false
+	}
+	pass.report.ZeroPass = append(pass.report.ZeroPass, ZeroPassGeometry{Source: source, Object: object, Apply: part.fixed.program.apply})
+	part.fixed = nil
+	return true
 }
 
 type fixedReaderInputs struct {
@@ -154,7 +164,6 @@ const fixedVertexLibrary = currentNormalUniforms + `uniform float opacity=1.;
 uniform vec3 current_emissive;
 uniform vec3 current_ambient;
 uniform vec3 current_diffuse;
-varying vec4 current_primary0;
 vec3 current_normal(vec3 source_normal) {
     vec3 n=vec3(dot(current_normal_x,source_normal),dot(current_normal_y,source_normal),dot(current_normal_z,source_normal));
     if(current_normalize && dot(n,n)>0.0){n=normalize(n);}
@@ -165,7 +174,6 @@ vec3 current_normal(vec3 source_normal) {
 const fixedSecondaryLibrary = `uniform bool current_local_viewer;
 uniform vec3 current_specular;
 uniform float current_power;
-varying vec3 current_secondary0;
 vec3 fixed_highlight(vec3 n,vec3 view_dir,vec3 incoming,vec3 energy) {
     if(dot(n,incoming)<=0.0){return vec3(0.0);}
     vec3 halfway=view_dir+incoming;
@@ -178,6 +186,11 @@ vec3 fixed_highlight(vec3 n,vec3 view_dir,vec3 incoming,vec3 energy) {
 func (p *fixedProgram) vertex(pass *fixedPass) (declarations, body string, err error) {
 	var decl, code strings.Builder
 	decl.WriteString(fixedVertexLibrary)
+	interpolation := "varying "
+	if p.flat {
+		interpolation = "varying flat "
+	}
+	decl.WriteString(interpolation + "vec4 current_primary0;\n")
 	if !p.lit {
 		if p.colors {
 			code.WriteString("current_primary0=CUSTOM3;\n")
@@ -203,6 +216,7 @@ func (p *fixedProgram) vertex(pass *fixedPass) (declarations, body string, err e
 			pick(p.diffuse, "CUSTOM3.rgb", "current_diffuse"), pick(p.emissive, "CUSTOM3.rgb", "current_emissive"))
 		if p.secondary {
 			decl.WriteString(fixedSecondaryLibrary)
+			decl.WriteString(interpolation + "vec3 current_secondary0;\n")
 			code.WriteString("vec3 highlights=vec3(0.0);vec3 eye_delta=current_local_viewer ? CAMERA_POSITION_WORLD-(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz : INV_VIEW_MATRIX[2].xyz;" +
 				"vec3 eye_dir=vec3(eye_delta.x,-eye_delta.z,eye_delta.y);if(dot(eye_dir,eye_dir)>0.0){eye_dir=normalize(eye_dir);}\n")
 		}
@@ -491,7 +505,7 @@ func (c currentDrawContext) fixedMapTexture(pool *GeometryResidency, shape *nap.
 		}
 		if resident, err := pool.currentSourceTextureLease(texture); slot == 5 && err == nil && sourceTextureBumpFormat(resident.rendererFormat) {
 
-			return cachedTexture{ref: resident.native, levels: resident.extra, mipCount: resident.levels}, nil
+			return resident.cachedUpload(SceneTexture{}), nil
 		}
 		return currentOrdinaryEnvironmentTexture(pool, texture)
 	}
@@ -614,6 +628,7 @@ func (c currentDrawContext) bindFixedMaterial(inputs currentRigidDrawOperands, s
 		return none, err
 	}
 	p.class, p.unitLayer = class, unit
+	p.flat = shape.Raster.Flat
 	skin := part.currentSkin
 	generated, _ := inputs.(*nap.CurrentGeneratedGeometryDrawObservation)
 	world, err := inputs.DrawTransform()
@@ -625,6 +640,9 @@ func (c currentDrawContext) bindFixedMaterial(inputs currentRigidDrawOperands, s
 		return none, err
 	}
 	p.skin, p.generated = skin != nil, generated != nil
+	if p.flat && (p.generated || p.particle || p.skin) {
+		return none, &nap.UnsupportedCurrent{Operation: "flat color requires a qualified vertex stream for this material"}
+	}
 	var resident nap.GeometryResident
 	var contour *residentGeometry
 	if generated != nil {
@@ -638,12 +656,13 @@ func (c currentDrawContext) bindFixedMaterial(inputs currentRigidDrawOperands, s
 			}
 			resident = contour
 		} else {
-			resident = shape.CurrentGeometryData().Resident()
+			resident, _ = rigidMeshBinding(shape.CurrentGeometryData())
 		}
 		p.resident = resident != nil
 	}
 	detached := false
-	if sets := p.uvSets(); p.resident && len(sets) != 0 && sets[len(sets)-1] > 1 {
+	shared, _ := resident.(*residentGeometry)
+	if sets := p.uvSets(); p.resident && (p.flat && (shared == nil || !shared.flatTopology) || len(sets) != 0 && sets[len(sets)-1] > 1) {
 		p.resident, resident, contour, detached = false, nil, nil, true
 	}
 
@@ -666,6 +685,10 @@ func (c currentDrawContext) bindFixedMaterial(inputs currentRigidDrawOperands, s
 			default:
 				c.window.releaseCurrentPart(part)
 			}
+		}
+		if len(next.plan) == 0 {
+			part.fixed = next
+			return none, nil
 		}
 		if err = c.createFixedMaterial(part, next, shape, target, class, unit, skin, resident, contour, world); err != nil {
 			return none, err
@@ -709,6 +732,9 @@ func (c currentDrawContext) bindFixedMaterial(inputs currentRigidDrawOperands, s
 func (c currentDrawContext) compileFixedMaterial(p fixedProgram) (*fixedMaterialPasses, error) {
 	m := p.material()
 	f := &fixedMaterialPasses{program: p, plan: m.passes(), values: map[fixedUniform]any{}, textures: map[fixedUniform]*C.x5_texture{}}
+	if len(f.plan) == 0 && !m.emptyReplace() {
+		return nil, errors.New("contributing fixed material yielded no render pass")
+	}
 	for i := range f.plan {
 		code, err := p.emit(&f.plan[i])
 		if err != nil {
@@ -747,6 +773,23 @@ func (c currentDrawContext) createFixedMaterial(part *spatialPart, f *fixedMater
 		}
 	} else {
 		p.packVertices(&prepared, shape)
+		if p.flat && resident == nil {
+			actual, err := c.window.RendererIdentity()
+			if err != nil {
+				return err
+			}
+			topology := shape.Data
+			if data := shape.CurrentGeometryData(); data != nil {
+				topology = data.Value()
+			}
+			if len(topology.Vertices) != len(prepared.points) {
+				return fmt.Errorf("flat geometry %q (%d) lost its vertex/index correspondence: %d topology vertices, %d draw points, %d projection vertices", shape.Name, shape.Object, len(topology.Vertices), len(prepared.points), len(shape.Data.Vertices))
+			}
+			prepared.indices, err = actual.currentSharedUploadIndices(topology)
+			if err != nil {
+				return err
+			}
+		}
 		if resident != nil {
 			prepared.resident = &residentSpatial{transform: world}
 			if contour != nil {
@@ -839,7 +882,10 @@ func (p *fixedProgram) packUVSets(part *spatialPart, shape *nap.RestShape) error
 
 func changedVertices(shape *nap.RestShape, part *spatialPart) bool {
 	data := shape.CurrentGeometryData()
-	return data != nil && data.ModifiedStreams() && data.Resident() == nil && currentDefaultMaterial(shape) &&
+	if !data.ModifiedStreams() {
+		return false
+	}
+	return needsRigidUpload(data) && currentDefaultMaterial(shape) &&
 		part.currentSkin == nil && part.currentGenerated == nil && part.currentParticle == nil
 }
 

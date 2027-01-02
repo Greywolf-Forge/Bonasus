@@ -2,6 +2,7 @@
 package nap
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -11,6 +12,16 @@ import (
 
 	"bonasusx5/internal/assets"
 )
+
+type CurrentResourceFailure struct {
+	File, Message string
+	Code          uint32
+	Reference     AssetRef
+}
+
+func (a *CurrentAssets) SetResourceManagerLog(log func(CurrentResourceFailure) error) {
+	a.resourceLog = log
+}
 
 type CurrentKFMSource struct {
 	Manager    *KFMManager
@@ -184,6 +195,9 @@ func (a *CurrentAssets) AcquireKFM(file string, flags uint32) (result *CurrentKF
 		if err = a.loadKFMFile(f); err != nil {
 			return nil, err
 		}
+		if f.lower.code != 0 {
+			return nil, nil
+		}
 		a.kfmSourceLoads++
 		if flags&0x28 != 0 {
 			if err = a.cacheKFM(f); err != nil {
@@ -291,8 +305,7 @@ func (a *CurrentAssets) loadKFMFile(f *currentKFMAcquisition) error {
 	l.reference = AssetRef{Source: opened, SHA256: fmt.Sprintf("%x", sha256.Sum256(l.data))}
 	f.source.Reference, f.source.sourceData = l.reference, l.data
 	loadErr := f.loadBytes()
-	var textFormat *currentKFMTextFormatError
-	if loadErr != nil && !errors.As(loadErr, &textFormat) {
+	if loadErr != nil && (!l.codeKnown || l.code == 0) {
 		return loadErr
 	}
 	f.phase = "KFM: close NiFile"
@@ -303,8 +316,8 @@ func (a *CurrentAssets) loadKFMFile(f *currentKFMAcquisition) error {
 		return err
 	}
 	l.closed = true
-	if textFormat != nil {
-		return f.knownLoadFailure(0x0e)
+	if loadErr != nil {
+		return f.knownLoadFailure(l.code)
 	}
 	l.code, l.codeKnown = 0, true
 	return nil
@@ -328,20 +341,46 @@ func (f *currentKFMAcquisition) knownLoadFailure(code uint32) error {
 	}
 	f.diagnostic = currentKFMString{value: fmt.Sprintf("Failed loading file %s. Error message: %s", f.key, message), present: true}
 	f.phase = "KFM: report loader error"
-
-	return unsupportedCurrent("KFM: error handler unavailable for loader status %#x", code)
+	if f.assets == nil || f.assets.resourceLog == nil {
+		return unsupportedCurrent("KFM: error handler unavailable for loader status %#x", code)
+	}
+	if err := f.assets.resourceLog(CurrentResourceFailure{
+		File: f.key, Code: code, Reference: f.lower.reference, Message: "RESMGR: " + f.diagnostic.value + "\n",
+	}); err != nil {
+		return err
+	}
+	f.assets.kfmLoadFailures++
+	f.phase = "KFM: release failed request"
+	if err := f.keyOwner.release(); err != nil {
+		return err
+	}
+	f.phase = "KFM: return NULL"
+	if err := f.output.Clear(); err != nil {
+		return err
+	}
+	if err := f.diagnostic.release(); err != nil {
+		return err
+	}
+	f.phase = "KFM: release failed tool"
+	return f.local.Clear()
 }
 
 func (f *currentKFMAcquisition) loadBytes() error {
 	l, p := f.lower, f.local.Borrow().tool
 	f.phase = "KFM: read header"
 
-	if end := strings.IndexByte(string(l.data), '\n'); end < 0 || end >= 255 {
+	end := bytes.IndexByte(l.data, '\n')
+	if end < 0 || end >= 255 {
 		return unsupportedCurrent("KFM header read has no qualified complete256-byte prefix")
 	}
 	envelope, err := readKFMEnvelopeHeader(l.data)
 	if err != nil {
 		f.phase = "KFM: select format and version"
+
+		header := string(l.data[:end])
+		if !strings.HasPrefix(header, ";Gamebryo KFM File Version ") && !strings.HasPrefix(header, ";AnImmerse Version ") {
+			l.code, l.codeKnown = 0x0f, true
+		}
 		return unsupportedCurrent("KFM physical header/version receiver: %v", err)
 	}
 	f.phase = "KFM: set base path"
@@ -372,14 +411,9 @@ func (f *currentKFMAcquisition) loadBytes() error {
 	switch envelope.version {
 	case "2.0.0.0b":
 		f.phase = "KFM: read endian flag"
-		order, err := envelope.reader.u8()
-		if err != nil {
+
+		if err := envelope.readByteOrder(); err != nil {
 			return err
-		}
-		envelope.byteOrder = &order
-		if order != 1 {
-			f.phase = "KFM: check byte order"
-			return unsupportedCurrent("KFM: endian flag %d requires an active byte order policy", order)
 		}
 	case "1.2.4b":
 
@@ -388,7 +422,6 @@ func (f *currentKFMAcquisition) loadBytes() error {
 		f.phase = "KFM: read legacy binary"
 		return unsupportedCurrent("KFM physical legacy binary source order is not qualified")
 	}
-	envelope.reader.bigEndian = false
 	binary := &currentKFMBinaryFrame{tool: p}
 	l.binary, p.load = binary, binary
 	f.phase = "KFM: read binary"

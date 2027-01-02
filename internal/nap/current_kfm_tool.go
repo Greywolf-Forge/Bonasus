@@ -376,23 +376,39 @@ func (r CurrentKFMReference) SetBasePath(path string, present bool) error {
 	return r.tool.setBasePath(path, present)
 }
 func (r CurrentKFMReference) Action(id uint16) (KFMSequence, bool, error) {
-	if err := r.tool.readable(); err != nil {
+	a, err := r.lookupAction(uint32(id))
+	if err != nil || a == nil {
 		return KFMSequence{}, false, err
-	}
-	n := r.tool.actions.get(uint32(id))
-	if n == nil || n.value == nil {
-		return KFMSequence{}, false, nil
-	}
-	a := n.value
-	if a.terminal || a.file.released {
-		return KFMSequence{}, false, unsupportedCurrent("KFM action is not live")
-	}
-	if a.wireIndex < 0 || a.wireIndex >= len(r.tool.definition.Sequences) {
-		return KFMSequence{}, false, errors.New("KFM action lost its authored provenance")
 	}
 	out := r.tool.definition.Sequences[a.wireIndex]
 	out.ID, out.Root, out.File = uint32(a.id), uint32(a.root), a.file.value
 	return out, true, nil
+}
+
+func (r CurrentKFMReference) ActionSourceIndex32(key uint32) (int, bool, error) {
+	a, err := r.lookupAction(key)
+	if err != nil || a == nil {
+		return -1, false, err
+	}
+	return a.wireIndex, true, nil
+}
+
+func (r CurrentKFMReference) lookupAction(key uint32) (*currentKFMAction, error) {
+	if err := r.tool.readable(); err != nil {
+		return nil, err
+	}
+	n := r.tool.actions.get(key)
+	if n == nil || n.value == nil {
+		return nil, nil
+	}
+	a := n.value
+	if a.terminal || a.file.released {
+		return nil, unsupportedCurrent("KFM action is not live")
+	}
+	if a.wireIndex < 0 || a.wireIndex >= len(r.tool.definition.Sequences) {
+		return nil, errors.New("KFM action lost its authored provenance")
+	}
+	return a, nil
 }
 
 func (r CurrentKFMReference) Transition(from, to uint16) (KFMTransition, bool, error) {
